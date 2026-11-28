@@ -6,7 +6,7 @@ import { edit, parse, split, toJson } from '../src/frontmatter';
 import {
   agentDraft, agentOfPane, agentSets, agentText, checked, headOf, marked, needText, newName, newTeam, newVerb,
   planPane, problemLine, saveAnswered, startVerb, teamDraft, teamOf, teamRow, teamSets, teamText, templatesOf,
-  templateWords, trialMarked, trialRows, trialStaged, newTeamOn, writerHarness,
+  templateWords, trialMarked, trialRows, trialStaged, newTeamOn, writerHarness, teamsAsking,
 } from '../src/weave';
 import { use } from '../src/words';
 
@@ -185,6 +185,19 @@ function readBack(text: string): [Record<string, unknown>, string] {
   const [front, body] = split(text)!;
   return [toJson(parse(front)) as Record<string, unknown>, body];
 }
+
+describe('NEEDS YOU', () => {
+  it('counts each team that puts something in front of the person, project by project', () => {
+    const all = {
+      '/p': [{ weave: 'delivery', staged: [{}], cards: [{}, {}] }, { weave: 'research', staged: [], cards: [] }],
+      '/q': [{ weave: 'docs', staged: [{}] }],
+    };
+    expect(teamsAsking(all)).toEqual([
+      { project: '/p', weave: 'delivery', n: 3 },
+      { project: '/q', weave: 'docs', n: 1 },
+    ]);
+  });
+});
 
 describe('Save', () => {
   it('writes team settings: only what changed, the rest as the file has it', () => {

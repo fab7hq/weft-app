@@ -19,6 +19,7 @@ import { HeaderPills, Strips } from './Status';
 import { failed, rowWord, why } from '../waits';
 import { Asking, Coming } from './Wait';
 import { TeamsRows } from './Weave';
+import { teamsAsking } from '../weave';
 
 /** What the bar's acts are on: a row of the tree, by what it is. */
 export type Selected =
@@ -148,6 +149,8 @@ export function NeedsYouPill({ machine }: { machine: Machine }) {
   if (n === 0) return null;
   const next = () => {
     const asking = m.agents.value.filter((a) => a.turn === 'waiting');
+    const team = teamsAsking(m.weaves.value)[0];
+    if (asking.length === 0 && team) return go({ name: 'team', machine: machine.id, project: team.project, weave: team.weave });
     const view = here();
     const at = asking.findIndex((a) => view?.name === 'agent' && a.agent === view.agent);
     go({ name: 'agent', machine: machine.id, agent: asking[(at + 1) % asking.length].agent });

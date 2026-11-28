@@ -13,6 +13,7 @@ import { apart } from './judges';
 import { jobs } from './jobs';
 import * as store from './store';
 import { OPENING_TOLD_WITHIN, heardJobs, heardProgress, notToldAgain, save, welcomedAgain } from './waits';
+import { teamsAsking } from './weave';
 
 export interface Agent {
   agent: string;
@@ -195,7 +196,10 @@ export const weaves = signal<Record<string, Record<string, any>[]>>({});
 /** The templates each open project's New team can start from. */
 export const templates = signal<Record<string, string[]>>({});
 
-export const needsYou = computed(() => agents.value.filter((a) => a.turn === 'waiting').length);
+/** What waits for the person: each agent asking, and each staged step and card of a team. */
+export const needsYou = computed(
+  () => agents.value.filter((a) => a.turn === 'waiting').length + teamsAsking(weaves.value).reduce((n, t) => n + t.n, 0),
+);
 
 /** The remote protocol's version this page speaks (remote.md §6). */
 export const VERSION = 2;

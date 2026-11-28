@@ -122,6 +122,12 @@ function minutes(every: string): string {
 /** How many things a team puts in front of the person: each staged step, and each card. */
 export const needsYou = (view: View) => list(view.staged).length + list(view.cards).length;
 
+/** Each team, of every open project, that puts something in front of the person, and how many. */
+export const teamsAsking = (all: Record<string, View[]>) =>
+  Object.entries(all).flatMap(([project, views]) =>
+    views.map((v) => ({ project, weave: String(v.weave), n: needsYou(v) })).filter((t) => t.n > 0),
+  );
+
 /** The team its view says, its work named by `title` (an item's root Ask to
  * its work's title), at `now` (milliseconds). */
 /** When a trigger comes next: in minutes within the hour, its time of day

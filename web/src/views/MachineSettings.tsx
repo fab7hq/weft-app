@@ -16,12 +16,13 @@ import { DecisionsSection } from './Decisions';
 import { SkipSection } from './Skip';
 
 
-/** The project the machine answers for: any open one says its settings. */
+/** The project the machine answers for: any open one says its settings, and
+ * with none open (`''`) the machine itself does. */
 export function useSettings(project: string | undefined) {
   useEffect(() => {
-    if (project) void m.askSettings(project);
+    if (project !== undefined) void m.askSettings(project);
   }, [project]);
-  return project ? m.settings.value[project] : undefined;
+  return project !== undefined ? m.settings.value[project] : undefined;
 }
 
 /** The page's bar: on a desktop the mark and Back, on a phone Back and the title. */

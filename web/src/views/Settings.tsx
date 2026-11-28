@@ -347,7 +347,7 @@ function Shown({ section, login, machine, project, wide, practice }: { section: 
   const s = useSettings(project);
   if (section === 'you') return <You login={login} machine={machine} />;
   if (!machine) return null;
-  if (!project) return <p class="settings-sub set-lede">{fill('web.machine.no_project', { machine: machine.name })}</p>;
+  if (project === undefined) return null;
   if (section === 'rules') return <RulesSection project={project} wide={wide} practice={practice} openPractice={(c) => go({ name: 'settings', machine: machine.id, section: 'rules', practice: c })} />;
   if (section === 'apps') return <AppsSection project={project} machine={machineName(s, machine.name)} />;
   if (!s) return <Coming />;
@@ -370,7 +370,7 @@ function PhoneList({ login, machine, project }: { login: string; machine: api.Ma
       {machine && (
         <>
           <div class="fab7-group settings-group">{named}</div>
-          {project ? <Summaries project={project} open={open} /> : SECTIONS.map(([sec, word]) => <ListRow key={sec} word={w(word)} onClick={() => open(sec)} />)}
+          {project !== undefined ? <Summaries project={project} open={open} /> : SECTIONS.map(([sec, word]) => <ListRow key={sec} word={w(word)} onClick={() => open(sec)} />)}
         </>
       )}
       <div class="fab7-group settings-group">{w('word.you')}</div>
@@ -412,7 +412,9 @@ function Summaries({ project, open }: { project: string; open: (s: Section) => v
 
 /** Settings: a desktop's list beside the section shown; a phone's list, or one section's page. */
 export function Settings({ login, wide, machine, section, practice }: { login: string; wide: boolean; machine: api.Machine | null; section?: Section; practice?: string }) {
-  const project = machine ? m.tree.value[0]?.project : undefined;
+  // Any open project answers for the machine; with none open, the machine
+  // answers itself (`''`).
+  const project = machine ? (m.tree.value[0]?.project ?? '') : undefined;
   const more = advanced.value;
   const at: Section | undefined = section ?? (wide ? (machine ? 'general' : 'you') : undefined);
   const title = (sec: Section) => w(sec === 'you' ? 'settings.device_account' : SECTIONS.find(([x]) => x === sec)?.[1] ?? '');
@@ -437,7 +439,7 @@ export function Settings({ login, wide, machine, section, practice }: { login: s
     <button key={sec} type="button" class={`set-item${sec === at ? ' set-item--on' : ''}`} aria-current={sec === at ? 'page' : undefined}
       onClick={() => swap({ name: 'settings', machine: machine?.id, section: sec })}>
       <span>{w(word)}</span>
-      {sec === 'apps' && project && <AppsMark project={project} />}
+      {sec === 'apps' && project !== undefined && <AppsMark project={project} />}
     </button>
   );
   return (

@@ -51,6 +51,27 @@ test('19.1: a phone\'s Settings lists the machine\'s sections, each with what it
   await machine.close();
 });
 
+test('a new machine, no project open: Settings shows and changes the machine\'s own', async ({ page, context }, info) => {
+  const machine = await FakeMachine.start();
+  Object.assign(machine, atlas());
+  machine.tree = [];
+  await signIn(context, person('octo', [{ name: 'studio', address: machine.address }]));
+  await page.goto('/');
+  await expect(page.getByRole('tree', { name: 'Work' })).toBeAttached();
+  await settings(page, info, /^General/);
+  const turbo = page.locator('label.settings-row', { hasText: 'Turbo' });
+  await expect(turbo).toBeVisible();
+  await turbo.click();
+  await expect.poll(() => machine.of('set').at(-1)).toMatchObject({ project: '', scope: 'machine', key: ['turbo'] });
+  if (desktop(info)) await page.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name: /^Agent apps/ }).click();
+  else {
+    await page.getByRole('button', { name: '‹ Settings' }).click();
+    await page.locator('.set-list').getByRole('button', { name: /^Agent apps/ }).click();
+  }
+  await expect(page.locator('.settings').getByText('Claude Code').first()).toBeVisible();
+  await machine.close();
+});
+
 test('19.1: ☰ at the top right opens the menu under it: the machines, Settings… and Sign out; a click outside closes it', async ({ page, context }, info) => {
   test.skip(!desktop(info), 'a desktop');
   const machine = await opened(page, context);

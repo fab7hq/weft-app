@@ -190,6 +190,10 @@ export const current = signal<api.Machine | null>(null);
 export const settings = signal<Record<string, Settings>>({});
 /** Each open project's files an Eval should skip, as the machine's read check last found them. */
 export const skips = signal<Record<string, Finding[]>>({});
+/** Each open project's teams, as the machine last said each one's view (remote.md §6 Teams). */
+export const weaves = signal<Record<string, Record<string, any>[]>>({});
+/** The templates each open project's New team can start from. */
+export const templates = signal<Record<string, string[]>>({});
 
 export const needsYou = computed(() => agents.value.filter((a) => a.turn === 'waiting').length);
 
@@ -333,6 +337,7 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       pendings.value = (msg.pendings as Pending[]) ?? [];
       // Each open project's are said again after it.
       skips.value = {};
+      weaves.value = {};
       vapid.value = (msg.vapid as string | null) ?? null;
       update.value = (msg.update as { version?: string } | null)?.version ?? null;
       panes.value = typeof msg.panes === 'number' ? msg.panes : msg.split === true ? 2 : 1;
@@ -403,6 +408,18 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
     case 'pending':
       pendings.value = withPending(pendings.value, msg as unknown as Pending);
       break;
+    case 'weaves':
+      weaves.value = { ...weaves.value, [String(msg.project)]: (msg.weaves as Record<string, any>[]) ?? [] };
+      templates.value = { ...templates.value, [String(msg.project)]: Array.isArray(msg.templates) ? (msg.templates as string[]) : [] };
+      break;
+    case 'weave': {
+      const view = msg.weave as Record<string, any>;
+      const project = String(msg.project);
+      const had = weaves.value[project] ?? [];
+      const at = had.findIndex((x) => x.weave === view.weave);
+      weaves.value = { ...weaves.value, [project]: at < 0 ? [...had, view] : had.map((x, i) => (i === at ? view : x)) };
+      break;
+    }
     case 'skip':
       skips.value = { ...skips.value, [String(msg.project)]: (msg.findings as Finding[]) ?? [] };
       break;
@@ -556,6 +573,21 @@ function skipAnswered(project: string, r: Record<string, unknown> | null): strin
     return null;
   }
   return r ? String(r.message ?? r.code) : w('web.why.not_connected');
+}
+
+/** A team's verb, as the person's (start, stop, check, test, new, save, fix): the machine's answer, or why not. */
+export async function weaveVerb(project: string, verb: Record<string, unknown>): Promise<{ answer: Record<string, any> } | { why: string }> {
+  const r = await request({ type: 'weave', project, verb });
+  if (!r) return { why: w('web.why.not_connected') };
+  if (r.type !== 'ok') return { why: String(r.message ?? r.code ?? '') };
+  return { answer: (r.answer as Record<string, any>) ?? {} };
+}
+
+/** The person's answer to a team's card or staged step: null once taken, else why not. */
+export async function weaveAct(project: string, act: string, id: string, text?: string): Promise<string | null> {
+  const r = await request({ type: 'act', act: `weave.${act}`, project, id, ...(text !== undefined ? { text } : {}) });
+  if (!r) return w('web.why.not_connected');
+  return r.type === 'ok' ? null : String(r.message ?? r.code ?? '');
 }
 
 /** Who hears what a followed agent's conversation adds (remote.md §6d). */

@@ -18,6 +18,7 @@ import { DoneList, doneOf } from './Done';
 import { HeaderPills, Strips } from './Status';
 import { failed, rowWord, why } from '../waits';
 import { Asking, Coming } from './Wait';
+import { TeamsRows } from './Weave';
 
 /** What the bar's acts are on: a row of the tree, by what it is. */
 export type Selected =
@@ -391,6 +392,8 @@ function ProjectRows({ p, moves, hit }: { p: m.Project; moves: Moves; hit?: { n:
       </div>
       {open && p.reopened && <Reopened p={p} machine={machine} />}
       {open && p.setup && <Checklist needs={p.setup} />}
+      {/* TEAMS: each team of the project, then + New team. */}
+      {open && !hit && !p.setup && <TeamsRows machine={machine} project={p.project} wide={moves.wide} />}
       {open && (hit || !bare(p)) && (
         <>
           {(!hit || p.agents.rows.length > 0 || p.agents.earlier > 0) && (

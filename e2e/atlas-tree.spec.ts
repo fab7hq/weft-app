@@ -36,7 +36,7 @@ test('M11.12 D11.12: AGENTS and WORK, as the cards draw them: an agent on two li
   // Open, a project says nothing more of itself; its rows say it.
   // ⋯ opens the project's own settings (M9.12, D9.12).
   await expect(row(page, 'weft')).toHaveText('▾weft⋯+');
-  await expect(page.locator('.tree-section')).toHaveText(['AGENTS', 'WORK', 'AGENTS', 'WORK']);
+  await expect(page.locator('.tree-section')).toHaveText(['TEAMS', 'AGENTS', 'WORK', 'TEAMS', 'AGENTS', 'WORK']);
   const agents = page.locator('.tree-row--agent');
   await expect(agents).toHaveCount(7);
   const read = (i: number) => agents.nth(i).evaluate((e) => ['.agent-dot', '.agent-title', '.agent-about'].map((c) => e.querySelector(c)?.textContent ?? null));
@@ -388,7 +388,7 @@ test('an agent whose harness has named no session yet is under AGENTS, and Ask g
   const rows: Session[] = agents.map((a) => ({ ...sessionOf(a), session: '', turn: null }));
   const machine = await opened(page, context, { agents, tree: [project('weft', rows)] });
   const wide = wideOf(page);
-  await expect(page.locator('.tree-section').first()).toHaveText('AGENTS');
+  await expect(page.locator('.tree-section').nth(1)).toHaveText('AGENTS');
   const codex = row(page, 'codex · no Ask yet');
   await expect(codex.locator('.agent-dot')).toHaveText('●');
   await codex.click();

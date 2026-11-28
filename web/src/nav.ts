@@ -24,6 +24,12 @@ export type View =
   | { name: 'settings'; machine?: string; section?: Section; practice?: string }
   /** A project's own settings: what differs from every project's. */
   | { name: 'project'; machine: string; project: string }
+  /** A team: what needs you, its picture, its work; its settings; one of its agents. */
+  | { name: 'team'; machine: string; project: string; weave: string }
+  | { name: 'team_settings'; machine: string; project: string; weave: string }
+  | { name: 'team_agent'; machine: string; project: string; weave: string; agent: string }
+  /** New team, in three steps, in a project; at ② on a team changed with the person's agent. */
+  | { name: 'new_team'; machine: string; project: string; weave?: string }
   /** A file an agent pointed at, over the view it was opened from. */
   | { name: 'file'; machine: string; agent: string; ref: Ref };
 

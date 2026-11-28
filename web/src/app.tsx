@@ -24,6 +24,8 @@ import { Settings } from './views/Settings';
 import { Wide } from './views/Wide';
 import { SignIn } from './views/SignIn';
 import { FileSheet } from './views/FileSheet';
+import { TeamAgentScreen, TeamScreen, TeamSettingsScreen } from './views/Weave';
+import { NewTeamScreen } from './views/NewTeam';
 
 /** What the app knows about who is here and their machines. */
 type Account =
@@ -218,7 +220,11 @@ export function App() {
     case 'seal':
     case 'session':
     case 'eval':
-    case 'start': {
+    case 'start':
+    case 'team':
+    case 'team_settings':
+    case 'team_agent':
+    case 'new_team': {
       const m = a.machines.find((x) => x.id === view.machine);
       if (!m) return <Machines list={a.machines} wide={wide.value} onRemoved={removed} />;
       machine.open(m);
@@ -235,6 +241,10 @@ export function App() {
         : view.name === 'session' ? <SessionDetails key={view.session} machine={m} project={view.project} session={view.session} />
         : view.name === 'start' ? <StartPage machine={m} from={view.from} harness={view.harness} project={view.project} />
         : view.name === 'agent' ? <Agent machine={m} agent={view.agent} />
+        : view.name === 'team' ? <TeamScreen key={`${view.project} ${view.weave}`} machine={m} project={view.project} weave={view.weave} wide={false} />
+        : view.name === 'team_settings' ? <TeamSettingsScreen key={`${view.project} ${view.weave}`} machine={m.id} project={view.project} weave={view.weave} wide={false} />
+        : view.name === 'team_agent' ? <TeamAgentScreen key={`${view.project} ${view.weave} ${view.agent}`} machine={m.id} project={view.project} weave={view.weave} agent={view.agent} wide={false} />
+        : view.name === 'new_team' ? <NewTeamScreen key={`${view.project} ${view.weave ?? ''}`} machine={m} project={view.project} weave={view.weave} wide={false} />
         : <TreePage machine={m} />;
       return (
         <>

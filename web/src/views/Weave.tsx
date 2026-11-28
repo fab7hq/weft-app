@@ -71,7 +71,7 @@ export function TeamsRows({ machine, project, wide }: { machine: Machine; projec
   );
 }
 
-/** The lead or an agent: its name, its app and state, what it hands back. A tap opens it. */
+/** The lead or an agent: its name, its app and its state. A tap opens it. */
 function NodeBox({ n, wide, apart, alone = false, onOpen }: { n: Node; wide: boolean; apart: boolean; alone?: boolean; onOpen?: () => void }) {
   const cls = `team-node${n.lead ? ' team-node--lead' : ''}${waits(n) ? ' team-node--wait' : ''}`;
   const state = n.state && <span class={`team-d ${toneClass(n.state.tone)}`}>{n.state.said}</span>;
@@ -82,7 +82,6 @@ function NodeBox({ n, wide, apart, alone = false, onOpen }: { n: Node; wide: boo
       <span class="team-node-name"><b>{n.name}</b>{n.panes > 1 && !n.lead && <span class="dim">{` ×${n.panes}`}</span>}</span>
       <span class="team-d">{n.app}{inline && n.state && <> · {state}</>}</span>
       {!inline && state}
-      {n.expect && <span class="team-o">{`→ ${n.expect}`}</span>}
     </>
   );
   return onOpen ? <button type="button" class={cls} onClick={onOpen}>{body}</button> : <div class={cls}>{body}</div>;

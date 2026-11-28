@@ -89,8 +89,6 @@ button.team-node { cursor: pointer; }
 .team-d { font: 11px var(--font-mono); color: var(--fab7-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .team-d.good { color: var(--fab7-teal); }
 .team-d.needs { color: var(--fab7-amber-text); }
-.team-o { margin-top: 2px; font-size: 12px; line-height: 1.35; }
-.team-pic--wide .team-o { margin-top: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* WORK. */
 .team-wk { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 16px; border-bottom: 1px solid var(--fab7-line); font-size: 15px; }

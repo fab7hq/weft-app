@@ -46,7 +46,6 @@ export interface Node {
   name: string;
   app: string;
   state: { said: string; tone: Tone } | null;
-  expect: string;
   panes: number;
   lead: boolean;
 }
@@ -253,7 +252,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
       : a.state === 'silent' ? amber(fill('team.no_news', { n: silent }))
       : a.state === 'stopped' ? amber(w('team.stopped'))
       : { said: `○ ${w('team.idle')}`, tone: 'muted' as Tone };
-    return { name, app: s(a.execution?.title), state, expect: s(a.output?.expect), panes, lead: a.role === 'lead' };
+    return { name, app: s(a.execution?.title), state, panes, lead: a.role === 'lead' };
   };
   const all = list(view.agents);
   const leadView = all.find((a) => a.role === 'lead');

@@ -277,6 +277,12 @@ export class FakeMachine {
   skip: Record<string, unknown[]> = {};
   /** How a `skip_check` or a `skip_add` is answered; else `ok` with the project's findings. */
   onSkip: ((m: Record<string, unknown>) => Record<string, unknown>[]) | null = null;
+  /** Each project's teams, as weftd's view of each (`weave.state`), said after a welcome with its templates. */
+  weaves: Record<string, Record<string, unknown>[]> = {};
+  /** The templates a new team can be written from, by project. */
+  templates: Record<string, string[]> = {};
+  /** How a team's verb (`weave`) is answered; else `ok` with an empty answer. */
+  onWeave: ((m: Record<string, unknown>) => Record<string, unknown>[]) | null = null;
   /** The person's decisions, by project, as `decisions` answers them; a project with none set is not answered. */
   decisions: Record<string, unknown> = {};
   /** Answer `pair` with `asking`, then `paired` at once. */
@@ -328,6 +334,9 @@ export class FakeMachine {
           }
           ws.send(JSON.stringify(this.welcome()));
           for (const [project, findings] of Object.entries(this.skip)) ws.send(JSON.stringify({ type: 'skip', project, findings }));
+          for (const project of new Set([...Object.keys(this.weaves), ...Object.keys(this.templates)])) {
+            ws.send(JSON.stringify({ type: 'weaves', project, weaves: this.weaves[project] ?? [], templates: this.templates[project] ?? [] }));
+          }
         }
         if (m.type === 'act' && m.act === 'dismiss') {
           // A reopened project dismissed: it closes on the machine.
@@ -351,6 +360,8 @@ export class FakeMachine {
         } else if (m.type === 'skip_check' || m.type === 'skip_add') {
           const out = this.onSkip ? this.onSkip(m) : [{ type: 'ok', req: m.req, findings: this.skip[String(m.project)] ?? [] }];
           for (const o of out) ws.send(JSON.stringify(o));
+        } else if (m.type === 'weave') {
+          for (const o of this.onWeave ? this.onWeave(m) : [{ type: 'ok', req: m.req, answer: {} }]) ws.send(JSON.stringify(o));
         } else if (m.type === 'decisions' && this.decisions[String(m.project)]) {
           ws.send(JSON.stringify({ type: 'ok', req: m.req, decisions: this.decisions[String(m.project)] }));
         } else if (m.type === 'follow') {
@@ -581,6 +592,14 @@ export class FakeMachine {
   setUpdate(version: string | null): void {
     this.update = version;
     this.send({ type: 'update', update: version ? { version } : null });
+  }
+
+  /** A team's view changed: every device is told, as `weave.state` is relayed. */
+  weaveChanged(project: string, view: Record<string, unknown>): void {
+    const had = this.weaves[project] ?? [];
+    const i = had.findIndex((x) => x.weave === view.weave);
+    this.weaves[project] = i < 0 ? [...had, view] : had.map((x, j) => (j === i ? view : x));
+    this.send({ type: 'weave', project, weave: view });
   }
 
   /** Send to every connected device. */

@@ -5,6 +5,7 @@
 // the person changes before Save is turned into the file's new text, only
 // the keys they changed; and New team's three steps. As Weft's desktop app.
 import { type Json, edit } from './frontmatter';
+import { clock } from './bar';
 import { fill, w } from './words';
 
 /** A team's view as the machine says it. */
@@ -123,7 +124,17 @@ export const needsYou = (view: View) => list(view.staged).length + list(view.car
 
 /** The team its view says, its work named by `title` (an item's root Ask to
  * its work's title), at `now` (milliseconds). */
-export function teamOf(view: View, title: (item: string) => string | null, now: number): Team {
+/** When a trigger comes next: in minutes within the hour, its time of day
+ * within a day, else in days. `offset` is the distance from UTC. */
+function nextTime(next: number, now: number, offset: number): string {
+  const n = Math.floor((Math.max(next - now, 0) + 59_999) / 60_000);
+  if (n < 60) return fill('team.next_in', { n: String(n) });
+  if (n <= 1440) return fill('team.next_at', { time: clock(next + offset) });
+  return fill('team.next_in_days', { n: String(Math.floor((n + 1439) / 1440)) });
+}
+
+export function teamOf(view: View, title: (item: string) => string | null, now: number,
+  offset: number = -new Date(now).getTimezoneOffset() * 60_000): Team {
   const name = s(view.weave);
   const team: View = view.team ?? {};
   const running = view.running === true;
@@ -213,7 +224,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const every = when(s(t.every));
     const said =
       failed ? `■ ${w('team.failed')}`
-      : typeof t.next === 'number' && running ? fill('team.next_in', { n: String(Math.floor((Math.max(t.next - now, 0) + 59_999) / 60_000)) })
+      : typeof t.next === 'number' && running ? nextTime(t.next, now, offset)
       : fill('team.every_short', { when: every });
     const label = typeof t.watch === 'string' ? fill('team.watches', { watch: t.watch }) : fill('team.every', { when: every });
     return { label, when: said, failed };

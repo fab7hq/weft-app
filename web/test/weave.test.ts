@@ -63,6 +63,19 @@ describe('a team', () => {
     ]);
   });
 
+  it('says a trigger due after an hour by its time, and one days off by its days', () => {
+    const hour = 3_600_000;
+    const view = delivery();
+    view.team.on = [
+      { watch: 'tools/merges', every: '5m', next: 3 * 60_000 },
+      { every: '1d', say: 'the day’s notes', next: 9 * hour },
+      { every: '7d', say: 'the week’s notes', next: 71 * hour },
+    ];
+    // Now is midnight where the machine is, two hours from UTC.
+    const team = teamOf(view, titles, 0, 2 * hour);
+    expect(team.starts.map((x) => x.when)).toEqual(['next in 3 min', 'next at 11:00', 'next in 3 days', 'Ask']);
+  });
+
   it('says what starts the work and each agent’s state', () => {
     const team = teamOf(delivery(), titles, 0);
     expect(team.starts.map((x) => [x.label, x.when])).toEqual([

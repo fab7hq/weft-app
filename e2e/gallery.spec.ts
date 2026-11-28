@@ -526,6 +526,148 @@ const judging = () => {
   return s;
 };
 
+// 20 · Teams. The sample's work: each item by its root Ask, named in WORK.
+const unitRow = (unit: string, title: string, state: 'asked' | 'asking' = 'asked'): WorkRow =>
+  ({ unit, title, harness: 'claude', status: { state }, asks: 1, eval: null, seal: null });
+const TEAM_UNITS = [unitRow('ask_t1', 'Missing PROD stop'), unitRow('ask_t2', 'Fill check skip'), unitRow('ask_t3', 'Retention job'), unitRow('ask_t4', 'Cache warmup')];
+const NOTES_UNITS = [unitRow('ask_n1', 'Notes for #412'), unitRow('ask_n2', 'Notes for #409')];
+const DELIVERY_MD = '---\nname: delivery\ndoes: Fixes the bugs assigned to you on your board\nyou_decide: each_step\non:\n  - watch: tools/board\n    every: 10m\n  - every: 30m\n    say: observation round\ndefaults:\n  harness: claude\n  effort: medium\nlimits:\n  agents_at_once: 2\n  steps_per_item: 4\n  silent_after: 10m\n---\n\nKeep delivery moving.\n';
+const BUILDER_BODY = 'Work on a branch of your own. Plan first, then build what the plan says. Report what you changed, the branch, and how you checked it.';
+const BUILDER_MD = `---\nname: builder\ndoes: Takes one work item end to end and ships it to DEV\ninput:\n  skills: [deploy-dev, write-tests]\n  tools: [gh]\n  mcp: [linear]\nexecution:\n  harness: claude\n  effort: medium\n  route: goal\n  repos: [../trading]\noutput:\n  expect: A branch merged and verified in DEV, and how it was checked\n---\n\n${BUILDER_BODY}\n`;
+const teamAgent = (name: string, title: string, expect: string, state: string, panes: number[], more: Record<string, unknown> = {}) => ({
+  name, role: null, state, panes, file: `agents/${name}.md`, does: '', body: '',
+  input: { skills: [], tools: [], mcp: [] },
+  execution: { harness: title === 'Codex' ? 'codex' : 'claude', title, model: null, effort: null, route: null, repos: ['.'], needs_me: false },
+  output: { expect }, ...more,
+});
+/** 20.1: delivery at work — a step staged for the promoter, a ready item, a plan, the TEAM picture and WORK. */
+function deliveryView(): Record<string, any> {
+  const now = Date.now();
+  return {
+    weave: 'delivery', running: true, folder: '.fab7/weaves/delivery', problems: [],
+    files: [{ file: 'team.md', text: DELIVERY_MD, hash: 'h1' }, { file: 'agents/builder.md', text: BUILDER_MD, hash: 'h2' }],
+    team: {
+      does: 'Fixes the bugs assigned to you on your board', you_decide: 'each_step', starts_work: false,
+      on: [{ watch: 'tools/board', every: '10m', next: now + 2 * 60_000 }, { every: '30m', say: 'observation round', next: now + 12 * 60_000 }],
+      defaults: { harness: 'claude', model: null, effort: 'medium', skills: null },
+      limits: { agents_at_once: 2, steps_per_item: 4, silent_after: '10m' },
+    },
+    agents: [
+      { ...teamAgent('lead', 'Claude Code', 'a step for each agent', 'working', [1]), role: 'lead' },
+      teamAgent('builder', 'Claude Code', 'a branch verified in DEV', 'working', [2, 3], {
+        does: 'Takes one work item end to end and ships it to DEV', body: `\n${BUILDER_BODY}\n`,
+        input: { skills: [{ name: 'deploy-dev', ready: true }, { name: 'write-tests', ready: true }], tools: [{ name: 'gh', ready: true }], mcp: [{ name: 'linear', ready: true }] },
+        execution: { harness: 'claude', title: 'Claude Code', model: null, effort: 'medium', route: 'goal', repos: ['../trading'], needs_me: false },
+        output: { expect: 'A branch merged and verified in DEV, and how it was checked' },
+      }),
+      teamAgent('reviewer', 'Codex', 'what is wrong, or ready', 'idle', []),
+      teamAgent('observer', 'Codex', 'how it runs in DEV', 'idle', []),
+      teamAgent('promoter', 'Claude Code', 'the fix in PROD', 'waits_for_you', []),
+    ],
+    // Oldest first: WORK lists the newest first.
+    items: {
+      ask_t3: { from: 'board', state: 'working', steps: [{ ask: 'ask_t3', agent: 'builder', pane: 3, state: 'reported', why: null, reply: null }] },
+      ask_t2: { from: 'board', state: 'ready', steps: [{ ask: 'ask_t2', agent: 'reviewer', pane: 4, state: 'reported', why: null, reply: null }] },
+      ask_t1: { from: 'board', state: 'working', steps: [{ ask: 'ask_t1', agent: 'builder', pane: 2, state: 'reported', why: null, reply: null }, { ask: 'ask_t1b', agent: 'promoter', pane: 5, state: 'delivered', why: null, reply: null }] },
+    },
+    staged: [{ id: 'delivery/st-1', agent: 'promoter', item: 'ask_t1', from: 'lead', text: 'Promote the PROD stop fix\nMerge the branch to main and release it to PROD.', why: 'you_decide' }],
+    queued: [], triggers: [],
+    cards: [
+      { id: 'delivery/c-1', kind: 'ready', item: 'ask_t2', text: 'Checked in DEV' },
+      { id: 'delivery/c-2', kind: 'plan_ready', item: 'ask_t3', step: 'ask_t3', agent: 'builder', plan: 'plans/retention.md' },
+    ],
+  };
+}
+/** 20.7: the lead gone, a plan's Change open, a proposal and every healing card. */
+function healingView(): Record<string, any> {
+  const v = deliveryView();
+  v.staged = [];
+  v.agents[0].state = 'stopped';
+  v.agents[0].panes = [];
+  v.agents[1].state = 'stopped_twice';
+  v.agents[2].state = 'silent';
+  v.agents[4].state = 'idle';
+  v.items.ask_t4 = { from: 'board', state: 'working', steps: [{ ask: 'ask_t4', agent: 'observer', pane: 6, state: 'unproven', why: null, reply: null }] };
+  v.cards = [
+    { id: 'delivery/c-2', kind: 'plan_ready', item: 'ask_t3', step: 'ask_t3', agent: 'builder', plan: 'plans/retention.md' },
+    { id: 'delivery/c-8', kind: 'proposal', item: 'ask_t2', diff: '--- a/agents/builder.md\n+++ b/agents/builder.md\n+Run the tests before you hand back.\n' },
+    { id: 'delivery/c-3', kind: 'lead_gone' },
+    { id: 'delivery/c-4', kind: 'exited', item: 'ask_t1', pane: 2, last: '…' },
+    { id: 'delivery/c-5', kind: 'stalled', item: 'ask_t2', step: 'ask_t2', pane: 4 },
+    { id: 'delivery/c-6', kind: 'unproven', step: 'ask_t4', pane: 6 },
+    { id: 'delivery/c-7', kind: 'watch_failed', watch: 'tools/board', why: 'gh: not logged in to github.com' },
+  ];
+  return v;
+}
+const RESEARCH_VIEW = { weave: 'research', running: false, team: { does: 'Answers from sources', you_decide: 'each_step', on: [] }, agents: [], items: {}, staged: [], cards: [], files: [], problems: [] };
+/** 20.8: one agent, no lead. */
+function notesView(): Record<string, any> {
+  const now = Date.now();
+  return {
+    weave: 'release-notes', running: true, files: [], problems: [],
+    team: { does: 'Drafts the notes for each merged change', you_decide: 'each_step', on: [{ watch: 'tools/merges', every: '5m', next: now + 5 * 60_000 }, { every: '1d', say: 'Do the day’s round.', next: now + 9 * 3_600_000 }] },
+    agents: [teamAgent('writer', 'Codex', 'release notes, one per change', 'working', [7])],
+    items: {
+      ask_n2: { from: 'merges', state: 'ready', steps: [{ ask: 'ask_n2', agent: 'writer', pane: 7, state: 'reported', why: null, reply: null }] },
+      ask_n1: { from: 'merges', state: 'working', steps: [{ ask: 'ask_n1', agent: 'writer', pane: 7, state: 'delivered', why: null, reply: null }] },
+    },
+    staged: [], queued: [], triggers: [], cards: [],
+  };
+}
+/** 20.5, 20.6: the team New team wrote, as its trial round left it. */
+function trialView(name: string): Record<string, any> {
+  const step = (ask: string, agent: string, state: string, reply: string | null) => ({ steps: [{ ask, agent, pane: 0, state, why: 'test', reply }] });
+  return {
+    weave: name, running: false, files: [{ file: 'team.md', text: DELIVERY_MD.replace('name: delivery', `name: ${name}`), hash: 'h1' }], problems: [],
+    team: { does: 'Fixes the bugs assigned to you on your board', you_decide: 'each_step', starts_work: false, on: [{ watch: 'tools/board', every: '10m' }], limits: {} },
+    agents: [
+      { ...teamAgent('lead', 'Claude Code', 'a step for each agent', 'stopped', []), role: 'lead' },
+      teamAgent('builder', 'Claude Code', 'a branch verified in DEV', 'stopped', []),
+      teamAgent('reviewer', 'Codex', 'what is wrong, or ready', 'stopped', []),
+      teamAgent('promoter', 'Claude Code', 'the fix in PROD', 'stopped', [], { execution: { harness: 'claude', title: 'Claude Code', needs_me: true, repos: ['.'] } }),
+    ],
+    items: {
+      t1: step('t1', 'builder', 'reported', 'A trading service with a fill checker and its tests'),
+      t2: step('t2', 'reviewer', 'unproven', 'Couldn’t find the skill review'),
+      t3: step('t3', 'promoter', 'reported', 'Ships the trading service to PROD from main'),
+    },
+    staged: [], queued: [], triggers: [], cards: [],
+  };
+}
+/** The machine with these teams in weft, and their work in its tree. */
+const withTeams = (weaves: () => Record<string, unknown>[], units: WorkRow[] = TEAM_UNITS) => () => {
+  const s = withTree((t) => t[0].work.units.unshift(...units));
+  return { ...s, weaves: { weft: weaves() }, templates: { weft: ['software-delivery', 'research'] } };
+};
+/** A team's screen: on a desktop its row in TEAMS beside the tree, on a phone its own page. */
+async function teamOpen(at: At, name: string) {
+  await tree(at);
+  await item(at, name).click();
+  await expect(at.page.locator('.team-pic')).toBeVisible();
+}
+/** A screen as tall as its card, so the whole of it is in the picture. */
+const tall = (at: At, height: number) => at.page.setViewportSize({ width: at.wide ? 1280 : 390, height });
+/** New team as the cards draw it: the words typed; Next writes the team, checks it and runs its trial round. */
+const DESCRIBE = 'Fix the bugs assigned to me on our board. A second model reviews each change. Releases to PROD need me.';
+async function newTeamAt(at: At, step: 1 | 2 | 3) {
+  at.machine.onWeave = (m) => {
+    const verb = m.verb as Record<string, unknown>;
+    if (verb.verb === 'new') at.machine.weaveChanged('weft', trialView(String(verb.name)));
+    const answer = verb.verb === 'check' ? { ok: true, problems: [] } : verb.verb === 'save' ? { saved: true } : verb.verb === 'test' ? { staged: [] } : {};
+    return [{ type: 'ok', req: m.req, answer }];
+  };
+  await tree(at);
+  await item(at, '+ New team').click();
+  await at.page.locator('.team-field--describe').fill(DESCRIBE);
+  if (step === 1) return;
+  await button(at, 'Next').click();
+  await expect(at.page.getByText('Run it again')).toBeVisible();
+  await expect(at.page.locator('.team-trial .team-tl').first()).toContainText('builder');
+  if (step === 2) return;
+  await button(at, 'Next').click();
+  await expect(at.page.getByText('A trial round worked')).toBeVisible();
+}
+
 interface Screen {
   ids: string[];
   /** The machine's sample, when not the Atlas's. */
@@ -1577,6 +1719,43 @@ const SCREENS: Screen[] = [
       await expect(at.page.getByRole('dialog', { name }).locator('.ask-hint')).toHaveText('codex is not set up for RingFrame. Set it up on studio from ☰ › Updates…');
     },
   })),
+  // 20 · Teams. Every team card is as tall as its card; Advanced settings on where the card shows it.
+  ...(['M20.1', 'D20.1'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [deliveryView(), RESEARCH_VIEW]), run: async (at) => {
+    await tall(at, at.wide ? 800 : 1170);
+    await teamOpen(at, 'delivery');
+  } })),
+  ...(['M20.2', 'D20.2'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [deliveryView(), RESEARCH_VIEW]), run: async (at) => {
+    await at.page.addInitScript(() => localStorage.setItem('weft.advanced', 'on'));
+    await tall(at, at.wide ? 1080 : 1240);
+    await teamOpen(at, 'delivery');
+    await button(at, 'Settings').click();
+    await expect(at.page.getByText('Edit files')).toBeVisible();
+  } })),
+  ...(['M20.3', 'D20.3'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [deliveryView(), RESEARCH_VIEW]), run: async (at) => {
+    await at.page.addInitScript(() => localStorage.setItem('weft.advanced', 'on'));
+    await tall(at, at.wide ? 1360 : 1560);
+    await teamOpen(at, 'delivery');
+    await at.page.locator('.team-node', { hasText: 'builder' }).first().click();
+    await expect(at.page.getByText('Where it works')).toBeVisible();
+  } })),
+  ...(['M20.4', 'D20.4'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [RESEARCH_VIEW]), run: (at) => newTeamAt(at, 1) })),
+  ...(['M20.5', 'D20.5'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [RESEARCH_VIEW]), run: async (at) => {
+    await tall(at, at.wide ? 754 : 900);
+    await newTeamAt(at, 2);
+  } })),
+  ...(['M20.6', 'D20.6'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [RESEARCH_VIEW]), run: (at) => newTeamAt(at, 3) })),
+  ...(['M20.7', 'D20.7'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [healingView(), RESEARCH_VIEW]), run: async (at) => {
+    await tall(at, at.wide ? 960 : 1460);
+    await teamOpen(at, 'delivery');
+    await at.page.locator('.team-ny', { hasText: 'A plan for Retention job' }).getByRole('button', { name: 'Change', exact: true }).click();
+    await at.page.locator('.team-field--open').fill('Keep the window in code; only the batch size moves to settings.');
+  } })),
+  ...(['M20.8', 'D20.8'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [{ ...deliveryView(), staged: [], cards: [] }, notesView()], NOTES_UNITS), run: (at) => teamOpen(at, 'release notes') })),
+  // TEAMS in the phone's tree.
+  { ids: ['M20.tree'], sample: withTeams(() => [deliveryView(), RESEARCH_VIEW]), run: async (at) => {
+    await tree(at);
+    await expect(at.page.getByText('TEAMS')).toBeVisible();
+  } },
   { ids: ['M17.20', 'M17.21'], note: 'A push notification, drawn by the phone itself; e2e/desktop-push.spec.ts checks that a push shows and opens where it says.' },
   { ids: ['M10.4'], note: 'A push notification, drawn by the phone itself; e2e/desktop-push.spec.ts checks that it shows and opens the agent.' },
   { ids: ['D10.3'], note: 'A browser notification, drawn by the system; e2e/desktop-push.spec.ts checks that it shows and opens the agent.' },

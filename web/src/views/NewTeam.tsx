@@ -180,7 +180,7 @@ export function NewTeamScreen({ machine, project, weave, wide }: { machine: Mach
     body = (
       <>
         <div class="team-sec">{w('team.your_team')}</div>
-        {team && <Picture team={team} wide={wide} />}
+        {team && <Picture team={team} wide={wide} apart />}
         <div class="team-sec">{w('team.trial_label')}</div>
         <div class="team-box team-trial">
           {rows.map((r) => (

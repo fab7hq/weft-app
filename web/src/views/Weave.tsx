@@ -72,11 +72,11 @@ export function TeamsRows({ machine, project, wide }: { machine: Machine; projec
 }
 
 /** The lead or an agent: its name, its app and state, what it hands back. A tap opens it. */
-function NodeBox({ n, wide, onOpen }: { n: Node; wide: boolean; onOpen?: () => void }) {
+function NodeBox({ n, wide, apart, alone = false, onOpen }: { n: Node; wide: boolean; apart: boolean; alone?: boolean; onOpen?: () => void }) {
   const cls = `team-node${n.lead ? ' team-node--lead' : ''}${waits(n) ? ' team-node--wait' : ''}`;
   const state = n.state && <span class={`team-d ${toneClass(n.state.tone)}`}>{n.state.said}</span>;
-  // The lead, and every agent on a desktop, says its state on its app's line.
-  const inline = n.lead || wide;
+  // The lead, a team's one agent, and every agent on a desktop say their state on their app's line; New team's under it.
+  const inline = n.lead || (!apart && (alone || wide));
   const body = (
     <>
       <span class="team-node-name"><b>{n.name}</b>{n.panes > 1 && !n.lead && <span class="dim">{` ×${n.panes}`}</span>}</span>
@@ -88,8 +88,9 @@ function NodeBox({ n, wide, onOpen }: { n: Node; wide: boolean; onOpen?: () => v
   return onOpen ? <button type="button" class={cls} onClick={onOpen}>{body}</button> : <div class={cls}>{body}</div>;
 }
 
-/** The team's picture: what starts its work, its lead, and its agents two by two; a team of one agent has no lead. */
-export function Picture({ team, wide, onAgent }: { team: Team; wide: boolean; onAgent?: (agent: string) => void }) {
+/** The team's picture: what starts its work, its lead, and its agents two by two; a team of one agent has no lead.
+ * `apart`: each agent's state on its own line, as New team shows it. */
+export function Picture({ team, wide, apart = false, onAgent }: { team: Team; wide: boolean; apart?: boolean; onAgent?: (agent: string) => void }) {
   const open = (n: Node) => (onAgent ? () => onAgent(n.name) : undefined);
   const arrow = <span class="team-arrow" aria-hidden="true">{wide ? '──▶' : '▼'}</span>;
   return (
@@ -105,14 +106,14 @@ export function Picture({ team, wide, onAgent }: { team: Team; wide: boolean; on
       {arrow}
       {team.lead ? (
         <>
-          <div class="team-lead"><NodeBox n={team.lead} wide={wide} onOpen={open(team.lead)} /></div>
+          <div class="team-lead"><NodeBox n={team.lead} wide={wide} apart={apart} onOpen={open(team.lead)} /></div>
           {arrow}
           <div class="team-agents">
-            {team.agents.map((a) => <NodeBox key={a.name} n={a} wide={wide} onOpen={open(a)} />)}
+            {team.agents.map((a) => <NodeBox key={a.name} n={a} wide={wide} apart={apart} onOpen={open(a)} />)}
           </div>
         </>
       ) : (
-        team.agents.map((a) => <div key={a.name} class="team-one"><NodeBox n={a} wide={wide} onOpen={open(a)} /></div>)
+        team.agents.map((a) => <div key={a.name} class="team-one"><NodeBox n={a} wide={wide} apart={apart} alone onOpen={open(a)} /></div>)
       )}
     </div>
   );

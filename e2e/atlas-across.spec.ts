@@ -114,14 +114,26 @@ test.describe('phone', () => {
     await machine.close();
   });
 
-  test('the name opens the list: NEEDS YOU first, then each project, ✓ on the one shown; a row opens it; a swipe down closes it', async ({ page, context }) => {
+  test('the name opens the list: each project, then its agents as the tree lists them, the one shown marked; a row opens it; a swipe down closes it', async ({ page, context }) => {
     const machine = await opened(page, context);
     await name(page).click();
     const list = page.getByRole('dialog', { name: 'Agents' });
-    await expect(list.getByRole('heading')).toHaveText(['Agents', 'NEEDS YOU', 'WEFT', 'DOCS']);
-    await expect(list.getByRole('region', { name: 'NEEDS YOU' }).getByRole('button')).toHaveText(['■weft · claudeneeds you']);
-    await expect(list.getByRole('region', { name: 'weft' }).getByRole('button')).toHaveText(['■claudeneeds you', '●codexturn ended✓', '●codexworking']);
-    await expect(list.getByRole('region', { name: 'weft' }).getByRole('button').nth(1)).toHaveAttribute('aria-current', 'true');
+    await expect(list.getByRole('heading')).toHaveText(['Agents', 'weft', 'docs']);
+    const weft = list.getByRole('region', { name: 'weft' }).getByRole('button');
+    await expect(weft).toHaveCount(6);
+    expect(await weft.evaluateAll((rows) => rows.map((r) => r.getAttribute('aria-label')))).toEqual([
+      'codex · no Ask yet',
+      'claude · fix login',
+      'codex · health endpoint',
+      'claude · readme fix',
+      'codex · lint pass',
+      'claude · no Ask yet',
+    ]);
+    // As the tree draws them: a shape, what it was asked, then harness · state · time.
+    await expect(weft.nth(1).locator('.agent-dot')).toHaveText('■');
+    await expect(weft.nth(1).locator('.agent-about')).toContainText('claude · needs you · ');
+    await expect(weft.nth(3).locator('.agent-dot')).toHaveText('□');
+    await expect(list.locator('[aria-current="true"]')).toHaveAccessibleName('codex · health endpoint');
     await list.getByRole('region', { name: 'docs' }).getByRole('button').click();
     await expect(list).toHaveCount(0);
     await expect.poll(() => machine.of('watch').at(-1)?.agent).toBe(DOCS_CLAUDE);

@@ -452,8 +452,6 @@ function AgentRow({ p, s, moves, later }: { p: m.Project; s: m.Session; moves: M
   const { machine, wide, onAgent } = moves;
   const me: Selected = { kind: 'agent', project: p.project, session: rowKey(s) };
   const on = isSelected(me);
-  const waiting = s.state === 'running' && s.turn === 'waiting';
-  const running = s.state === 'running';
   // One with no session yet has no Details: it opens its agent.
   const session = () => (s.session ? go({ name: 'session', machine: machine.id, project: p.project, session: s.session }) : s.agent && onAgent(s.agent));
   // A tap selects it. On a desktop its agent opens beside the tree, or, with
@@ -466,16 +464,26 @@ function AgentRow({ p, s, moves, later }: { p: m.Project; s: m.Session; moves: M
     else session();
   };
   const name = sessionName(s);
-  // The status is a shape and a colour: a circle while it runs, a square while
-  // it waits for you, a hollow square once it has ended.
-  const shape = (
-    <span class={`agent-dot${waiting ? ' needs' : running ? ' good' : ''}`} data-needs-you={waiting ? 'true' : undefined} aria-label={stateOf(s)}>
-      {waiting ? '■' : running ? '●' : '□'}
-    </span>
-  );
   return (
     <div class={later !== undefined ? 'tree-row tree-row--agent tree-row--past' : 'tree-row tree-row--agent'} role="treeitem" aria-label={name} aria-selected={on} onClick={tap} onDblClick={session}>
-      {shape}
+      <AgentRowBody p={p} s={s} later={later} />
+      {!wide && <button class="tree-more" type="button" aria-label={`Details of ${name}`} onClick={(e) => (e.stopPropagation(), session())}>›</button>}
+    </div>
+  );
+}
+
+/** What an agent's row draws, here and in a phone's list of agents: its status shape, what it was asked
+ * (else its harness), then its harness, state and time. */
+export function AgentRowBody({ p, s, later }: { p: m.Project; s: m.Session; later?: string }) {
+  const waiting = s.state === 'running' && s.turn === 'waiting';
+  const running = s.state === 'running';
+  // The status is a shape and a colour: a circle while it runs, a square while
+  // it waits for you, a hollow square once it has ended.
+  return (
+    <>
+      <span class={`agent-dot${waiting ? ' needs' : running ? ' good' : ''}`} data-needs-you={waiting ? 'true' : undefined} aria-label={stateOf(s)}>
+        {waiting ? '■' : running ? '●' : '□'}
+      </span>
       <span class="agent-text">
         <span class="agent-line">
           <span class={`agent-title${s.title ? '' : ' agent-title--unnamed'}${running ? '' : ' agent-title--off'}`}>
@@ -486,8 +494,7 @@ function AgentRow({ p, s, moves, later }: { p: m.Project; s: m.Session; moves: M
         </span>
         <span class="agent-about">{later ?? agentAbout(s, agentTime(s.at))}</span>
       </span>
-      {!wide && <button class="tree-more" type="button" aria-label={`Details of ${name}`} onClick={(e) => (e.stopPropagation(), session())}>›</button>}
-    </div>
+    </>
   );
 }
 

@@ -4,10 +4,11 @@
 // either moves to the next or the previous one, and never scrolls the pane.
 import { useRef } from 'preact/hooks';
 import * as m from '../machine';
-import { swap } from '../nav';
+import { go as to, swap } from '../nav';
 import { tabbed } from '../panes';
-import { turnWord, w } from '../words';
+import { w } from '../words';
 import { notSetUp } from './Tabs';
+import { AgentRowBody, rowKey, sessionName } from './Tree';
 
 const go = (machine: string, agent: string) => swap({ name: 'agent', machine, agent });
 
@@ -64,31 +65,19 @@ export function Dots({ open }: { open: string }) {
   );
 }
 
-/** The list of agents: NEEDS YOU first, when any waits, then each project's, ✓ on the one shown. */
+/** The list of agents, as the tree's AGENTS lists them: each project, then its agents' rows as the tree
+ * draws them, the one shown marked. A row with an agent opens it; an ended one opens its Details. */
 export function AgentList({ machine, open, onClose }: { machine: string; open: string; onClose: () => void }) {
   const from = useRef<number | null>(null);
-  const all = tabbed.value;
-  const waiting = all.filter((a) => a.turn === 'waiting');
-  const projects = [...new Set(all.map((a) => a.project))];
-  const pick = (agent: string) => {
+  const projects = m.tree.value.filter((p) => p.agents.rows.length > 0);
+  const pick = (p: m.Project, s: m.Session) => {
     onClose();
-    if (agent !== open) go(machine, agent);
+    if (s.agent) {
+      if (s.agent !== open) go(machine, s.agent);
+    } else if (s.session) {
+      to({ name: 'session', machine, project: p.project, session: s.session });
+    }
   };
-  const row = (a: m.Agent, named: boolean) => (
-    <button
-      key={a.agent}
-      type="button"
-      class={named ? 'agents-row' : 'agents-row agents-row--in'}
-      aria-current={!named && a.agent === open ? 'true' : undefined}
-      data-needs-you={a.turn === 'waiting' ? 'true' : undefined}
-      onClick={() => pick(a.agent)}
-    >
-      <span class="agents-dot" aria-hidden="true">{a.turn === 'waiting' && a.running ? '■' : a.running ? '●' : '□'}</span>
-      <span class="agents-name">{named ? `${a.project} · ${a.harness}` : a.harness}</span>
-      <span class="agents-turn">{turnWord(a.turn)}</span>
-      {!named && a.agent === open && <span class="agents-shown">✓</span>}
-    </button>
-  );
   return (
     <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div
@@ -104,16 +93,26 @@ export function AgentList({ machine, open, onClose }: { machine: string; open: s
       >
         <span class="agents-handle" aria-hidden="true" />
         <h2 class="agents-title">{w('web.agents')}</h2>
-        {waiting.length > 0 && (
-          <section aria-label={w('title.needs_you').toUpperCase()}>
-            <h3 class="agents-group">{w('title.needs_you').toUpperCase()}</h3>
-            {waiting.map((a) => row(a, true))}
-          </section>
-        )}
         {projects.map((p) => (
-          <section key={p} aria-label={p}>
-            <h3 class="agents-group">{p.toUpperCase()}</h3>
-            {all.filter((a) => a.project === p).map((a) => row(a, false))}
+          <section key={p.project} aria-label={p.project}>
+            <h3 class="tree-row tree-row--project agents-project">
+              <span class="tree-name">{p.project}</span>
+            </h3>
+            <div class="tree-section" role="none">
+              <span class="tree-section-name">{w('tree.agents')}</span>
+            </div>
+            {p.agents.rows.map((s) => (
+              <button
+                key={rowKey(s)}
+                type="button"
+                class="tree-row tree-row--agent agents-row"
+                aria-label={sessionName(s)}
+                aria-current={s.agent !== null && s.agent === open ? 'true' : undefined}
+                onClick={() => pick(p, s)}
+              >
+                <AgentRowBody p={p} s={s} />
+              </button>
+            ))}
           </section>
         ))}
       </div>

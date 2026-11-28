@@ -135,7 +135,7 @@ test('step 50: the open agents as tabs, or dots and a list on a phone; the one t
     await expect(dots.nth(0)).toHaveClass(/agent-dot--shown/);
     await expect(dots.nth(1)).toHaveClass(/agent-dot--needs-you/);
     await page.locator('.agent-name').click();
-    await page.getByRole('dialog', { name: 'Agents' }).getByRole('region', { name: 'NEEDS YOU' }).getByRole('button').click();
+    await page.getByRole('dialog', { name: 'Agents' }).getByRole('region', { name: 'docs' }).getByRole('button').click();
     await expect.poll(() => machine.of('watch').at(-1)?.agent).toBe('3f9a1c07b2de-1');
     await expect(page.locator('.agent-name')).toHaveAccessibleName('docs · codex');
     if (info.project.name === 'iphone') {

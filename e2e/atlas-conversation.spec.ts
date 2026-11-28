@@ -237,9 +237,9 @@ test('each agent keeps where its conversation was left, and opens at its end unt
   // Another agent, then this one again: on a phone, from its list of agents.
   const go = async (name: string) => {
     if (wideOf(page)) return reopen(page, name);
-    // Its rows name the harness: the first of this harness's that is not shown.
+    // Its rows are named as the tree names them: harness · what it was asked.
     await page.locator('.agent-name').click();
-    await page.locator('.agents-row:not([aria-current])').filter({ hasText: name.split(' · ')[0] }).first().click();
+    await page.getByRole('dialog', { name: 'Agents' }).getByRole('button', { name, exact: true }).click();
   };
   await go('codex · health endpoint');
   await expect(page.getByText('message 100', { exact: true })).toHaveCount(0);

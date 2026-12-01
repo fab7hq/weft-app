@@ -10,16 +10,17 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import { agentTime, clock } from '../bar';
 import { count, moreOf, pastAbout } from '../earlier';
+import * as J from '../jobs';
 import * as m from '../machine';
 import { go, here } from '../nav';
-import { agentAbout, fill, reportTone, reportWord, statusTone, statusWord, turnWord, w } from '../words';
+import { agentAbout, agentName, fill, reportTone, reportWord, statusTone, statusWord, turnWord, w } from '../words';
 import { TreeBar, askOn, evalOn, sealOn } from './Bar';
 import { DoneList, doneOf } from './Done';
 import { HeaderPills, Strips } from './Status';
 import { failed, rowWord, why } from '../waits';
-import { Asking, Coming } from './Wait';
-import { TeamsRows } from './Weave';
-import { teamsAsking } from '../weave';
+import { Asking, Coming, Dot } from './Wait';
+import { TeamsRows, toneClass } from './Weave';
+import { teamOfAgent, teamWork, teamsAsking } from '../weave';
 
 /** What the bar's acts are on: a row of the tree, by what it is. */
 export type Selected =
@@ -216,6 +217,11 @@ function Checklist({ needs }: { needs: m.Needs }) {
   );
 }
 
+/** Weft prepares this folder for RingFrame, in the checklist's place while it runs. */
+const Preparing = () => (
+  <div class="tree-preparing" role="status"><Dot /><span>{w('tree.preparing')}</span></div>
+);
+
 /** Connecting (M1.7, D1.7): the tree's shape, with no words until the machine answers. */
 function Skeleton() {
   const bars: [number, number][] = [[16, 120], [32, 173], [48, 226], [16, 159], [32, 212]];
@@ -240,7 +246,9 @@ export function stateOf(s: m.Session): string {
   return s.turn ? turnWord(s.turn) : w('state.running');
 }
 
-/** A session's row as it is named: its harness and its latest Ask. */
+/** A project's sessions but its teams' panes, which TEAMS lists under their team. */
+export const mineOf = (p: m.Project) => p.agents.rows.filter((s) => !teamOfAgent(m.weaves.value, p.project, s.agent));
+
 /** A session row's key: its id, or, for a running agent whose harness has
  * named no session yet, its agent (sessions.md). */
 export const rowKey = (s: m.Session) => s.session || s.agent || '';
@@ -364,6 +372,7 @@ function Reopened({ p, machine }: { p: m.Project; machine: Machine }) {
 function ProjectRows({ p, moves, hit }: { p: m.Project; moves: Moves; hit?: { n: number; past: Earlier[] } }) {
   const open = moves.searching || isOpen(p.project);
   const { machine } = moves;
+  const prep = J.preparing(p.project);
   return (
     <div role="none">
       <div class="tree-row tree-row--project" role="treeitem" aria-label={p.project} aria-expanded={open} onClick={() => !moves.searching && fold(p.project)}>
@@ -394,9 +403,10 @@ function ProjectRows({ p, moves, hit }: { p: m.Project; moves: Moves; hit?: { n:
         </button>
       </div>
       {open && p.reopened && <Reopened p={p} machine={machine} />}
-      {open && p.setup && <Checklist needs={p.setup} />}
+      {open && !hit && prep && <Preparing />}
+      {open && !prep && p.setup && <Checklist needs={p.setup} />}
       {/* TEAMS: each team of the project, then + New team. */}
-      {open && !hit && !p.setup && <TeamsRows machine={machine} project={p.project} wide={moves.wide} />}
+      {open && !hit && !p.setup && !prep && <TeamsRows machine={machine.id} project={p.project} wide={moves.wide} onAgent={moves.onAgent} />}
       {open && (hit || !bare(p)) && (
         <>
           {(!hit || p.agents.rows.length > 0 || p.agents.earlier > 0) && (
@@ -404,7 +414,7 @@ function ProjectRows({ p, moves, hit }: { p: m.Project; moves: Moves; hit?: { n:
               <span class="tree-section-name">{w('tree.agents')}</span>
             </div>
           )}
-          {p.agents.rows.map((s) => <AgentRow key={rowKey(s)} p={p} s={s} moves={moves} />)}
+          {mineOf(p).map((s) => <AgentRow key={rowKey(s)} p={p} s={s} moves={moves} />)}
           {p.agents.earlier > 0 && <EarlierRows p={p} moves={moves} found={hit?.past} />}
           <Work p={p} moves={moves} />
         </>
@@ -487,7 +497,7 @@ export function AgentRowBody({ p, s, later }: { p: m.Project; s: m.Session; late
       <span class="agent-text">
         <span class="agent-line">
           <span class={`agent-title${s.title ? '' : ' agent-title--unnamed'}${running ? '' : ' agent-title--off'}`}>
-            {s.title ?? s.harness}
+            {agentName(s)}
             {unready(p, s.harness) && ' ⚠'}
           </span>
           {running && p.turbo && <span class="agent-turbo">⚡</span>}
@@ -525,7 +535,8 @@ export function ReportSaid({ report }: { report: m.Report | null }) {
 /** An Eval's name: `Eval 3`. */
 export const evalName = (n: number) => fill('tree.eval', { n: String(n) });
 
-/** A unit of work: its title and harness, and its one status. A tap selects it; on a desktop it opens its Details too. */
+/** A unit of work: its title and harness, and its one status; a team's work its mark first and its time instead. A tap
+ * selects it; on a desktop it opens its Details too. */
 function WorkRowView({ p, row, moves }: { p: m.Project; row: m.WorkRow; moves: Moves }) {
   const { machine, wide } = moves;
   const me: Selected = { kind: 'work', project: p.project, unit: row.unit };
@@ -535,17 +546,21 @@ function WorkRowView({ p, row, moves }: { p: m.Project; row: m.WorkRow; moves: M
   };
   const tap = () => (wide ? details() : (selected.value = me));
   const working = rowWord(row.unit, p.project);
+  const team = teamWork(m.weaves.value[p.project] ?? [], row.unit, Date.now());
   return (
     <div class="tree-row tree-row--work" role="treeitem" aria-label={row.title} aria-selected={isSelected(me)} onClick={tap} onDblClick={details}>
       <span class="work-lines">
         <span class="work-first">
           <span class="work-line">
+            {team && <span class={`team-dot ${toneClass(team.tone)}`}>{team.mark}</span>}
             <span class="work-title">{row.title}</span>
             <span class="agent-sep">·</span>
             <span class="work-harness">{row.harness}</span>
           </span>
           {/* While this device works on it, or its Eval opens, the row says so. */}
-          {working ? <span class="work-status working">{working}</span> : <span class={`work-status ${statusTone(row.status)}`}>{statusWord(row.status)}</span>}
+          {working ? <span class="work-status working">{working}</span>
+            : team ? <span class="work-status faint">{team.when}</span>
+            : <span class={`work-status ${statusTone(row.status)}`}>{statusWord(row.status)}</span>}
         </span>
         {row.open > 0 && row.status.state !== 'sealed' && (
           <span class="work-since">{row.open === 1 ? w('work.since_seal_one') : fill('work.since_seal', { n: String(row.open) })}</span>

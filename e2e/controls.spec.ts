@@ -137,7 +137,7 @@ test('step 50: the open agents as tabs, or dots and a list on a phone; the one t
     await page.locator('.agent-name').click();
     await page.getByRole('dialog', { name: 'Agents' }).getByRole('region', { name: 'docs' }).getByRole('button').click();
     await expect.poll(() => machine.of('watch').at(-1)?.agent).toBe('3f9a1c07b2de-1');
-    await expect(page.locator('.agent-name')).toHaveAccessibleName('docs · codex');
+    await expect(page.locator('.agent-name')).toHaveAccessibleName('codex');
     if (info.project.name === 'iphone') {
       // The list replaces the open agent: back goes to the tree.
       await page.goBack();

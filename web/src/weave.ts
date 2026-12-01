@@ -1,57 +1,83 @@
 // A team, as its screens show it, from the machine's view of it (remote.md
-// §6 Teams): its head, what it puts in front of the person (NEEDS YOU), the
-// picture of what starts its work, its lead and agents (TEAM), and its work
-// (WORK). Nothing is decided again here: the states are the machine's. What
-// the person changes before Save is turned into the file's new text, only
-// the keys they changed; and New team's three steps. As Weft's desktop app.
-import { type Json, edit } from './frontmatter';
-import { clock } from './bar';
+// §6 Teams): its head, what it puts in front of the person (NEEDS YOU), its
+// rows (the lead, each step, the run's Eval and Seal, and the lines between
+// them, as the machine lays them out), what starts it, and its work (WORK).
+// Nothing is decided again here: the states and the rows are the machine's.
+// And the side panel of the pane that makes or changes a team. As Weft's
+// desktop app.
+import { clock, dayTime } from './bar';
 import { fill, w } from './words';
 
 /** A team's view as the machine says it. */
 export type View = Record<string, any>;
 
 export type Standing = 'working' | 'waits' | 'stopped';
-export type Tone = 'plain' | 'muted' | 'teal' | 'amber';
+export type Tone = 'plain' | 'muted' | 'faint' | 'teal' | 'amber' | 'accent';
 
-/** What a NEEDS YOU row offers. */
-export type RowAct =
-  | 'drop' | 'edit' | 'send'
-  | 'eval' | 'seal'
-  | 'read_plan' | 'change' | 'build'
-  | 'see_change' | 'drop_proposal' | 'accept'
-  | 'start_again' | 'dismiss' | 'open';
+/** The one button of a NEEDS YOU row. */
+export type NeedAct = 'send' | 'eval' | 'restart' | 'open' | 'accept';
 
-export interface Row {
+/** A NEEDS YOU row: a staged step, a proposal, or a card. */
+export interface Need {
   /** The staged step's or the card's id: what an act names. */
   id: string;
+  kind: 'staged' | 'proposal' | 'card';
   title: string;
   about: string;
+  /** When it was issued, as the screens say it; empty when the view has no time. */
+  when: string;
   /** The work it is about, by its root Ask. */
   item: string | null;
   /** The agent's pane it is about. */
   pane: number | null;
-  /** The staged step's words, the proposal's diff, or the plan's file. */
+  /** The staged step's words, or the proposal's diff. */
   text: string;
-  acts: RowAct[];
+  act: NeedAct | null;
+  /** ✕: it asks nothing, so it can be dismissed. */
+  dismiss: boolean;
 }
 
+/** What starts the team, on the foot line under its rows. */
 export interface Start {
+  /** Its name: `Watches tools/board`, `Every day`. */
   label: string;
-  when: string;
+  /** As the foot line says it: `every day · next at 09:00`. */
+  text: string;
   failed: boolean;
+  /** A pane changing the team changed it. */
+  changed: boolean;
 }
 
-export interface Node {
+/** How a team row stands: its dot in the left margin. */
+export type Dot = 'working' | 'reported' | 'needs_you' | 'ring' | 'end' | null;
+
+/** One of the team's rows, as every team screen draws it. */
+export interface TeamRow {
+  kind: 'lead' | 'step' | 'eval' | 'seal';
   name: string;
+  /** Its app line: its agent app and `↻ for each …`; the whole run for Eval and Seal. */
   app: string;
+  /** What it says of its place: findings going back, waiting for all, who starts it. */
+  note: string;
   state: { said: string; tone: Tone } | null;
-  panes: number;
-  lead: boolean;
+  dot: Dot;
+  lane: number;
+  /** Its live pane, which a click opens. */
+  pane: number | null;
+  /** A pane changing the team changed its file. */
+  changed: boolean;
+  /** Being written, or Eval and Seal in a test round: drawn faint. */
+  faint: boolean;
+  /** Its agent's file is still being written. */
+  missing: boolean;
 }
 
-/** It waits for the person, or something went wrong: drawn amber. */
-export const waits = (n: Node) => n.state?.tone === 'amber';
+/** A line between two rows, by their index; `back` is findings going back to an earlier one. */
+export interface Edge {
+  from: number;
+  to: number;
+  back: boolean;
+}
 
 export interface Work {
   item: string;
@@ -59,25 +85,41 @@ export interface Work {
   agent: string;
   status: string;
   tone: Tone;
+  /** What the lead last decided of it (a team of one: what its agent decided), and what the team learned. */
+  said: string | null;
+  /** When it started, as the screens say it. */
+  when: string;
 }
 
 export interface Team {
   name: string;
   title: string;
   does: string;
-  eachStep: boolean;
   running: boolean;
+  /** Made in a pane and never saved: it never runs. */
+  draft: boolean;
+  /** A test round runs it. */
+  trial: boolean;
   standing: Standing;
+  /** What it puts in front of the person, a proposal left out, as the tree counts it. */
   needs: number;
-  rows: Row[];
+  /** NEEDS YOU: one list, newest first. */
+  asks: Need[];
   starts: Start[];
-  lead: Node | null;
-  agents: Node[];
+  rows: TeamRow[];
+  edges: Edge[];
+  /** How many lanes its steps take side by side. */
+  lanes: number;
   work: Work[];
+  /** In a test round, what the lead decided last. */
+  decided: string | null;
+  /** Its settings, as `team.md` says them. */
+  settings: { auto_eval: boolean; learn: boolean };
 }
 
 const s = (v: unknown) => (typeof v === 'string' ? v : '');
 const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+const num = (v: unknown) => (typeof v === 'number' ? v : null);
 
 /** A team's name as the screens say it: `release-notes` is "release notes". */
 export const titleOf = (name: string) => name.replaceAll('-', ' ');
@@ -97,14 +139,6 @@ export function when(every: string): string {
   }
 }
 
-/** A trigger's name: what it watches, or how often it speaks and what it says. */
-export function triggerLabel(t: View): string {
-  const every = when(s(t.every));
-  if (typeof t.watch === 'string') return fill('team.watches', { watch: t.watch });
-  if (typeof t.say === 'string') return fill('team.every_says', { when: every, say: t.say });
-  return fill('team.every', { when: every });
-}
-
 function minutes(every: string): string {
   const n = every.slice(0, -1);
   const k = Number(n);
@@ -118,8 +152,9 @@ function minutes(every: string): string {
   }
 }
 
-/** How many things a team puts in front of the person: each staged step, and each card. */
-export const needsYou = (view: View) => list(view.staged).length + list(view.cards).length;
+/** What a team puts in front of the person: each staged step, and each card but a proposal; nothing of a test round. */
+export const needsYou = (view: View) =>
+  view.trial === true ? 0 : list(view.staged).length + list(view.cards).filter((c) => c?.kind !== 'proposal').length;
 
 /** Each team, of every open project, that puts something in front of the person, and how many. */
 export const teamsAsking = (all: Record<string, View[]>) =>
@@ -127,8 +162,6 @@ export const teamsAsking = (all: Record<string, View[]>) =>
     views.map((v) => ({ project, weave: String(v.weave), n: needsYou(v) })).filter((t) => t.n > 0),
   );
 
-/** The team its view says, its work named by `title` (an item's root Ask to
- * its work's title), at `now` (milliseconds). */
 /** When a trigger comes next: in minutes within the hour, its time of day
  * within a day, else in days. `offset` is the distance from UTC. */
 function nextTime(next: number, now: number, offset: number): string {
@@ -138,17 +171,48 @@ function nextTime(next: number, now: number, offset: number): string {
   return fill('team.next_in_days', { n: String(Math.floor((n + 1439) / 1440)) });
 }
 
+/** The files a pane changing the team has changed, added or removed; none while a pane makes a new team. */
+function changedFiles(view: View): Set<string> {
+  const making = view.making;
+  if (!making || making.kind !== 'change') return new Set();
+  return new Set(Object.keys(making.files ?? {}));
+}
+
+/** A row's state, as its right column says it, by its mark; `word` is a needing agent's own state. */
+function stateOf(mark: unknown, word: () => string): TeamRow['state'] {
+  switch (mark) {
+    case 'working':
+      return { said: `● ${w('team.working')}`, tone: 'teal' };
+    case 'reported':
+      return { said: `✓ ${w('team.reported')}`, tone: 'plain' };
+    case 'not_asked':
+      return { said: `○ ${w('team.not_asked')}`, tone: 'faint' };
+    case 'idle':
+      return { said: `○ ${w('team.idle')}`, tone: 'faint' };
+    case 'needs_you':
+      return { said: `■ ${word()}`, tone: 'amber' };
+    default:
+      return null;
+  }
+}
+
+/** The team its view says, its work named by `title` (an item's root Ask to
+ * its work's title), at `now` (milliseconds). */
 export function teamOf(view: View, title: (item: string) => string | null, now: number,
   offset: number = -new Date(now).getTimezoneOffset() * 60_000): Team {
   const name = s(view.weave);
   const team: View = view.team ?? {};
   const running = view.running === true;
+  const trial = view.trial === true;
   const cards = list(view.cards);
   const leadGone = cards.some((c) => c.kind === 'lead_gone');
   const standing: Standing = !running ? 'stopped' : leadGone ? 'waits' : 'working';
   const titleOfItem = (item: string) => title(item) ?? item;
   const items: [string, View][] = Object.entries(view.items ?? {});
   const steps = items.flatMap(([, i]) => list(i.steps));
+  const changed = changedFiles(view);
+  const settings = { auto_eval: team.auto_eval === true, learn: team.learn !== false };
+  const time = (at: unknown) => (num(at) !== null ? dayTime(num(at)!, now, offset) : '');
   // The agent of the step a card names, by its Ask or its pane.
   const agentOf = (card: View) => {
     const found = [...steps].reverse().find((st) => (card.step != null && st.ask === card.step) || (card.pane != null && st.pane === card.pane));
@@ -162,431 +226,230 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
   };
   const silent = minutes(s(team.limits?.silent_after) || '10m');
 
-  const rows: Row[] = [];
+  // NEEDS YOU: each staged step and each card, newest first.
+  const asks: (Need & { at: number })[] = [];
   for (const st of list(view.staged)) {
     const text = s(st.text);
     const agent = s(st.agent);
     const item = typeof st.item === 'string' ? st.item : null;
-    rows.push({
-      id: s(st.id),
+    asks.push({
+      id: s(st.id), kind: 'staged', at: num(st.at) ?? 0, when: time(st.at),
       title: (text.split('\n')[0] ?? '').trim(),
       about: item ? `${agent} · ${titleOfItem(item)}` : agent,
-      item,
-      pane: null,
-      text,
-      acts: ['drop', 'edit', 'send'],
+      item, pane: null, text, act: 'send', dismiss: false,
     });
   }
   for (const c of cards) {
     const item = itemOf(c);
     const onItem = () => fill('team.on_item', { title: item ? titleOfItem(item) : '' });
     const pane = typeof c.pane === 'number' ? c.pane : null;
-    let row: [string, string, string];
+    const at = { at: num(c.at) ?? 0, when: time(c.at) };
+    if (c.kind === 'proposal') {
+      const diff = s(c.diff);
+      // What the change adds, in its first line.
+      const first = diff.split('\n').find((l) => l.startsWith('+') && !l.startsWith('+++'));
+      asks.push({ id: s(c.id), kind: 'proposal', ...at, title: w('team.learn_title'), about: first ? first.slice(1).trim() : '', item, pane, text: diff, act: 'accept', dismiss: false });
+      continue;
+    }
+    let row: [string, string, NeedAct | null];
     switch (c.kind) {
       case 'ready':
-        row = [fill('team.ready_title', { title: titleOfItem(s(c.item)) }), s(c.text), ''];
+        row = [fill('team.ready_title', { title: titleOfItem(s(c.item)) }), s(c.text), 'eval'];
         break;
-      case 'plan_ready':
-        row = [fill('team.plan_title', { title: titleOfItem(s(c.item)) }), '', s(c.plan)];
-        break;
-      case 'proposal': {
-        const diff = s(c.diff);
-        // What the change adds, in its first line.
-        const first = diff.split('\n').find((l) => l.startsWith('+') && !l.startsWith('+++'));
-        row = [w('team.learn_title'), first ? first.slice(1).trim() : '', diff];
-        break;
-      }
       case 'lead_gone':
-        row = [w('team.lead_gone'), w('team.lead_gone_about'), ''];
+        row = [w('team.lead_gone'), w('team.lead_gone_about'), 'restart'];
         break;
       case 'exited':
-        row = [fill('team.stopped_twice', { agent: agentOf(c) }), onItem(), ''];
+        row = [fill('team.stopped_twice', { agent: agentOf(c) }), onItem(), 'open'];
         break;
       case 'stalled':
-        row = [fill('team.silent', { agent: agentOf(c), n: silent }), onItem(), ''];
+        row = [fill('team.silent', { agent: agentOf(c), n: silent }), onItem(), 'open'];
         break;
       case 'watch_failed':
-        row = [fill('team.watch_failed', { watch: s(c.watch) }), s(c.why), ''];
+        row = [fill('team.watch_failed', { watch: s(c.watch) }), s(c.why), null];
         break;
       // A step that may not have reached its agent: unproven, or another prompt arrived.
       default:
-        row = [fill('team.unproven', { agent: agentOf(c) }), onItem(), ''];
+        row = [fill('team.unproven', { agent: agentOf(c) }), onItem(), 'open'];
     }
-    const acts: RowAct[] =
-      c.kind === 'ready' ? ['eval', 'seal']
-      : c.kind === 'plan_ready' ? ['read_plan', 'change', 'build']
-      : c.kind === 'proposal' ? ['see_change', 'drop_proposal', 'accept']
-      : c.kind === 'lead_gone' ? ['start_again']
-      : c.kind === 'watch_failed' ? ['dismiss']
-      : pane !== null ? ['dismiss', 'open']
-      : ['dismiss'];
-    rows.push({ id: s(c.id), title: row[0], about: row[1], item, pane, text: row[2], acts });
+    const [t, about, act] = row;
+    asks.push({ id: s(c.id), kind: 'card', ...at, title: t, about, item, pane, text: '', act: act === 'open' && pane === null ? null : act, dismiss: act === null || act === 'open' });
   }
+  asks.sort((a, b) => b.at - a.at);
 
-  // What starts the work: each trigger, then the person.
-  const starts: Start[] = list(team.on).map((t) => {
+  // What starts the work: each trigger; in a test round, the first says when Test started it.
+  const since = view.lead?.since;
+  const tested = trial && typeof since === 'number' ? fill('team.started_by_test', { time: clock(since + offset) }) : null;
+  const starts: Start[] = list(team.on).map((t, i) => {
     const failed = typeof t.watch === 'string' && cards.some((c) => c.kind === 'watch_failed' && c.watch === t.watch);
     const every = when(s(t.every));
-    const said =
-      failed ? `■ ${w('team.failed')}`
-      : typeof t.next === 'number' && running ? nextTime(t.next, now, offset)
-      : fill('team.every_short', { when: every });
     const label = typeof t.watch === 'string' ? fill('team.watches', { watch: t.watch }) : fill('team.every', { when: every });
-    return { label, when: said, failed };
+    const short = typeof t.watch === 'string' ? label : fill('team.every_short', { when: every });
+    const text =
+      failed ? `■ ${label} · ${w('team.failed')}`
+      : tested && i === 0 ? tested
+      : typeof t.next === 'number' && running ? `${short} · ${nextTime(t.next, now, offset)}`
+      : short;
+    return { label, text, failed, changed: changed.has('team.md') };
   });
-  starts.push({ label: w('team.you'), when: w('act.ask'), failed: false });
 
-  // Each agent's state, as the machine says it; a step that may not have reached one says so on it.
+  // The rows, as the machine laid them out.
+  const agents = list(view.agents);
   const unproven = cards.filter((c) => c.kind === 'unproven' || c.kind === 'not_the_ask').map(agentOf);
-  const node = (a: View): Node => {
-    const name = s(a.name);
-    const panes = list(a.panes).length;
-    const amber = (said: string) => ({ said: `■ ${said}`, tone: 'amber' as Tone });
-    const state =
-      !running ? null
-      : unproven.includes(name) ? amber(w('team.may_not_have'))
-      : a.state === 'working' && panes > 1 ? { said: `● ${fill('team.n_working', { n: String(panes) })}`, tone: 'teal' as Tone }
-      : a.state === 'working' ? { said: `● ${w('team.working')}`, tone: 'teal' as Tone }
-      : a.state === 'waits_for_you' ? amber(w('team.waits'))
-      : a.state === 'stopped_twice' ? amber(w('team.stopped_twice_state'))
-      : a.state === 'silent' ? amber(fill('team.no_news', { n: silent }))
-      : a.state === 'stopped' ? amber(w('team.stopped'))
-      : { said: `○ ${w('team.idle')}`, tone: 'muted' as Tone };
-    return { name, app: s(a.execution?.title), state, panes, lead: a.role === 'lead' };
+  // A needing agent's own state, as its row says it.
+  const needWord = (agent: string) => () => {
+    if (unproven.includes(agent)) return w('team.may_not_have');
+    switch (agents.find((a) => a.name === agent)?.state) {
+      case 'stopped_twice':
+        return w('team.stopped_twice_state');
+      case 'silent':
+        return fill('team.no_news', { n: silent });
+      case 'waits_for_you':
+        return w('team.waits');
+      case 'stopped':
+        return w('team.stopped');
+      default:
+        return w('team.may_not_have');
+    }
   };
-  const all = list(view.agents);
-  const leadView = all.find((a) => a.role === 'lead');
+  // What the lead decided last, in a test round: the newest open work that says it.
+  const decided = trial ? items.filter(([, i]) => i.state !== 'sealed').map(([, i]) => s(i.said).trim()).filter(Boolean).at(-1) ?? null : null;
+  const laid = view.rows ?? {};
+  const hasSteps = list(team.steps).length > 0;
+  // Eval and Seal say when they come while the team runs; not in a test round, nor beside a pane making it.
+  const ends = running && !trial && !view.making;
+  const rows: TeamRow[] = list(laid.rows).map((r): TeamRow => {
+    const kind: TeamRow['kind'] = r.kind === 'lead' || r.kind === 'eval' || r.kind === 'seal' ? r.kind : 'step';
+    const base = { kind, lane: num(r.lane) ?? 0, pane: num(r.pane), changed: r.changed === true, missing: r.missing === true };
+    if (kind === 'eval' || kind === 'seal') {
+      return {
+        ...base, name: w(kind === 'eval' ? 'act.eval' : 'act.seal'),
+        app: w(trial ? 'team.not_in_test' : 'team.whole_run'),
+        // A Seal is always the person's.
+        note: trial ? '' : w(kind === 'eval' && r.auto === true ? 'team.on_its_own' : 'team.you_start_it'),
+        state: ends ? { said: `○ ${w(kind === 'eval' ? 'team.after_run' : 'team.after_eval')}`, tone: 'faint' } : null,
+        dot: 'end', faint: trial,
+      };
+    }
+    const agent = s(r.agent);
+    const app = base.missing ? w('team.being_written') : [s(r.app), r.for_each ? fill('team.for_each', { thing: s(r.for_each) }) : ''].filter(Boolean).join(' · ');
+    const state = stateOf(r.mark, needWord(agent));
+    if (kind === 'lead') {
+      const note = decided ? fill('team.decided', { said: decided }) : w(hasSteps ? 'team.hands_out' : 'team.picks');
+      return { ...base, name: agent, app, note, state, dot: null, faint: base.missing };
+    }
+    const after = list(r.after);
+    const note = r.back ? fill('team.findings_back', { agent: s(r.back) }) : after.length > 1 ? fill('team.waits_for_all', { n: String(after.length) }) : '';
+    const dot: Dot = r.mark === 'working' || r.mark === 'reported' || r.mark === 'needs_you' ? r.mark : 'ring';
+    return { ...base, name: agent, app, note, state, dot, faint: base.missing };
+  });
+  const edges: Edge[] = list(laid.edges).map((e) => ({ from: Number(e.from), to: Number(e.to), back: e.back === true }));
 
-  // The work not yet sealed, newest first.
-  const work: Work[] = [];
+  // The work not yet sealed, newest first, each with what was last decided of it and what the team learned.
+  const leadView = agents.find((a) => a.role === 'lead');
+  const one = agents.length === 1 && !leadView ? s(agents[0].name) : null;
+  const work: (Work & { at: number })[] = [];
   for (const [id, i] of items) {
     if (i.state === 'sealed') continue;
     const last = list(i.steps).at(-1);
     const agent = last ? s(last.agent) : '';
-    const asksYou = cards.some((c) => c.item === id && ['plan_ready', 'exited', 'stalled'].includes(c.kind));
+    const asksYou = cards.some((c) => c.item === id && ['exited', 'stalled'].includes(c.kind));
     const [status, tone, done]: [string, Tone, boolean] =
-      i.state === 'ready' ? [w('team.done'), 'teal', true]
+      i.state === 'ready' ? (settings.auto_eval ? [w('team.done'), 'teal', true] : [w('team.waits_for_eval'), 'amber', true])
       : i.state === 'stopped' || asksYou ? [w('team.needs_you'), 'amber', false]
       : [w('team.working'), 'muted', false];
-    work.unshift({ item: id, title: titleOfItem(id), agent: done ? `${agent} ✓` : agent, status, tone });
+    const decidedOf = s(i.said).trim();
+    const said = !decidedOf ? null
+      : leadView ? fill('team.lead_said', { said: decidedOf })
+      : fill('team.agent_said', { agent: one ?? agent, said: decidedOf });
+    const learned = s(i.learned).trim() ? fill('team.learned', { what: s(i.learned).trim() }) : null;
+    work.unshift({
+      item: id, title: titleOfItem(id), agent: done ? `${agent} ✓` : agent, status, tone,
+      said: [said, learned].filter(Boolean).join(' · ') || null, when: time(i.at), at: num(i.at) ?? 0,
+    });
   }
+  work.sort((a, b) => b.at - a.at);
 
   return {
     name,
     title: titleOf(name),
     does: s(team.does),
-    eachStep: team.you_decide !== 'within_limits',
     running,
+    draft: view.draft === true,
+    trial,
     standing,
     needs: needsYou(view),
-    rows,
+    asks: asks.map(({ at: _, ...n }) => n),
     starts,
-    lead: leadView ? node(leadView) : null,
-    agents: all.filter((a) => a.role !== 'lead').map(node),
-    work,
+    rows,
+    edges,
+    lanes: Math.max(1, num(laid.lanes) ?? 1),
+    work: work.map(({ at: _, ...x }) => x),
+    decided,
+    settings,
   };
 }
 
-/** The head's line: what the team does, and how the person decides. */
-export const headOf = (t: Team) => fill(t.eachStep ? 'team.head_each_step' : 'team.head_within', { does: t.does });
-
-/** The agents a check found wrong, by their file, each saying what it cannot do. */
-export function marked(t: Team, problems: View[]): Team {
-  const keys: Record<string, string> = { skills: 'team.problem.skills', mcp: 'team.problem.mcp', tools: 'team.problem.tools', repos: 'team.problem.repos', harness: 'team.problem.harness', ready: 'team.problem.harness', route: 'team.problem.harness' };
-  const said = new Map<string, string>();
-  for (const p of problems) {
-    const m = /^agents\/(.+)\.md$/.exec(s(p.file));
-    if (m) said.set(m[1], w(keys[s(p.check)] ?? 'team.problem.other'));
-  }
-  const mark = (n: Node): Node => (said.has(n.name) ? { ...n, state: { said: `■ ${said.get(n.name)}`, tone: 'amber' } } : n);
-  return { ...t, lead: t.lead && mark(t.lead), agents: t.agents.map(mark) };
+/** How a team's rows are drawn: where lane 0 is, a lane's width, a row's height, how far a fork or join bends, and
+ * the left margin's least width. */
+export interface Geometry {
+  x0: number;
+  dx: number;
+  h: number;
+  bend: number;
+  gutter: number;
 }
 
-/** The tree's row of a team: its shape, and what it says at its end. */
+/** A team's desktop page: one-line rows. */
+export const PAGE: Geometry = { x0: 18, dx: 16, h: 40, bend: 16, gutter: 64 };
+/** The panel beside a pane making a team: two-line rows. */
+export const PANEL: Geometry = { x0: 16, dx: 14, h: 52, bend: 16, gutter: 40 };
+/** A phone: two-line rows. */
+export const PHONE: Geometry = { x0: 16, dx: 14, h: 56, bend: 18, gutter: 40 };
+
+/** The left margin of a team's rows: a path per edge, and its width. Row `i` is centred at `i·h + h/2`; a lane at
+ * `x0 + dx·lane`. A step to one in its lane goes straight down; to a later lane (a fork) it bends out at once, then
+ * down; to an earlier lane (a join) down, then in. Findings going back leave the row to the right, past every lane,
+ * up to the earlier row and back to its dot, with an arrowhead. */
+export function linesOf(rows: { lane: number }[], edges: Edge[], lanes: number, g: Geometry): { paths: { d: string; dashed: boolean }[]; width: number } {
+  const x = (i: number) => g.x0 + g.dx * (rows[i]?.lane ?? 0);
+  const y = (i: number) => i * g.h + g.h / 2;
+  const last = g.x0 + g.dx * Math.max(lanes - 1, 0);
+  let width = Math.max(g.gutter, last + 10);
+  const paths = edges.filter((e) => rows[e.from] && rows[e.to]).flatMap(({ from, to, back }) => {
+    const [xa, ya, xb, yb] = [x(from), y(from), x(to), y(to)];
+    if (back) {
+      const out = Math.max(last + 8, xb + 18);
+      width = Math.max(width, out + 6);
+      return [
+        { d: `M${xa + 4} ${ya} H${out} V${yb} H${xb + 8}`, dashed: true },
+        { d: `M${xb + 12} ${yb - 4} L${xb + 7} ${yb} L${xb + 12} ${yb + 4}`, dashed: false },
+      ];
+    }
+    const d = xb === xa ? `M${xa} ${ya} V${yb}`
+      : xb > xa ? `M${xa} ${ya} L${xb} ${ya + g.bend} V${yb}`
+      : `M${xa} ${ya} V${yb - g.bend} L${xb} ${yb}`;
+    return [{ d, dashed: false }];
+  });
+  return { paths, width };
+}
+
+/** A project's teams once the machine said one's view: put in its place, added, or taken out when it is gone. */
+export function withWeave(views: View[], view: View): View[] {
+  if (view.gone === true) return views.filter((x) => x.weave !== view.weave);
+  const at = views.findIndex((x) => x.weave === view.weave);
+  return at < 0 ? [...views, view] : views.map((x, i) => (i === at ? view : x));
+}
+
+/** The tree's row of a team: its shape, and what it says at its end. A draft says so, and a test round. */
 export function teamRow(view: View): { shape: string; tone: Tone; said: string; saidTone: Tone } {
+  if (view.trial === true) return { shape: '●', tone: 'teal', said: w('team.testing'), saidTone: 'muted' };
+  if (view.draft === true) return { shape: '○', tone: 'muted', said: w('team.draft'), saidTone: 'muted' };
   const t = teamOf(view, () => null, 0);
   const [shape, tone]: [string, Tone] = t.standing === 'working' ? ['●', 'teal'] : t.standing === 'waits' ? ['■', 'amber'] : ['○', 'muted'];
   if (t.needs > 0) return { shape, tone, said: `■ ${t.needs}`, saidTone: 'amber' };
+  if (view.making?.kind === 'change') return { shape, tone, said: w('team.changing'), saidTone: 'muted' };
   return { shape, tone, said: w(t.running ? 'team.working' : 'team.stopped'), saidTone: 'muted' };
-}
-
-/** The pane of the step that wrote a plan card's plan, else of its item's latest step. */
-export function planPane(view: View, id: string): number | null {
-  const card = list(view.cards).find((c) => c.id === id);
-  if (!card || typeof card.item !== 'string') return null;
-  const steps = list(view.items?.[card.item]?.steps);
-  const step = steps.find((st) => st.ask === card.step) ?? steps.at(-1);
-  return typeof step?.pane === 'number' ? step.pane : null;
-}
-
-/** A file of the team as it was read: its path in the folder, its text, and the hash a Save names. */
-export interface Read {
-  file: string;
-  text: string;
-  base: string | null;
-}
-
-export function readOf(view: View, file: string): Read | null {
-  const f = list(view.files).find((x) => x.file === file);
-  if (!f || typeof f.text !== 'string') return null;
-  return { file, text: f.text, base: typeof f.hash === 'string' ? f.hash : null };
-}
-
-const opt = (v: unknown) => (typeof v === 'string' && v !== '' ? v : null);
-const names = (v: unknown) => list(v).map((x) => (typeof x === 'string' ? x : s(x?.name))).filter((x) => x !== '');
-
-/** A trigger as the folder writes it, without what the machine adds. */
-function trigger(t: View): View {
-  const out: View = {};
-  for (const k of ['watch', 'every', 'say']) if (t[k] != null) out[k] = t[k];
-  return out;
-}
-
-export interface TeamSettings {
-  eachStep: boolean;
-  on: View[];
-  harness: string | null;
-  model: string | null;
-  effort: string | null;
-  startsWork: boolean;
-  atOnce: number;
-  stepsPerItem: number;
-  silentAfter: string;
-}
-
-/** Team settings before Save: as they read, and as the person has them. */
-export interface TeamDraft {
-  read: Read;
-  does: string;
-  then: TeamSettings;
-  now: TeamSettings;
-}
-
-export function teamDraft(view: View): TeamDraft | null {
-  const t = view.team;
-  const read = readOf(view, 'team.md');
-  if (!t || !read) return null;
-  const l = t.limits ?? {};
-  const then: TeamSettings = {
-    eachStep: t.you_decide !== 'within_limits',
-    on: list(t.on).map(trigger),
-    harness: opt(t.defaults?.harness),
-    model: opt(t.defaults?.model),
-    effort: opt(t.defaults?.effort),
-    startsWork: t.starts_work === true,
-    atOnce: typeof l.agents_at_once === 'number' ? l.agents_at_once : 2,
-    stepsPerItem: typeof l.steps_per_item === 'number' ? l.steps_per_item : 4,
-    silentAfter: s(l.silent_after) || '10m',
-  };
-  return { read, does: s(t.does), then, now: structuredClone(then) };
-}
-
-type Sets = [string, Json | undefined][];
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
-/** What changed, as the keys of `team.md` to set or take out. */
-export function teamSets(d: TeamDraft, does: string): Sets {
-  const { now, then } = d;
-  const sets: Sets = [];
-  if (does.trim() !== d.does) sets.push(['does', does.trim()]);
-  if (now.eachStep !== then.eachStep) sets.push(['you_decide', now.eachStep ? 'each_step' : 'within_limits']);
-  if (now.startsWork !== then.startsWork) sets.push(['starts_work', now.startsWork]);
-  if (!same(now.on, then.on)) sets.push(['on', now.on.length ? (now.on as Json) : undefined]);
-  for (const [key, n, t] of [['defaults.harness', now.harness, then.harness], ['defaults.model', now.model, then.model], ['defaults.effort', now.effort, then.effort]] as const) {
-    if (n !== t) sets.push([key, n ?? undefined]);
-  }
-  if (now.atOnce !== then.atOnce) sets.push(['limits.agents_at_once', now.atOnce]);
-  if (now.stepsPerItem !== then.stepsPerItem) sets.push(['limits.steps_per_item', now.stepsPerItem]);
-  if (now.silentAfter !== then.silentAfter) sets.push(['limits.silent_after', now.silentAfter]);
-  return sets;
-}
-
-/** `team.md` as Save writes it; null when it would not read. */
-export const teamText = (d: TeamDraft, does: string) => edit(d.read.text, teamSets(d, does));
-
-export interface AgentSettings {
-  skills: string[];
-  tools: string[];
-  mcp: string[];
-  harness: string;
-  needsMe: boolean;
-  model: string | null;
-  effort: string | null;
-  route: string | null;
-  repos: string[];
-}
-
-/** An agent before Save: as it read, and as the person has it. */
-export interface AgentDraft {
-  read: Read;
-  name: string;
-  lead: boolean;
-  does: string;
-  expect: string;
-  body: string;
-  then: AgentSettings;
-  now: AgentSettings;
-}
-
-export function agentDraft(view: View, agent: string): AgentDraft | null {
-  const a = list(view.agents).find((x) => x.name === agent);
-  const read = a && typeof a.file === 'string' ? readOf(view, a.file) : null;
-  if (!a || !read) return null;
-  const e = a.execution ?? {};
-  const then: AgentSettings = {
-    skills: names(a.input?.skills),
-    tools: names(a.input?.tools),
-    mcp: names(a.input?.mcp),
-    harness: s(e.harness),
-    needsMe: e.needs_me === true,
-    model: opt(e.model),
-    effort: opt(e.effort),
-    route: opt(e.route),
-    repos: names(e.repos),
-  };
-  return { read, name: agent, lead: a.role === 'lead', does: s(a.does), expect: s(a.output?.expect), body: s(a.body).trim(), then, now: structuredClone(then) };
-}
-
-/** What changed, as the keys of the agent's file to set or take out; never the team's defaults. */
-export function agentSets(d: AgentDraft, does: string, expect: string): Sets {
-  const { now, then } = d;
-  const sets: Sets = [];
-  if (does.trim() !== d.does) sets.push(['does', does.trim()]);
-  if (expect.trim() !== d.expect) sets.push(['output.expect', expect.trim()]);
-  for (const [key, n, t] of [['input.skills', now.skills, then.skills], ['input.tools', now.tools, then.tools], ['input.mcp', now.mcp, then.mcp]] as const) {
-    if (!same(n, t)) sets.push([key, [...n]]);
-  }
-  if (now.harness !== then.harness) sets.push(['execution.harness', now.harness]);
-  for (const [key, n, t] of [['execution.model', now.model, then.model], ['execution.effort', now.effort, then.effort], ['execution.route', now.route, then.route]] as const) {
-    if (n !== t) sets.push([key, n ?? undefined]);
-  }
-  if (now.needsMe !== then.needsMe) sets.push(['execution.needs_me', now.needsMe]);
-  if (!same(now.repos, then.repos)) sets.push(['execution.repos', [...now.repos]]);
-  return sets;
-}
-
-/** The agent's file as Save writes it; its prompt only when it changed. */
-export function agentText(d: AgentDraft, does: string, prompt: string, expect: string): string | null {
-  return edit(d.read.text, agentSets(d, does, expect), prompt.trim() !== d.body ? prompt : null);
-}
-
-/** Why a Save wrote nothing: the file changed since it was read (Save goes
- * onto its text now, kept as the new read), the folder would not read, or
- * anything else the machine said. */
-export type Refused = { kind: 'stale'; text: string } | { kind: 'check'; problems: View[] } | { kind: 'other'; why: string };
-
-/** A Save's answer: saved, or why not, with the read the next Save goes onto. */
-export function saveAnswered(answer: View, read: Read): { saved: true } | { saved: false; refused: Refused; read: Read } {
-  if (answer.saved === true) return { saved: true };
-  if (answer.refused === 'stale') {
-    const text = s(answer.text);
-    return { saved: false, refused: { kind: 'stale', text }, read: { file: read.file, text, base: typeof answer.hash === 'string' ? answer.hash : null } };
-  }
-  if (answer.refused === 'check') return { saved: false, refused: { kind: 'check', problems: list(answer.problems) }, read };
-  return { saved: false, refused: { kind: 'other', why: s(answer.why) }, read };
-}
-
-/** A problem a check found, as one line: where, what, and its fix. */
-export function problemLine(p: View): string {
-  const at = typeof p.line === 'number' ? `${s(p.file)}:${p.line}` : s(p.file);
-  return `${at} ${s(p.why)} — ${s(p.fix)}`;
-}
-
-/** The save verb for a file of a team, over the text read. */
-export const saveVerb = (name: string, read: Read, text: string) => ({ verb: 'save', name, file: read.file, text, base: read.base });
-
-const SMALL = new Set(['a', 'an', 'and', 'the', 'to', 'of', 'on', 'in', 'for', 'my', 'our', 'me', 'i', 'it', 'each', 'every']);
-
-/** A new team's name, from its template or the person's words: lowercase
- * words and `-`, and not one the project has. */
-export function newName(words: string, template: string | null, taken: string[]): string {
-  let base: string;
-  if (template && template !== 'self') base = template.split('-').at(-1) ?? template;
-  else {
-    const picked = words.split(/[^A-Za-z0-9]/).map((x) => x.toLowerCase()).filter((x) => x && !SMALL.has(x)).slice(0, 2);
-    base = picked.length ? picked.join('-') : 'team';
-  }
-  let name = base;
-  for (let n = 2; taken.includes(name); n++) name = `${base}-${n}`;
-  return name;
-}
-
-/** The templates New team offers: the machine's, then a team of one agent. */
-export const templatesOf = (said: string[] | undefined) => [...(said ?? []).filter((t) => t !== 'self'), 'self'];
-
-/** A template's words: its own, else its name. */
-export function templateWords(t: string): [string, string] {
-  const key = `team.template.${t}`;
-  const title = w(key);
-  const what = w(`${key}.what`);
-  return [title === key ? titleOf(t) : title, what === `${key}.what` ? '' : what];
-}
-
-/** Where New team is. */
-export interface NewTeam {
-  step: 1 | 2 | 3;
-  /** The template picked; `self` for one agent; none: the person's words. */
-  template: string | null;
-  /** The team's name, once its folder is written. */
-  name: string | null;
-  /** What the last check found, once it answered. */
-  problems: View[] | null;
-  /** The trial round: started (null), then its answer. */
-  trial: { ok: true; answer: View | null } | { ok: false; why: string } | undefined;
-  eachStep: boolean;
-  /** The person's own agent that writes the team. */
-  writer: string | null;
-  /** Why the last step did not go. */
-  failed: string | null;
-}
-
-export const newTeam = (): NewTeam => ({ step: 1, template: null, name: null, problems: null, trial: undefined, eachStep: true, writer: null, failed: null });
-
-/** The verb that writes a new team's folder, ① with a template, else for one agent. */
-export function newVerb(name: string, template: string | null) {
-  const own = template === null || template === 'self';
-  return { verb: 'new', name, ...(own ? { self: true } : { template }), write: true };
-}
-
-/** `team.md` with the person's words as the team's need, its body; null when nothing to write. */
-export function needText(view: View | undefined, words: string): { read: Read; text: string } | null {
-  const read = view ? readOf(view, 'team.md') : null;
-  if (!read || !words.trim()) return null;
-  const text = edit(read.text, [], words);
-  return text === null ? null : { read, text };
-}
-
-/** ③ Start: how the person decides is written first when it changed, then the team starts. */
-export function startVerb(n: NewTeam, view: View | undefined): Record<string, unknown> | null {
-  if (!n.name) return null;
-  const thenEach = !view || view.team?.you_decide !== 'within_limits';
-  const read = view ? readOf(view, 'team.md') : null;
-  if (read && thenEach !== n.eachStep) {
-    const text = edit(read.text, [['you_decide', n.eachStep ? 'each_step' : 'within_limits']]);
-    if (text === null) return null;
-    return saveVerb(n.name, read, text);
-  }
-  return { verb: 'start', name: n.name };
-}
-
-/** A check answered: its problems, and whether the trial round starts now: once, from ②, on a clean check. */
-export function checked(n: NewTeam, answer: View): { next: NewTeam; trial: boolean } {
-  const next = { ...n, problems: list(answer.problems) };
-  const trial = answer.ok === true && n.step >= 2 && n.trial === undefined;
-  if (trial) next.trial = { ok: true, answer: null };
-  return { next, trial };
-}
-
-/** The words typed into the person's own agent that writes the team. */
-export const sayPrompt = (name: string, words: string) => fill('team.say_prompt', { skill: 'weave', folder: `.fab7/weaves/${name}`, words });
-
-/** The harness that writes the team: its lead's when the project starts it, else the project's first. */
-export function writerHarness(view: View | undefined, starts: string[]): string | null {
-  const agents = list(view?.agents);
-  const lead = agents.find((a) => a.role === 'lead') ?? agents[0];
-  const h = s(lead?.execution?.harness);
-  return starts.includes(h) ? h : (starts[0] ?? null);
 }
 
 /** The agent a pane of a project is: its id is the project's key and the pane. */
@@ -594,51 +457,139 @@ export function agentOfPane(agents: { agent: string; project: string }[], projec
   return agents.find((a) => a.project === project && a.agent.endsWith(`-${pane}`))?.agent ?? null;
 }
 
-/** One agent's line in the trial round: how its step stands, and what it said. */
-export interface TrialRow {
-  agent: string;
-  mark: '✓' | '■' | '●' | '○';
+/** The pane an agent is in, from its id. */
+export function paneOfAgent(agent: string): number | null {
+  const m = /-(\d+)$/.exec(agent);
+  return m ? Number(m[1]) : null;
+}
+
+/** The verb that starts an agent in a new pane with the weave skill: on a new team, or on `name` to change it. */
+export const makeVerb = (harness: string, name?: string) => ({ verb: 'make', harness, ...(name ? { name } : {}) });
+
+/** A pane this device made, to make a new team or change one: its panel shows before a view names it. */
+export interface Made {
+  project: string;
+  pane: number;
+  kind: 'new' | 'change';
+  /** The team it changes. */
+  name: string | null;
+}
+
+/** A file the pane wrote: what it is now against when the pane opened. */
+export interface FileRow {
+  file: string;
+  word: string;
   tone: Tone;
-  said: string;
 }
 
-/** The trial round as it stands: each agent other than the lead, by its trial
- * step (its reply's first line once it replied, else the state word), or its
- * trial step still staged. */
-export function trialRows(view: View | undefined): TrialRow[] {
-  if (!view) return [];
-  const steps = Object.values(view.items ?? {}).flatMap((i: any) => list(i.steps));
-  const rows: TrialRow[] = [];
-  for (const a of list(view.agents)) {
-    if (a.role === 'lead') continue;
-    const name = s(a.name);
-    const step = steps.filter((st) => st.agent === name && st.why === 'test').at(-1);
-    const staged = list(view.staged).find((st) => st.agent === name && st.why === 'test');
-    if (step) {
-      const reply = s(step.reply).trim() || undefined;
-      if (reply !== undefined && step.state !== 'unproven' && step.state !== 'not_the_ask') rows.push({ agent: name, mark: '✓', tone: 'teal', said: reply });
-      else if (step.state === 'reported') rows.push({ agent: name, mark: '✓', tone: 'teal', said: reply ?? w('team.done') });
-      else if (step.state === 'unproven' || step.state === 'not_the_ask') rows.push({ agent: name, mark: '■', tone: 'amber', said: reply ?? w('team.may_not_have') });
-      else rows.push({ agent: name, mark: '●', tone: 'teal', said: reply ?? w('team.working') });
-    } else if (staged) rows.push({ agent: name, mark: '○', tone: 'muted', said: w('team.waits') });
+/** The side panel beside a pane making or changing a team. */
+export interface Making {
+  pane: number;
+  kind: 'new' | 'change';
+  /** The team's view, once one names the pane. */
+  view: View | null;
+  /** The team it makes or changes, once known. */
+  name: string | null;
+  files: FileRow[];
+  /** Test and Save can be pressed. */
+  ready: boolean;
+  /** A test round is at work. */
+  testing: boolean;
+}
+
+const FILE: Record<string, [string, Tone]> = { new: ['team.file_new', 'teal'], changed: ['team.file_changed', 'accent'], gone: ['team.file_gone', 'muted'] };
+
+/** The panel of a project's pane: from the view that names it, else from the pane this device made; none for any other pane. */
+export function makingOf(views: View[], made: Made[], project: string, pane: number): Making | null {
+  const view = views.find((v) => v.making?.pane === pane) ?? null;
+  const mine = made.find((x) => x.project === project && x.pane === pane);
+  if (!view && !mine) return null;
+  const m = view?.making ?? {};
+  const kind: 'new' | 'change' = m.kind === 'change' || m.kind === 'new' ? m.kind : (mine?.kind ?? 'new');
+  // team.md first, then the agents, as the folder lists them.
+  const names = Object.keys(m.files ?? {}).sort((a, b) => (a === 'team.md' ? -1 : b === 'team.md' ? 1 : a.localeCompare(b)));
+  const files = names.map((file) => {
+    const [word, tone] = FILE[s(m.files[file])] ?? FILE.changed;
+    return { file, word: w(word), tone };
+  });
+  const name = view ? s(view.weave) : (mine?.name ?? null);
+  return { pane, kind, view, name, files, ready: m.ready === true, testing: m.testing === true };
+}
+
+/** The phone's one line of the team: what changed, when a change changed something; else what starts it and every
+ * agent's row. */
+export function summaryOf(t: Team, kind: 'new' | 'change'): { line: string; changed: boolean } {
+  const named = [...t.starts.map((x) => ({ name: x.label, changed: x.changed })), ...t.rows.filter((r) => r.kind === 'lead' || r.kind === 'step')];
+  const changed = kind === 'change' ? named.filter((n) => n.changed) : [];
+  return { line: (changed.length ? changed : named).map((n) => n.name).join(' · '), changed: changed.length > 0 };
+}
+
+/** The phone's one line of a test round: the steps at work, else the lead at work, else what it decided. */
+export function roundOf(t: Team): { line: string; working: boolean } {
+  const at = t.rows.filter((r) => r.kind === 'step' && r.dot === 'working');
+  const lead = t.rows.find((r) => r.kind === 'lead');
+  const busy = at.length ? at : lead?.state?.tone === 'teal' ? [lead] : [];
+  if (busy.length) return { line: `${busy.map((r) => r.name).join(' · ')} ${w('team.working')}`, working: true };
+  return { line: t.decided ? fill('team.decided', { said: t.decided }) : '', working: false };
+}
+
+/** A tree WORK row of a team's work: its mark, its tone and when it started; none for work no team has. */
+export function teamWork(views: View[], unit: string, now: number): { mark: string; tone: Tone; when: string } | null {
+  const view = views.find((v) => v.items?.[unit]);
+  if (!view) return null;
+  const x = teamOf(view, () => null, now).work.find((i) => i.item === unit);
+  if (!x) return null;
+  const [mark, tone]: [string, Tone] = x.tone === 'amber' ? ['■', 'amber'] : x.tone === 'teal' ? ['✓', 'teal'] : ['●', 'teal'];
+  return { mark, tone, when: x.when };
+}
+
+/** A team's agent in a pane: the team, the agent, and its place in the team, the lead first. */
+export interface TeamPane {
+  weave: string;
+  agent: string;
+  rank: number;
+}
+
+/** The agents of a team in its order: the lead first, then the others as the team lists them. */
+const inOrder = (view: View): View[] => {
+  const all = list(view.agents);
+  return [...all.filter((a) => a.role === 'lead'), ...all.filter((a) => a.role !== 'lead')];
+};
+
+/** The team agent a project's pane is, by any of its agents' panes. */
+export function teamOfPane(views: View[], pane: number): TeamPane | null {
+  for (const v of views) {
+    const at = inOrder(v).findIndex((a) => list(a.panes).includes(pane));
+    if (at >= 0) return { weave: s(v.weave), agent: s(inOrder(v)[at].name), rank: at };
   }
-  return rows;
+  return null;
 }
 
-/** The team's picture in ②: each agent a check or its trial step found wrong, amber. */
-export function trialMarked(t: Team, problems: View[], rows: TrialRow[]): Team {
-  const m = marked(t, problems);
-  const failed = new Set(rows.filter((r) => r.mark === '■').map((r) => r.agent));
-  const mark = (n: Node): Node => (failed.has(n.name) && !waits(n) ? { ...n, state: { said: `■ ${w('team.in_trial')}`, tone: 'amber' } } : n);
-  return { ...m, agents: m.agents.map(mark) };
+/** The team agent an agent of a project is, from its pane; none for a person's own agent. */
+export function teamOfAgent(all: Record<string, View[]>, project: string, agent: string | null): TeamPane | null {
+  const pane = agent === null ? null : paneOfAgent(agent);
+  return pane === null ? null : teamOfPane(all[project] ?? [], pane);
 }
 
-/** The trial steps a `test` staged, to send as the person's Send: by its answer, else as the view holds them. */
-export function trialStaged(answer: View | null, view: View | undefined): string[] {
-  const said = list(answer?.staged).map((x) => (typeof x === 'string' ? x : s(x?.id))).filter(Boolean);
-  if (said.length) return said;
-  return list(view?.staged).filter((x) => x.why === 'test').map((x) => s(x.id)).filter(Boolean);
-}
+/** A team agent's pane as its title names it: `game-ideas · scout`. */
+export const teamPaneName = (t: TeamPane) => `${t.weave} · ${t.agent}`;
 
-/** Where New team opens: ① for a new team, ② on a team the person changes with their agent. */
-export const newTeamOn = (weave: string | undefined): NewTeam => (weave ? { ...newTeam(), step: 2, name: weave } : newTeam());
+/** Agents in order, with each team's panes moved together where its first one is, the lead first. */
+export function byTeam<T extends { agent: string; project: string }>(agents: T[], all: Record<string, View[]>): T[] {
+  const of = new Map(agents.map((a) => [a, teamOfAgent(all, a.project, a.agent)]));
+  const key = (a: T) => {
+    const t = of.get(a);
+    return t ? `${a.project}\n${t.weave}` : null;
+  };
+  const out: T[] = [];
+  const done = new Set<string>();
+  for (const a of agents) {
+    const k = key(a);
+    if (k === null) out.push(a);
+    else if (!done.has(k)) {
+      done.add(k);
+      out.push(...agents.filter((b) => key(b) === k).sort((x, y) => of.get(x)!.rank - of.get(y)!.rank));
+    }
+  }
+  return out;
+}

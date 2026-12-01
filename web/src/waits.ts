@@ -181,8 +181,8 @@ function heardJob(j: J.Held): void {
     }
     return;
   }
-  // An open shows on every device's row; any other wait only where it was begun.
-  const shown = j.req !== undefined || (j.kind === 'eval_open' && seen.has(j.id));
+  // An open, or a folder being prepared, shows on every device; any other wait only where it was begun.
+  const shown = j.req !== undefined || ((j.kind === 'eval_open' || j.kind === 'prepare') && seen.has(j.id));
   if (!ours && !shown) return;
   if (ours) mine.value = null;
   if (j.kind === 'eval_open' && j.on.work) return refusedOpen(j.on.work, j.end.why ?? '');

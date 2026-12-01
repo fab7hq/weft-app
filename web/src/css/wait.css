@@ -64,6 +64,10 @@
   .wait-failed-text { flex: 1; }
   .wait-failed .wait-again { padding: 9px 18px; }
 }
+/* A folder being prepared: on a phone, its title, the time and its steps alone, as the cards draw it. */
+@media (max-width: 767px) {
+  .preparing-bar .wait-about, .preparing-bar .wait-step-time { display: none; }
+}
 /* A tree row while this device works on its work: the word in the accent. */
 .work-status.working { color: var(--fab7-accent); }
 /* A Details page still coming, or failed, has its place under its bar. */

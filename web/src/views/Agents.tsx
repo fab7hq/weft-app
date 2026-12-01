@@ -2,13 +2,28 @@
 // agents (web-app.md, "Agents across projects"): the header names it and
 // opens the list of them; the dots under it say where it is; a swipe on
 // either moves to the next or the previous one, and never scrolls the pane.
+// A team's panes sit together, the lead first, so its agents are a swipe apart.
+import { computed } from '@preact/signals';
 import { useRef } from 'preact/hooks';
 import * as m from '../machine';
 import { go as to, swap } from '../nav';
 import { tabbed } from '../panes';
-import { w } from '../words';
+import { byTeam, teamOfAgent, teamPaneName } from '../weave';
+import { agentName, w } from '../words';
 import { notSetUp } from './Tabs';
-import { AgentRowBody, rowKey, sessionName } from './Tree';
+import { AgentRowBody, mineOf, rowKey, sessionName } from './Tree';
+import { TeamsRows } from './Weave';
+
+/** The running agents in the order a swipe moves through them: the tab order, each team's panes together. */
+const order = computed(() => byTeam(tabbed.value, m.weaves.value));
+
+/** An agent as the list names it: a team's as `<team> · <agent>`, a person's by the first line it was asked, else its harness. */
+export function paneName(a: m.Agent): string {
+  const t = teamOfAgent(m.weaves.value, a.project, a.agent);
+  if (t) return teamPaneName(t);
+  const row = m.tree.value.find((p) => p.project === a.project)?.agents.rows.find((s) => s.agent === a.agent);
+  return agentName(row ?? { title: null, harness: a.harness });
+}
 
 const go = (machine: string, agent: string) => swap({ name: 'agent', machine, agent });
 
@@ -30,7 +45,7 @@ export function useSwipe(machine: string, open: string) {
       if (!f || !t) return;
       const dx = t.clientX - f.x;
       if (Math.abs(dx) < SWIPE || Math.abs(dx) < Math.abs(t.clientY - f.y)) return;
-      const list = tabbed.value;
+      const list = order.value;
       const at = list.findIndex((a) => a.agent === open);
       const next = at < 0 ? undefined : list[at + (dx < 0 ? 1 : -1)];
       if (next) go(machine, next.agent);
@@ -47,26 +62,27 @@ export function AgentName({ agent, onOpen }: { agent: m.Agent | undefined; onOpe
           {agent.turn === 'waiting' && agent.running ? '■' : agent.running ? '●' : '□'}
         </span>
       )}
-      <span class="agent-name-text">{agent ? `${agent.project} · ${agent.harness}${notSetUp(agent) ? ' ⚠' : ''}` : ''}</span>
+      <span class="agent-name-text">{agent ? `${paneName(agent)}${notSetUp(agent) ? ' ⚠' : ''}` : ''}</span>
       {agent?.running && m.tree.value.some((p) => p.project === agent.project && p.turbo) && <span class="agent-name-turbo" aria-hidden="true">⚡</span>}
       <span class="agent-name-more" aria-hidden="true">▾</span>
     </button>
   );
 }
 
-/** A dot for each running agent, in this device's tab order: blue the one shown, amber one waiting for you. */
+/** A dot for each running agent, in the order a swipe moves: blue the one shown, amber one waiting for you. */
 export function Dots({ open }: { open: string }) {
   return (
     <div class="agent-dots" aria-hidden="true">
-      {tabbed.value.map((a) => (
+      {order.value.map((a) => (
         <span key={a.agent} class={a.agent === open ? 'agent-dot agent-dot--shown' : a.turn === 'waiting' ? 'agent-dot agent-dot--needs-you' : 'agent-dot'} />
       ))}
     </div>
   );
 }
 
-/** The list of agents, as the tree's AGENTS lists them: each project, then its agents' rows as the tree
- * draws them, the one shown marked. A row with an agent opens it; an ended one opens its Details. */
+/** The list of agents, as the tree lists them: each project, its TEAMS with each team's agents in panes under it,
+ * then its AGENTS' rows as the tree draws them, the one shown marked. A row with an agent opens it; an ended one
+ * opens its Details; a team's own row, its page. */
 export function AgentList({ machine, open, onClose }: { machine: string; open: string; onClose: () => void }) {
   const from = useRef<number | null>(null);
   const projects = m.tree.value.filter((p) => p.agents.rows.length > 0);
@@ -98,10 +114,13 @@ export function AgentList({ machine, open, onClose }: { machine: string; open: s
             <h3 class="tree-row tree-row--project agents-project">
               <span class="tree-name">{p.project}</span>
             </h3>
-            <div class="tree-section" role="none">
-              <span class="tree-section-name">{w('tree.agents')}</span>
-            </div>
-            {p.agents.rows.map((s) => (
+            <TeamsRows machine={machine} project={p.project} wide={false} open={open} sheet onAgent={(agent) => (onClose(), agent !== open && go(machine, agent))} />
+            {mineOf(p).length > 0 && (
+              <div class="tree-section" role="none">
+                <span class="tree-section-name">{w('tree.agents')}</span>
+              </div>
+            )}
+            {mineOf(p).map((s) => (
               <button
                 key={rowKey(s)}
                 type="button"

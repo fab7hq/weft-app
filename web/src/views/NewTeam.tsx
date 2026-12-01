@@ -1,243 +1,88 @@
-// New team (cards 20.4–20.6): ① what it should do, or where it starts from;
-// ② the team, its trial round, and a change said to the person's own agent;
-// ③ ready, how the person decides, then Start. Picking a template or how
-// you decide changes nothing: Next and Start are the acts.
-import { signal } from '@preact/signals';
-import { useEffect, useState } from 'preact/hooks';
+// New team and Change (cards 20.4–20.6): pick the agent that makes the team,
+// or changes it, with the person; it opens in its own pane with the weave
+// skill, as Start an agent opens one. Beside that pane (a desktop) or under
+// it (a phone): the team's rows as its folder now reads, or its test round
+// live, the files changed, and Test and Save once the team reads.
+import { effect, signal, untracked } from '@preact/signals';
+import { useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import * as m from '../machine';
-import { back, swap } from '../nav';
-import {
-  type NewTeam, checked, trialStaged, needText, newName, newTeamOn, newVerb, problemLine, sayPrompt, startVerb, teamOf, templatesOf,
-  templateWords, titleOf, trialMarked, trialRows, writerHarness,
-} from '../weave';
+import { back, here, swap } from '../nav';
+import { type Made, type Making, agentOfPane, makeVerb, makingOf, paneOfAgent, roundOf, summaryOf, teamOf, titleOf } from '../weave';
 import { fill, w } from '../words';
-import { Picture, YouDecide, viewOf } from './Weave';
+import { during, failed, working } from '../waits';
+import { TeamRows, itemTitle, openerOf, toneClass, viewOf } from './Weave';
 
-/** Where New team is, while it is open. */
-const nt = signal<NewTeam>(newTeamOn(undefined));
-/** The team New team is writing: the tree leaves it out of TEAMS until it starts. */
-export const making = signal<string | null>(null);
+/** The panes this device made to make or change a team: each shows its panel before a view names it. */
+export const made = signal<Made[]>([]);
 
-const put = (change: Partial<NewTeam>) => (nt.value = { ...nt.value, ...change });
-
-/** Each step checks the folder again; a clean check starts the trial round once. */
-async function check(project: string): Promise<void> {
-  const name = nt.value.name;
-  if (!name) return;
-  const r = await m.weaveVerb(project, { verb: 'check', name });
-  if (nt.value.name !== name) return;
-  if ('why' in r) return void put({ failed: r.why });
-  const { next, trial } = checked(nt.value, r.answer);
-  nt.value = next;
-  if (trial) await runTrial(project);
+/** Once the machine lists the new pane's agent, open it as Start an agent does; not when the person went elsewhere. */
+function openWhenListed(machine: string, project: string, pane: number): void {
+  const from = here();
+  let stop: (() => void) | null = null;
+  let done = false;
+  stop = effect(() => {
+    const agent = agentOfPane(m.agents.value, project, pane);
+    if (!agent || done) return;
+    done = true;
+    untracked(() => here() === from && swap({ name: 'agent', machine, agent }));
+    queueMicrotask(() => stop?.());
+  });
+  if (done) stop();
 }
 
-/** The trial round: each agent gets a read-only step, sent as the person's Send, so its reply shows here. */
-async function runTrial(project: string): Promise<void> {
-  const name = nt.value.name;
-  if (!name) return;
-  put({ trial: { ok: true, answer: null }, failed: null });
-  const r = await m.weaveVerb(project, { verb: 'test', name });
-  if (nt.value.name !== name) return;
-  if ('why' in r) return void put({ trial: { ok: false, why: r.why } });
-  put({ trial: { ok: true, answer: r.answer } });
-  for (const id of trialStaged(r.answer, viewOf(project, name))) {
-    const why = await m.weaveAct(project, 'send', id);
-    if (why) put({ failed: why });
-  }
-}
-
-function toStep(project: string, step: 1 | 2 | 3): void {
-  put({ step, problems: null, failed: null });
-  if (step > 1) void check(project);
-}
-
-async function next(machine: string, project: string, words: string): Promise<void> {
-  const n = nt.value;
-  if (n.step === 1 && n.name) return toStep(project, 2);
-  if (n.step === 1) {
-    if (!words.trim() && n.template === null) return;
-    const taken = (m.weaves.value[project] ?? []).map((x) => String(x.weave));
-    const name = newName(words, n.template, taken);
-    put({ name, failed: null });
-    making.value = name;
-    const r = await m.weaveVerb(project, newVerb(name, n.template));
-    if ('why' in r) return void put({ name: null, failed: r.why });
-    // The person's words are the team's need: its body.
-    const need = needText(viewOf(project, name), words);
-    if (need) await m.weaveVerb(project, { verb: 'save', name, file: need.read.file, text: need.text, base: need.read.base });
-    return toStep(project, 2);
-  }
-  if (n.step === 2) return toStep(project, 3);
-  const name = n.name;
-  const verb = startVerb(n, viewOf(project, name ?? ''));
-  if (!name || !verb) return;
-  // How the person decides is written first, then the team starts.
-  if (verb.verb === 'save') {
-    const saved = await m.weaveVerb(project, verb);
-    if ('why' in saved) return void put({ failed: saved.why });
-    if (saved.answer.saved !== true) return void put({ failed: String(saved.answer.why ?? '') });
-  }
-  const started = await m.weaveVerb(project, { verb: 'start', name });
-  if ('why' in started) return void put({ failed: started.why });
-  making.value = null;
-  swap({ name: 'team', machine, project, weave: name });
-}
-
-/** Words for the person's own agent that writes the team: typed into it, started first when it is not running. */
-async function say(project: string, words: string): Promise<boolean> {
-  const n = nt.value;
-  if (!n.name || !words.trim()) return false;
-  const text = sayPrompt(n.name, words.trim());
-  let agent = n.writer && m.agents.value.some((a) => a.agent === n.writer && a.running) ? n.writer : null;
-  if (!agent) {
-    const starts = m.harnesses.value.filter((h) => h.project === project).map((h) => h.harness);
-    const harness = writerHarness(viewOf(project, n.name), starts);
-    if (!harness) return false;
-    const r = await m.request({ type: 'start', project, harness });
-    if (!r || r.type !== 'ok' || typeof r.agent !== 'string') {
-      put({ failed: r ? String(r.message ?? r.code ?? '') : w('web.why.not_connected') });
-      return false;
-    }
-    agent = r.agent;
-    put({ writer: agent });
-  }
-  const typed = await m.request({ type: 'text', agent, text });
-  if (!typed || typed.type !== 'ok') {
-    put({ failed: typed ? String(typed.message ?? typed.code ?? '') : w('web.why.not_connected') });
-    return false;
-  }
-  return true;
-}
-
-function Foot({ left, right, onLeft, onRight, busy }: { left: string; right: string; onLeft: () => void; onRight: () => void; busy: boolean }) {
-  return (
-    <div class="team-foot">
-      <button type="button" class="team-btn team-btn--foot" onClick={onLeft}>{left}</button>
-      <button type="button" class="team-btn team-btn--foot team-btn--go" aria-busy={busy || undefined} onClick={onRight}>{right}</button>
-    </div>
-  );
-}
-
-/** One of READY's rows: ✓ and what holds, ■ and what does not, or what is still being done. */
-function ReadyRow({ mark, title, under }: { mark: boolean | null; title: string; under?: string }) {
-  return (
-    <div class="team-row team-ready">
-      <span class={mark === true ? 'team-mark good' : mark === false ? 'team-mark needs' : 'team-mark'}>{mark === true ? '✓' : mark === false ? '■' : ''}</span>
-      <div class="team-lab"><b>{title}</b>{under && <span>{under}</span>}</div>
-    </div>
-  );
-}
-
+/** Pick the agent (20.4): New team in a project, or Change a team (`weave`). */
 export function NewTeamScreen({ machine, project, weave, wide }: { machine: Machine; project: string; weave?: string; wide: boolean }) {
-  const [words, setWords] = useState('');
-  const [said, setSaid] = useState('');
-  const [busy, setBusy] = useState(false);
-  // Opened afresh each time: ① for a new team, ② on a team changed with the person's agent.
-  useEffect(() => {
-    nt.value = newTeamOn(weave);
-    making.value = null;
-    if (weave) void check(project);
-    return () => void (making.value = null);
-  }, [project, weave]);
-  const n = nt.value;
-  const view = n.name ? viewOf(project, n.name) : undefined;
-  const run = async (f: () => Promise<unknown>) => {
-    setBusy(true);
-    await f();
-    setBusy(false);
+  const starts = m.harnesses.value.filter((s) => s.project === project);
+  // A change starts with the agent app its lead runs, when the project has it.
+  const view = weave ? viewOf(project, weave) : undefined;
+  const lead = (view?.agents ?? []).find((a: Record<string, any>) => a.role === 'lead') ?? view?.agents?.[0];
+  const [pick, setPick] = useState(Math.max(0, starts.findIndex((s) => s.harness === lead?.execution?.harness)));
+  const title = weave ? fill('team.change_in', { team: titleOf(weave) }) : fill('team.new_in', { project });
+  const start = async () => {
+    const s = starts[pick];
+    if (!s || working.value) return;
+    const answer = await during({ words: fill('wait.starting', { harness: s.harness }), about: project }, () => m.request({ type: 'weave', project, verb: makeVerb(s.harness, weave) }));
+    const pane = (answer?.answer as Record<string, unknown> | undefined)?.pane;
+    if (answer?.type !== 'ok' || typeof pane !== 'number') return;
+    made.value = [...made.value.filter((x) => !(x.project === project && x.pane === pane)), { project, pane, kind: weave ? 'change' : 'new', name: weave ?? null }];
+    openWhenListed(machine.id, project, pane);
   };
-  const step = fill('team.step_of', { n: String(n.step) });
-  const failed = n.failed && <p class="team-said" role="alert">{n.failed}</p>;
-  let body: preact.ComponentChildren;
-  let foot: preact.ComponentChildren;
-  if (n.step === 1) {
-    body = (
-      <>
-        <div class="team-sec">{w('team.what_should')}</div>
-        <textarea class="team-field team-field--describe" value={words} rows={4} onInput={(e) => setWords((e.target as HTMLTextAreaElement).value)} />
-        <div class="team-sec">{w('team.or_start')}</div>
-        <div class="team-templates" role="radiogroup" aria-label={w('team.or_start')}>
-          {templatesOf(m.templates.value[project]).map((t) => {
-            const [title, what] = templateWords(t);
-            const on = n.template === t;
-            return (
-              <button key={t} type="button" role="radio" aria-checked={on} class={on ? 'team-template team-template--on' : 'team-template'} onClick={() => put({ template: on ? null : t })}>
-                <b>{title}</b>
-                {what && <span>{what}</span>}
+  const said = failed.value;
+  const acts = (
+    <>
+      <button class="tree-act" type="button" onClick={back}>{w('act.cancel')}</button>
+      <button class="tree-act tree-act--go" type="button" onClick={() => void start()}>{w('act.start')}</button>
+    </>
+  );
+  const body = (
+    <div class={wide ? 'start start--wide' : 'start'}>
+      <p class="start-lede">{w(weave ? 'team.pick_agent_change' : 'team.pick_agent')}</p>
+      {starts.length === 0 ? (
+        <p class="start-said" role="status">{fill('web.start.none', { machine: machine.name })}</p>
+      ) : (
+        <>
+          {!wide && <div class="fab7-group settings-group start-pick">{w('web.start.pick_one')}</div>}
+          <div class="start-list" role="radiogroup" aria-label={title}>
+            {starts.map((s, i) => (
+              <button key={s.harness} type="button" role="radio" aria-checked={i === pick} class="start-option" onClick={() => setPick(i)}>
+                <span class="start-radio" aria-hidden="true" />
+                {s.harness}
               </button>
-            );
-          })}
-        </div>
-        {failed}
-      </>
-    );
-    foot = <Foot left={w('act.cancel')} right={w('team.next')} onLeft={back} onRight={() => void run(() => next(machine.id, project, words))} busy={busy} />;
-  } else if (n.step === 2) {
-    const rows = trialRows(view);
-    const team = view ? trialMarked(teamOf(view, () => null, Date.now()), n.problems ?? [], rows) : null;
-    body = (
-      <>
-        <div class="team-sec">{w('team.your_team')}</div>
-        {team && <Picture team={team} wide={wide} apart />}
-        <div class="team-sec">{w('team.trial_label')}</div>
-        <div class="team-box team-trial">
-          {rows.map((r) => (
-            <div key={r.agent} class="team-tl">
-              <span class={r.tone === 'teal' ? 'good' : r.tone === 'amber' ? 'needs' : 'dim'}>{r.mark}</span>
-              <div class="team-lab"><b>{r.agent}</b><span>{r.said}</span></div>
-            </div>
-          ))}
-          {rows.length === 0 && n.trial?.ok === true && n.trial.answer === null && <div class="team-tl"><span class="dim">{w('team.trial_starting')}</span></div>}
-          {n.trial?.ok === false && <div class="team-tl"><span class="needs">■</span><div class="team-lab"><span>{n.trial.why}</span></div></div>}
-          <div class="team-tl team-tl--again">
-            <button type="button" class="team-btn" onClick={() => void run(() => runTrial(project))}>{w('team.run_again')}</button>
+            ))}
           </div>
-        </div>
-        <div class="team-say">
-          <input class="team-field" value={said} placeholder={w('team.say_placeholder')} onInput={(e) => setSaid((e.target as HTMLInputElement).value)} />
-          <button type="button" class="team-btn" onClick={() => void run(async () => (await say(project, said)) && setSaid(''))}>{w('team.say_it')}</button>
-        </div>
-        {failed}
-      </>
-    );
-    foot = <Foot left={w('team.back')} right={w('team.next')} onLeft={() => toStep(project, 1)} onRight={() => void run(() => next(machine.id, project, words))} busy={busy} />;
-  } else {
-    const p = n.problems;
-    const trial = n.trial;
-    body = (
-      <>
-        <div class="team-sec">{w('team.ready_label')}</div>
-        <div class="team-rows">
-          {p === null ? <ReadyRow mark={null} title={w('team.checking')} />
-            : p.length === 0 ? <ReadyRow mark title={w('team.in_place')} under={w('team.in_place_what')} />
-            : <ReadyRow mark={false} title={String(p[0].why ?? '')} under={problemLine(p[0])} />}
-          {trial && (trial.ok === false ? <ReadyRow mark={false} title={trial.why} />
-            : trial.answer === null ? <ReadyRow mark={null} title={w('team.trial_starting')} />
-            : <ReadyRow mark title={w('team.trial_worked')} under={w('team.trial_what')} />)}
-        </div>
-        <div class="team-sec">{w('team.you_decide')}</div>
-        <YouDecide each={n.eachStep} set={(eachStep) => put({ eachStep })} />
-        {failed}
-      </>
-    );
-    foot = <Foot left={w('team.back')} right={w('act.start')} onLeft={() => toStep(project, 2)} onRight={() => void run(() => next(machine.id, project, words))} busy={busy} />;
-  }
-  const title = n.step > 1 && n.name ? titleOf(n.name) : w('team.new_title');
+        </>
+      )}
+      {said && <p class="start-said ask-hint" role="alert">{said}</p>}
+    </div>
+  );
   if (wide) {
     return (
-      <div class="team-page team-page--wide team-page--new">
-        <div class="team-head">
-          <h2>{w('team.new_title')}{n.step > 1 && n.name && <span class="dim">{` · ${titleOf(n.name)}`}</span>}</h2>
-          <span class="spacer" />
-          <span class="team-step">{step}</span>
-        </div>
-        <div class={n.step === 2 ? 'team-new-body' : 'team-col'}>
-          {body}
-          {foot}
-        </div>
-      </div>
+      <>
+        <h2 class="start-head">{title}</h2>
+        {body}
+        <div class="start-bar">{acts}</div>
+      </>
     );
   }
   return (
@@ -245,11 +90,108 @@ export function NewTeamScreen({ machine, project, weave, wide }: { machine: Mach
       <div class="appbar">
         <button class="back" type="button" onClick={back}>{`‹ ${project}`}</button>
         <h1>{title}</h1>
-        <span class="spacer" />
-        <span class="team-step">{step}</span>
       </div>
-      <div class="team-page team-page--form">{body}</div>
-      {foot}
+      {body}
+      <div class="tree-bar">
+        <div class="tree-acts">{acts}</div>
+      </div>
     </div>
+  );
+}
+
+/** The panel of an agent's pane, when that pane makes or changes a team. */
+export function makingOfAgent(agent: string): { project: string; making: Making } | null {
+  const a = m.agents.value.find((x) => x.agent === agent);
+  const pane = paneOfAgent(agent);
+  if (!a || pane === null) return null;
+  const making = makingOf(m.weaves.value[a.project] ?? [], made.value, a.project, pane);
+  return making && { project: a.project, making };
+}
+
+/** Test (one round of the team) and Save (a new team or a draft starts, a change goes into the team): both off until the team reads. */
+function MakingActs({ machine, project, making, phone = false }: { machine: string; project: string; making: Making; phone?: boolean }) {
+  const [busy, setBusy] = useState<'test' | 'apply' | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const name = making.name;
+  const run = async (verb: 'test' | 'apply') => {
+    setBusy(verb);
+    setSaid(null);
+    const r = await m.weaveVerb(project, verb === 'test' ? { verb, name } : { verb, making: making.pane });
+    setBusy(null);
+    if ('why' in r) return setSaid(r.why);
+    const done = verb === 'test' ? r.answer.test : r.answer.applied;
+    if (done !== true) return setSaid(String(r.answer.why ?? r.answer.refused ?? ''));
+    if (verb === 'test') return;
+    // Saved: the making ends, the pane stays the person's.
+    made.value = made.value.filter((x) => !(x.project === project && x.pane === making.pane));
+    if (name) swap({ name: 'team', machine, project, weave: name });
+  };
+  const btn = (go: boolean) => `team-btn${go ? ' team-btn--go' : ''}${phone ? ' team-btn--foot' : ''}`;
+  // Drawn off until the team reads, and Test while its round is at work, as the cards draw them; a press then does nothing.
+  const canTest = making.ready && !making.testing && name !== null;
+  return (
+    <>
+      {said && <p class="team-said" role="alert">{said}</p>}
+      <div class={phone ? 'team-foot making-foot' : 'making-acts'}>
+        <button type="button" class={`${btn(false)}${canTest ? '' : ' team-btn--off'}`} aria-busy={busy === 'test' || undefined} onClick={() => canTest && void run('test')}>{w(making.testing ? 'team.testing_button' : 'team.test')}</button>
+        <button type="button" class={`${btn(true)}${making.ready ? '' : ' team-btn--off'}`} aria-busy={busy === 'apply' || undefined} onClick={() => making.ready && void run('apply')}>{w('team.save')}</button>
+      </div>
+    </>
+  );
+}
+
+/** TEAM, its rows as its folder now reads, and FILES, what the pane changed. A row with a pane opens it. */
+function MakingTeam({ machine, project, making, wide }: { machine: string; project: string; making: Making; wide: boolean }) {
+  const team = making.view ? teamOf(making.view, itemTitle(project), Date.now()) : null;
+  return (
+    <>
+      <div class="team-sec">{w(team?.trial ? 'team.test_round_label' : 'team.team_label')}</div>
+      {team && <TeamRows team={team} layout={wide ? 'panel' : 'phone'} opener={openerOf(machine, project, wide)} />}
+      <div class="team-sec making-files-label">{w('team.files_label')}</div>
+      {making.files.length > 0 && (
+        <div class="making-files">
+          {making.files.map((f) => (
+            <div key={f.file} class="making-file">
+              <span>{f.file}</span>
+              <span class={`making-file-said ${toneClass(f.tone)}`}>{f.word}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Beside the pane, on a desktop (20.5, 20.6, 20.9). */
+export function MakingSide({ machine, project, making }: { machine: string; project: string; making: Making }) {
+  return (
+    <aside class="making-side team-page--wide" aria-label={w('team.team_label')}>
+      <MakingTeam machine={machine} project={project} making={making} wide />
+      <MakingActs machine={machine} project={project} making={making} />
+    </aside>
+  );
+}
+
+/** Under the pane, on a phone (20.5, 20.6, 20.9): the team in one line, or its test round, opened by a tap; then Test and Save. */
+export function MakingUnder({ machine, project, making }: { machine: string; project: string; making: Making }) {
+  const [open, setOpen] = useState(false);
+  const team = making.view ? teamOf(making.view, itemTitle(project), Date.now()) : null;
+  const summary = team ? summaryOf(team, making.kind) : { line: '', changed: false };
+  const round = team?.trial ? roundOf(team) : null;
+  return (
+    <>
+      <button type="button" class={summary.changed && !round ? 'making-row making-row--changed' : 'making-row'} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span class="making-row-label">{w(round ? 'team.test_short' : 'team.team_label')}</span>
+        {round?.working && <span class="team-dot good" aria-hidden="true">●</span>}
+        <span class="making-row-line">{round ? round.line : summary.line}</span>
+        <span class="making-row-more" aria-hidden="true">{open ? '⌄' : '›'}</span>
+      </button>
+      {open && (
+        <div class="making-sheet">
+          <MakingTeam machine={machine} project={project} making={making} wide={false} />
+        </div>
+      )}
+      <MakingActs machine={machine} project={project} making={making} phone />
+    </>
   );
 }

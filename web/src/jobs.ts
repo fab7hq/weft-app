@@ -4,7 +4,7 @@
 // are this device's own: a job began `age_ms` before it was heard.
 import { signal } from '@preact/signals';
 import { elapsed } from './waits';
-import { fill } from './words';
+import { fill, w } from './words';
 
 export type StepState = 'done' | 'now' | 'next' | 'failed' | 'skipped';
 
@@ -151,6 +151,12 @@ export function lastOn(project: string, on: On, kinds?: string[]): Held | null {
   return all.sort((a, b) => b.since - a.since)[0] ?? null;
 }
 
+/** The newest running job preparing a folder for Weft: of `project`, or of any. */
+export function preparing(project?: string): Held | null {
+  const all = Object.values(jobs.value).filter((j) => running(j) && j.kind === 'prepare' && (project === undefined || j.project === project));
+  return all.sort((a, b) => b.since - a.since)[0] ?? null;
+}
+
 /** A number as a person reads it: `15,902`. */
 const num = (n: number) => Math.round(n).toLocaleString('en-US');
 
@@ -224,5 +230,6 @@ export function failedWords(j: Held): string {
   const why = (j.end?.why ?? '').trim();
   if (j.kind === 'eval_open') return fill('wait.could_not_open_eval', { why });
   if (j.kind === 'seal_check') return fill('wait.could_not_check_receipt', { why });
+  if (j.kind === 'prepare') return fill('wait.could_not_prepare', { why: w(why) });
   return why;
 }

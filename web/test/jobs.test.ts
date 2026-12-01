@@ -141,6 +141,52 @@ describe('a job\'s steps in words', () => {
   });
 });
 
+describe('a folder Weft prepares', () => {
+  const PREPARE: J.Job = {
+    id: 'job_p', kind: 'prepare', on: {}, age_ms: 3_000,
+    steps: [
+      { key: 'step.prep_checking', state: 'done', ms: 1_000 },
+      { key: 'step.prep_git', state: 'done', ms: 0 },
+      { key: 'step.prep_ignore', state: 'now', ms: 2_000 },
+      { key: 'step.prep_commit', state: 'next' },
+      { key: 'step.prep_ringframe', state: 'next' },
+    ],
+  };
+  const heard = (job: Partial<J.Job>, project = 'studio', now = 0) => J.heardProgress({ type: 'progress', project, job: { ...PREPARE, ...job } }, now)!;
+
+  it('is found while it runs, for its project or for any, the newest first', () => {
+    heard({});
+    heard({ id: 'job_q' }, 'notes', 1_000);
+    expect(J.preparing('studio')?.id).toBe('job_p');
+    expect(J.preparing()?.id).toBe('job_q');
+    expect(J.preparing('weft')).toBeNull();
+    heard({ id: 'job_q', end: { ok: true } }, 'notes');
+    expect(J.preparing()?.id).toBe('job_p');
+    heard({ kind: 'eval_open' });
+    expect(J.preparing()).toBeNull();
+  });
+
+  it('says its steps, the one skipped faint', () => {
+    const h = heard({ steps: [{ ...PREPARE.steps[0] }, { key: 'step.prep_git', state: 'skipped' }, ...PREPARE.steps.slice(2)] });
+    expect(J.lines(h, 0).map((l) => [l.state, l.words, l.time])).toEqual([
+      ['done', 'Checking the folder', '0:01'],
+      ['skipped', 'Making it a Git repository', null],
+      ['now', 'Creating .gitignore', '0:02'],
+      ['next', 'Committing .gitignore as “init”', null],
+      ['next', 'Setting RingFrame up', null],
+    ]);
+  });
+
+  it('says why it failed in the words its reason names, or the reason itself', () => {
+    expect(J.failedWords(heard({ end: { ok: false, why: 'why.git_identity' } }))).toBe(
+      words['wait.could_not_prepare'].replace('{why}', words['why.git_identity']),
+    );
+    expect(J.failedWords(heard({ end: { ok: false, why: 'git exited 128' } }))).toBe(
+      words['wait.could_not_prepare'].replace('{why}', 'git exited 128'),
+    );
+  });
+});
+
 describe('a running Eval\'s steps', () => {
   const STEPS = [
     { name: 'What you asked', light: 'done' as const },

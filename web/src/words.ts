@@ -47,6 +47,9 @@ export function score(v: number): string {
 export const decision = (d: string) => (d === 'deferred' ? 'parked' : d === 'abandoned' ? 'dropped' : d);
 
 /** An agent's second line (card 11.12): its harness when its name is not, its state, its time. */
+/** An agent as the tree names it: the first line it was asked, else its harness. */
+export const agentName = (s: { title: string | null; harness: string }) => s.title?.split('\n')[0].trim() || s.harness;
+
 export function agentAbout(s: Session, time: string): string {
   const said: string[] = s.title ? [s.harness] : [];
   if (s.state === 'quiet') return [...said, fill('state.last_active', { time })].join(' · ');

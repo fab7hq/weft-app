@@ -1,5 +1,6 @@
 // A pane's tabs (web-app.md, "Agents across projects"): its running agents,
-// in the person's order, named `project · harness`. One that needs its
+// in the person's order, named `project · harness`, a team's agent
+// `team · agent`. One that needs its
 // person carries an amber ●; one whose harness is not set up for RingFrame
 // carries ⚠. A click shows it; a drag moves it; its ✕ hides it, the agent
 // running on. The tabs scroll sideways. The bar ends in the layout button,
@@ -8,12 +9,19 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import * as L from '../layout';
 import * as m from '../machine';
 import { dropTab, held, hideTab, joinAll, most, nextPane, over, show, splitPane } from '../panes';
+import { teamOfAgent, teamPaneName } from '../weave';
 import { w } from '../words';
 import { ViewSwitch } from './Conversation';
 
 /** Whether the agent's harness is not set up for RingFrame in its project, as the tree says. */
 export const notSetUp = (a: m.Agent) =>
   m.tree.value.some((p) => p.project === a.project && p.ask?.key === 'why.not_set_up' && p.ask.harness === a.harness);
+
+/** A pane's title: a team agent's is `<team> · <agent>`, any other's `<project> · <harness>`. */
+export function tabTitle(a: m.Agent): string {
+  const t = teamOfAgent(m.weaves.value, a.project, a.agent);
+  return t ? teamPaneName(t) : `${a.project} · ${a.harness}`;
+}
 
 /** A tab's name and marks. */
 export function TabName({ a }: { a: m.Agent }) {
@@ -23,7 +31,7 @@ export function TabName({ a }: { a: m.Agent }) {
       <span class={a.turn === 'waiting' && a.running ? 'tab-shape needs' : a.running ? 'tab-shape good' : 'tab-shape'} aria-hidden="true">
         {a.turn === 'waiting' && a.running ? '■' : a.running ? '●' : '□'}
       </span>
-      {`${a.project} · ${a.harness}${notSetUp(a) ? ' ⚠' : ''}`}
+      {`${tabTitle(a)}${notSetUp(a) ? ' ⚠' : ''}`}
       {m.tree.value.some((p) => p.project === a.project && p.turbo) && <span class="tab-turbo"> ⚡</span>}
     </>
   );

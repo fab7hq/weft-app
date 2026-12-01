@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { agentAbout, stateWord, turnWord, use } from '../src/words';
+import { agentAbout, agentName, stateWord, turnWord, use } from '../src/words';
 
 const words: Record<string, string> = JSON.parse(readFileSync('web/public/words.json', 'utf8'));
 
@@ -23,6 +23,12 @@ describe('words.json', () => {
     expect(agentAbout({ ...s, state: 'ended', turn: null }, '11:29')).toBe(`claude-code · ${words['state.ended']} · 11:29`);
     expect(agentAbout({ ...s, title: null }, '09:40')).toBe(`${words['state.running']} · 09:40`);
     expect(agentAbout({ ...s, state: 'quiet', turn: null }, '08:15')).toBe(`claude-code · ${words['state.last_active'].replace('{time}', '08:15')}`);
+  });
+
+  it('names an agent by the first line it was asked, else by its harness (card 11.12)', () => {
+    expect(agentName({ title: 'add a retry\nwith backoff', harness: 'codex' })).toBe('add a retry');
+    expect(agentName({ title: null, harness: 'codex' })).toBe('codex');
+    expect(agentName({ title: '', harness: 'codex' })).toBe('codex');
   });
 
   it('holds every word no TSX spells', () => {
@@ -46,6 +52,8 @@ describe('words.json', () => {
           const spelled = word.split(/\{[a-z]+\}/).some((part, _, all) => {
             const p = part.trim();
             if (p === '' || (all.length > 1 && p.length <= 16)) return false;
+            // A mark alone (`✓`) is no word: views draw it as a shape.
+            if (!/\p{L}/u.test(p)) return false;
             if (!jsx && /^[a-z_]+$/.test(p)) return false;
             // A key's name in code (`e.key === 'Tab'`) is a name too, and so is
             // an Ask's recorded state (`'DONE'`).

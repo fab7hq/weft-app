@@ -13,7 +13,7 @@ import { apart } from './judges';
 import { jobs } from './jobs';
 import * as store from './store';
 import { OPENING_TOLD_WITHIN, heardJobs, heardProgress, notToldAgain, save, welcomedAgain } from './waits';
-import { teamsAsking } from './weave';
+import { teamsAsking, withWeave } from './weave';
 
 export interface Agent {
   agent: string;
@@ -193,8 +193,6 @@ export const settings = signal<Record<string, Settings>>({});
 export const skips = signal<Record<string, Finding[]>>({});
 /** Each open project's teams, as the machine last said each one's view (remote.md §6 Teams). */
 export const weaves = signal<Record<string, Record<string, any>[]>>({});
-/** The templates each open project's New team can start from. */
-export const templates = signal<Record<string, string[]>>({});
 
 /** What waits for the person: each agent asking, and each staged step and card of a team. */
 export const needsYou = computed(
@@ -414,14 +412,11 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       break;
     case 'weaves':
       weaves.value = { ...weaves.value, [String(msg.project)]: (msg.weaves as Record<string, any>[]) ?? [] };
-      templates.value = { ...templates.value, [String(msg.project)]: Array.isArray(msg.templates) ? (msg.templates as string[]) : [] };
       break;
     case 'weave': {
       const view = msg.weave as Record<string, any>;
       const project = String(msg.project);
-      const had = weaves.value[project] ?? [];
-      const at = had.findIndex((x) => x.weave === view.weave);
-      weaves.value = { ...weaves.value, [project]: at < 0 ? [...had, view] : had.map((x, i) => (i === at ? view : x)) };
+      weaves.value = { ...weaves.value, [project]: withWeave(weaves.value[project] ?? [], view) };
       break;
     }
     case 'skip':

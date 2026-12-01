@@ -55,13 +55,13 @@ test.describe('phone', () => {
   test.skip(({ isMobile }) => !isMobile, 'a phone');
 
   const top = (page: Page) => page.locator('.agent-head');
-  const name = (page: Page) => page.getByRole('button', { name: /·/, exact: false }).and(page.locator('.agent-name'));
+  const name = (page: Page) => page.locator('.agent-name');
   const dots = (page: Page) => page.locator('.agent-dot');
 
-  test('the header names the agent by project; the dots say where it is; no tabs, no split', async ({ page, context }) => {
+  test('the header names the agent by what it was asked, else its harness; the dots say where it is; no tabs, no split', async ({ page, context }) => {
     const machine = await opened(page, context);
-    await expect(name(page)).toHaveText('●weft · codex▾');
-    await expect(name(page)).toHaveAccessibleName('weft · codex');
+    await expect(name(page)).toHaveText('●health endpoint▾');
+    await expect(name(page)).toHaveAccessibleName('health endpoint');
     await expect(tabs(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Layout', exact: true })).toHaveCount(0);
     await expect(dots(page)).toHaveCount(4);
@@ -76,11 +76,11 @@ test.describe('phone', () => {
     const before = reads();
     await swipeLeft(top(page));
     await expect.poll(() => machine.of('watch').at(-1)?.agent).toBe(CODEX_NEW);
-    await expect(name(page)).toHaveAccessibleName('weft · codex');
+    await expect(name(page)).toHaveAccessibleName('codex');
     await expect(dots(page).nth(2)).toHaveClass(/agent-dot--shown/);
     await swipeLeft(page.locator('.agent-dots'));
     await expect.poll(() => machine.of('watch').at(-1)?.agent).toBe(DOCS_CLAUDE);
-    await expect(name(page)).toHaveAccessibleName('docs · claude');
+    await expect(name(page)).toHaveAccessibleName('claude');
     // Back goes to Weft's tree, whatever the agent's project.
     await expect(page.getByRole('button', { name: '‹ weft', exact: true })).toBeVisible();
     // The last one: nothing further.

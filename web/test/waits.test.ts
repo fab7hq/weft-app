@@ -256,3 +256,28 @@ describe('an act a job reports', () => {
     expect(W.failed.value).toBeNull();
   });
 });
+
+describe('a folder Weft prepares', () => {
+  const prepare = (job: Partial<J.Job> = {}) => ({
+    type: 'progress', project: 'studio',
+    job: { id: 'job_p', kind: 'prepare', on: {}, steps: [{ key: 'step.prep_checking', state: 'now' }], age_ms: 300, ...job },
+  });
+
+  it('says why it failed in amber on every device that saw it running, once, until the person acts', () => {
+    W.heardProgress(prepare());
+    W.heardProgress(prepare(failedWith('why.git_identity')));
+    expect(W.failed.value).toBe(words['wait.could_not_prepare'].replace('{why}', words['why.git_identity']));
+    expect(J.preparing('studio')).toBeNull();
+    W.acted();
+    W.welcomedAgain();
+    W.heardJobs({ type: 'jobs', project: 'studio', jobs: [prepare(failedWith('why.git_identity')).job] });
+    expect(W.failed.value).toBeNull();
+  });
+
+  it('says nothing when it ends well', () => {
+    W.heardProgress(prepare());
+    W.heardProgress(prepare({ end: { ok: true } }));
+    expect(W.failed.value).toBeNull();
+    expect(J.preparing()).toBeNull();
+  });
+});

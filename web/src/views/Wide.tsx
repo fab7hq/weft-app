@@ -21,9 +21,9 @@ import { StartPanel } from './Start';
 import { HeaderPills, Strips } from './Status';
 import { TreeBar } from './Bar';
 import { MenuButton } from './Settings';
-import { LayoutMenu, TabName, Tabs, dropped } from './Tabs';
+import { LayoutMenu, TabName, Tabs, dropped, tabTitle } from './Tabs';
 import { ViewSwitch } from './Conversation';
-import { TeamAgentScreen, TeamScreen, TeamSettingsScreen } from './Weave';
+import { TeamScreen } from './Weave';
 import { NewTeamScreen } from './NewTeam';
 
 /** Whether the list of agents and works is shown (D15.1) or hidden (D15.7): kept per browser. */
@@ -94,7 +94,7 @@ function PaneBox({ machine, pane, many, open }: { machine: Machine; pane: L.Pane
   return (
     <section
       class={current && many ? 'pane-box pane-box--current' : 'pane-box'}
-      aria-label={a ? `${a.project} · ${a.harness}` : undefined}
+      aria-label={a ? tabTitle(a) : undefined}
       onDragOver={onDragOver}
       onDrop={(e) => dropped(machine.id, e)}
     >
@@ -147,7 +147,7 @@ function Agents({ machine, open }: { machine: Machine; open: string }) {
         <div class="split-bar">
           <span class="split-said">
             {fill('panes.n', { n: String(L.count(l)) })}
-            {focused && <> {w('panes.focused')} <span class="split-focused">{`${focused.project} · ${focused.harness}${turbo ? ' ⚡' : ''}`}</span></>}
+            {focused && <> {w('panes.focused')} <span class="split-focused">{`${tabTitle(focused)}${turbo ? ' ⚡' : ''}`}</span></>}
           </span>
           <ViewSwitch wide />
           <LayoutMenu machine={machine.id} pane={active.id} />
@@ -202,8 +202,6 @@ export function Wide({ login, machine, agent, starting = null, view }: { login: 
           : view.name === 'seal' ? <SealDetails key={view.seal} machine={machine} project={view.project} seal={view.seal} wide />
           : view.name === 'session' ? <SessionDetails key={view.session} machine={machine} project={view.project} session={view.session} wide />
           : view.name === 'team' ? <TeamScreen key={`${view.project} ${view.weave}`} machine={machine} project={view.project} weave={view.weave} wide />
-          : view.name === 'team_settings' ? <TeamSettingsScreen key={`${view.project} ${view.weave}`} machine={machine.id} project={view.project} weave={view.weave} wide />
-          : view.name === 'team_agent' ? <TeamAgentScreen key={`${view.project} ${view.weave} ${view.agent}`} machine={machine.id} project={view.project} weave={view.weave} agent={view.agent} wide />
           : view.name === 'new_team' ? <NewTeamScreen key={`${view.project} ${view.weave ?? ''}`} machine={machine} project={view.project} weave={view.weave} wide />
           : starting !== null ? <StartPanel machine={machine} harness={starting} project={view.name === 'start' ? view.project : undefined} /> : agent ? <Agents machine={machine} open={agent} /> : <Woven machine={machine} />}
           {/* One message row, for the agent in front (D15.1); another agent in front gets its own box. */}
@@ -211,7 +209,8 @@ export function Wide({ login, machine, agent, starting = null, view }: { login: 
           <AskDock />
         </main>
       </div>
-      <TreeBar machine={machine} wide />
+      {/* A team's page has no Ask · Eval · Seal bar: Eval and Seal are never one agent's. */}
+      {view.name !== 'team' && <TreeBar machine={machine} wide />}
     </div>
   );
 }

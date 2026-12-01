@@ -162,6 +162,20 @@ export function OpeningBar() {
   );
 }
 
+/** A folder with no Git, or no first commit, while Weft prepares it: the machine's job, its steps and the time. */
+export function PreparingBar() {
+  const job = J.preparing();
+  // On a phone an agent's own view keeps its message row, as for an Eval opening.
+  if (here()?.name === 'agent' && !matchMedia('(min-width: 768px)').matches) return null;
+  if (!job) return null;
+  const title = fill('prepare.title', { project: job.project });
+  return (
+    <div class="pending-bar opening-bar preparing-bar" role="dialog" aria-label={title}>
+      <WorkingLine words={title} about={w('prepare.for')} since={job.since} job={job} />
+    </div>
+  );
+}
+
 /** How many Asks, as the block names them. */
 const asksOf = (n: number) => (n === 1 ? w('unit.one_ask') : fill('unit.asks', { n: String(n) }));
 

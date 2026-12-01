@@ -10,7 +10,7 @@ import { PendingBar } from './views/Asked';
 import { AskSheet } from './views/Ask';
 import { SealDialog } from './views/Seal';
 import { UndoDialog } from './views/Undo';
-import { OpeningBar, WorkingBar } from './views/Wait';
+import { OpeningBar, PreparingBar, WorkingBar } from './views/Wait';
 import { sealWork } from './views/Bar';
 import { tapped } from './tapped';
 import { Details, RoundDetails, SealDetails, UnitDetails } from './views/Details';
@@ -24,7 +24,7 @@ import { Settings } from './views/Settings';
 import { Wide } from './views/Wide';
 import { SignIn } from './views/SignIn';
 import { FileSheet } from './views/FileSheet';
-import { TeamAgentScreen, TeamScreen, TeamSettingsScreen } from './views/Weave';
+import { TeamScreen, TeamSettings } from './views/Weave';
 import { NewTeamScreen } from './views/NewTeam';
 
 /** What the app knows about who is here and their machines. */
@@ -222,8 +222,6 @@ export function App() {
     case 'eval':
     case 'start':
     case 'team':
-    case 'team_settings':
-    case 'team_agent':
     case 'new_team': {
       const m = a.machines.find((x) => x.id === view.machine);
       if (!m) return <Machines list={a.machines} wide={wide.value} onRemoved={removed} />;
@@ -242,8 +240,6 @@ export function App() {
         : view.name === 'start' ? <StartPage machine={m} from={view.from} harness={view.harness} project={view.project} />
         : view.name === 'agent' ? <Agent machine={m} agent={view.agent} />
         : view.name === 'team' ? <TeamScreen key={`${view.project} ${view.weave}`} machine={m} project={view.project} weave={view.weave} wide={false} />
-        : view.name === 'team_settings' ? <TeamSettingsScreen key={`${view.project} ${view.weave}`} machine={m.id} project={view.project} weave={view.weave} wide={false} />
-        : view.name === 'team_agent' ? <TeamAgentScreen key={`${view.project} ${view.weave} ${view.agent}`} machine={m.id} project={view.project} weave={view.weave} agent={view.agent} wide={false} />
         : view.name === 'new_team' ? <NewTeamScreen key={`${view.project} ${view.weave ?? ''}`} machine={m} project={view.project} weave={view.weave} wide={false} />
         : <TreePage machine={m} />;
       return (
@@ -252,6 +248,7 @@ export function App() {
           <AskSheet />
           <PendingBar />
           <OpeningBar />
+          <PreparingBar />
           <WorkingBar />
           <SealDialog />
           <UndoDialog />
@@ -270,6 +267,12 @@ export function App() {
       if (!m) return <Machines list={a.machines} wide={wide.value} onRemoved={removed} />;
       machine.open(m);
       return <ProjectSettings machine={m} project={view.project} wide={wide.value} />;
+    }
+    case 'team_settings': {
+      const m = a.machines.find((x) => x.id === view.machine);
+      if (!m) return <Machines list={a.machines} wide={wide.value} onRemoved={removed} />;
+      machine.open(m);
+      return <TeamSettings key={`${view.project} ${view.weave}`} project={view.project} weave={view.weave} wide={wide.value} />;
     }
     default:
       return <div class="app" />;

@@ -153,10 +153,26 @@ export function OpeningBar() {
   if (!o && !there) return null;
   const about = o ? fill('wait.opening_eval_about', { title: o.title, asks: asksOf(o.asks), harness: m.harnesses.value.find((h) => h.project === o.project && h.harness === o.harness)?.title ?? o.harness }) : workName(there!.title, there!.asks);
   const since = o?.since ?? job?.since ?? seen.current?.at ?? Date.now();
+  // Held while its work's agent marks data and output: said so, and it can be cancelled.
+  const marks = job ? J.marking(job) : null;
+  const words = w(marks ? 'wait.marking' : 'wait.opening_eval');
+  const title = o?.title ?? there?.title ?? '';
+  const said = marks ? fill('wait.marking_about', { title, agent: marks.agent }) : about;
+  const cancel = () => {
+    if (!job?.on.work) return;
+    mine.value = null;
+    void m.request({ type: 'eval_cancel', project: job.project, work: job.on.work });
+  };
   return (
-    <div class="pending-bar opening-bar" role="dialog" aria-label={w('wait.opening_eval')}>
-      <WorkingLine words={w('wait.opening_eval')} about={about} since={since} job={job}>
+    <div class="pending-bar opening-bar" role="dialog" aria-label={words}>
+      <WorkingLine words={words} about={said} since={since} job={job}>
         {!(job && job.steps.length > 0) && <p class="pending-why">{w('wait.opening_eval_line')}</p>}
+        {marks && (
+          <div class="pending-acts">
+            <span class="spacer" />
+            <button class="tree-act" type="button" onClick={cancel}>{w('wait.cancel_eval')}</button>
+          </div>
+        )}
       </WorkingLine>
     </div>
   );

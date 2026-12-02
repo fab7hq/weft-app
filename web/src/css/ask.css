@@ -70,6 +70,20 @@ main:has(> .ask-panel--docked) > :not(.ask-panel) { flex: 1; min-height: 0; heig
 .pending-large { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--fab7-amber-bg); border: 1px solid var(--fab7-amber); border-radius: var(--weft-radius-control); font-size: 13px; line-height: 1.45; }
 .pending-large-title { font-weight: 600; color: var(--fab7-amber-text); }
 .pending-large-line { color: var(--fab7-muted); overflow-wrap: anywhere; }
+.pending-how { display: flex; flex-direction: column; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-canvas); font-size: 13px; line-height: 1.45; }
+.pending-how-opt { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; min-height: 44px; cursor: pointer; }
+.pending-how-opt + .pending-how-opt { border-top: 1px solid var(--fab7-line); }
+.pending-how-opt--on { background: var(--fab7-selected); }
+.pending-how-opt input { accent-color: var(--fab7-accent); margin: 2px 0 0; flex-shrink: 0; }
+.pending-how-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pending-how-name { font-weight: 500; }
+.pending-how-opt--on .pending-how-name { font-weight: 600; }
+.pending-how-why { color: var(--fab7-muted); overflow-wrap: anywhere; }
+@media (min-width: 768px) {
+  .pending-how-opt { align-items: center; min-height: 0; padding: 9px 12px; }
+  .pending-how-text { flex-direction: row; gap: 12px; }
+  .pending-how-name { flex-shrink: 0; }
+}
 .pending-text { margin: 0; padding: 10px; border: 1px solid var(--fab7-line); background: var(--fab7-void); font: 400 12px/18px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow: auto; border-radius: var(--weft-radius-control); }
 .pending-acts { display: flex; gap: 10px; align-items: center; }
 .pending-acts .spacer { display: none; }

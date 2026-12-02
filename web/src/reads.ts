@@ -60,7 +60,7 @@ export function whenWords(when: string, now: number = Date.now(), offset: number
   return local.getUTCFullYear() === today.getUTCFullYear() ? date : `${date} ${local.getUTCFullYear()}`;
 }
 
-const num = (n: number) => n.toLocaleString('en-US');
+export const num = (n: number) => n.toLocaleString('en-US');
 
 /** When a later work began, said after the range's start: its time alone on the same day, else as a sentence says it. */
 function beganWords(time: string, from: string, now: number = Date.now(), offset: number = -new Date(now).getTimezoneOffset() * 60_000): string {
@@ -101,9 +101,9 @@ export function judgesLine(sentence: string, r: Reads | undefined | null): strin
   return harness === null ? sentence : fill('dialog.eval.judges_own', { harness });
 }
 
-/** A large change's note: its title, where most of it is (the folder apart, to set it in mono), and what to do.
+/** A large change's note: its title, and where most of it is (the folder apart, to set it in mono).
  * While a finding's line is still to take, the findings say what to do in its place. */
-export function largeNote(r: Reads, now?: number, offset?: number): { title: string; where: [string, string, string] | null; fix: string } | null {
+export function largeNote(r: Reads, now?: number, offset?: number): { title: string; where: [string, string, string] | null } | null {
   if (!r.large || anyLeft(r.findings ?? [])) return null;
   let where: [string, string, string] | null = null;
   if (r.folder) {
@@ -111,5 +111,5 @@ export function largeNote(r: Reads, now?: number, offset?: number): { title: str
     const at = said.indexOf('{folder}');
     where = at < 0 ? [said, '', ''] : [said.slice(0, at), r.folder, said.slice(at + '{folder}'.length)];
   }
-  return { title: w('reads.large_title'), where, fix: w('reads.large_fix') };
+  return { title: w('reads.large_title'), where };
 }

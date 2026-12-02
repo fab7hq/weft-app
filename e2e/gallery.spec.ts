@@ -489,6 +489,13 @@ const staged = (agent: string, what: string, why: string, go: { word: string; wa
   { type: 'ok', req: m.req, pending: 'pnd_1' },
 ];
 
+/** The Eval dialog of a large change (17.32, 17.33): most of it committed data. */
+const largeEval = (m: Record<string, unknown>) => staged(CODEX, 'Eval this work?', 'health endpoint · 2 Asks\nclaude reads the whole change against what you asked, and reads again only where it is unsure.\nNothing is typed into the agent’s pane.', { word: 'act.eval', warn: false })(m)
+  .map((o) => (o.type === 'pending' ? { ...o, reads: {
+    since: 'ask', when: '2026-11-08T10:00:00Z', commits: 52, files: 13852, skipped: {},
+    folder: 'research/papers/to-err-is-agentic/evidence/', folder_files: 13708, large: true,
+  } } : o));
+
 /** health endpoint's Details, as 17.4–17.17 draw it: two Asks, Eval 2, and its Seal or none. */
 const ALIGNED = { step: 'eval', eval: 'evl_2', n: 2, report: reportOf('nothing'), aside: 'read 11:20 · Nothing to look at · 5 settled' } as const;
 const DRIFTED = { step: 'eval', eval: 'evl_2', n: 2, report: reportOf('found'), aside: 'read 11:20 · 1 thing to look at · 4 settled' } as const;
@@ -1710,20 +1717,48 @@ const SCREENS: Screen[] = [
     await at.page.locator('.workflow').getByRole('button', { name: 'Seal 4', exact: true }).click();
     await expect(at.page.getByRole('alert').getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
   } })),
-  // 17.27: the Eval dialog of a large change: what it reads, the amber note and Eval anyway.
-  { ids: ['D17.27'], run: async (at) => {
-    const reads = {
-      since: 'ask', when: '2026-11-08T10:00:00Z', commits: 52, files: 13852, skipped: {},
-      folder: 'research/papers/to-err-is-agentic/evidence/', folder_files: 13708, large: true,
-    };
-    const stage = staged(CODEX, 'Eval this work?', 'health endpoint · 2 Asks\nclaude reads the whole change against what you asked, and reads again only where it is unsure.\nNothing is typed into the agent’s pane.', { word: 'act.eval', warn: false });
-    at.machine.onAct = (m) => stage(m).map((o) => (o.type === 'pending' ? { ...o, reads } : o));
+  // 17.32: the Eval dialog of a large change: what it reads, the amber note, and its choice, handled with the Eval picked.
+  ...(['M17.32', 'D17.32'] as const).map((id): Screen => ({ ids: [id], run: async (at) => {
+    at.machine.onAct = (m) => largeEval(m);
     await folded(at);
-    await agentOpen(at, 'codex');
+    if (at.wide) await agentOpen(at, 'codex');
+    else await tree(at);
     await item(at, 'health endpoint').click();
     await at.page.locator('.tree-acts').getByRole('button', { name: 'Eval', exact: true }).click();
-    await expect(at.page.getByRole('dialog', { name: 'Eval this work?' }).getByRole('button', { name: 'Eval anyway', exact: true })).toBeVisible();
-  } },
+    const dialog = at.page.getByRole('dialog', { name: 'Eval this work?' });
+    await expect(dialog.getByRole('radio', { name: /Handle with the Eval/ })).toBeChecked();
+    await expect(dialog.getByRole('button', { name: 'Eval', exact: true })).toBeVisible();
+  } })),
+  // 17.33: handled with the Eval: the work's agent marks data and output, and the Eval starts when it is done.
+  ...(['M17.33', 'D17.33'] as const).map((id): Screen => ({ ids: [id], sample: waiting, run: async (at) => {
+    at.machine.onAct = (m) => largeEval(m);
+    let req: unknown = null;
+    let mark: unknown = null;
+    at.machine.onResolve = (m) => ((req = m.yes ? m.req : req), (mark = m.mark ?? false), []);
+    await folded(at);
+    if (at.wide) await agentOpen(at, 'codex');
+    else await tree(at);
+    await item(at, 'health endpoint').click();
+    await at.page.locator('.tree-acts').getByRole('button', { name: 'Eval', exact: true }).click();
+    await at.page.getByRole('dialog', { name: 'Eval this work?' }).getByRole('button', { name: 'Eval', exact: true }).click();
+    await expect.poll(() => req).not.toBeNull();
+    expect(mark).toBe(true);
+    at.machine.send({ type: 'progress', project: 'weft', req, job: {
+      id: 'job_6', kind: 'eval_open', on: { work: 'ask_3', harness: 'codex' }, age_ms: 41_000,
+      steps: [
+        { key: 'step.asked_agent', state: 'done', ms: 2_000, args: { agent: 'Claude Code' } },
+        { key: 'step.marking', state: 'now', ms: 39_000 },
+        { key: 'step.reading_change', state: 'next', unit: 'files' },
+        { key: 'step.dividing', state: 'next' },
+        { key: 'step.preparing_readers', state: 'next' },
+        { key: 'step.starting_readers', state: 'next', args: { harness: 'Codex' } },
+        { key: 'step.waiting_ready', state: 'next', args: { agent: 'Codex' } },
+      ],
+    } });
+    const bar = at.page.getByRole('dialog', { name: 'Marking data and output…' });
+    await expect(bar).toContainText('health endpoint · Claude Code · the Eval starts when it is done');
+    await expect(bar.getByRole('button', { name: 'Cancel the Eval', exact: true })).toBeVisible();
+  } })),
   ...([['M17.4', false], ['D17.4', false], ['M17.5', true], ['D17.5', true]] as const).map(([id, why]): Screen => ({
     ids: [id],
     sample: () => withTree((t) => (t[0].work.units[1].status = { state: 'evaluated', report: reportOf('found') })),

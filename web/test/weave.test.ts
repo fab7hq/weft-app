@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  PAGE, PANEL, agentOfPane, byTeam, linesOf, makeVerb, makingOf, needsYou, paneOfAgent, roundOf, summaryOf, teamOf, teamOfAgent, teamOfPane, teamPaneName,
+  PAGE, PANEL, type Team, type View, agentOfPane, byTeam, crossingOf, linesOf, makeVerb, makingOf, needCount, needsYou, paneOfAgent, roundOf, summaryOf, teamOf, teamOfAgent, teamOfPane, teamPaneName,
   teamRow, teamWork, teamsAsking, withWeave,
 } from '../src/weave';
 import { use } from '../src/words';
@@ -71,16 +71,27 @@ const TITLES: Record<string, string> = { ask_1: 'Missing PROD stop', ask_2: 'Fil
 const titles = (item: string) => TITLES[item] ?? null;
 const teamAt = (view: Record<string, any>) => teamOf(view, titles, NOW, 0);
 
+/** Where each of what needs you sits: the row's name, the trigger, the work. */
+const under = (team: Team) => team.asks.map((n) =>
+  n.under?.at === 'line' ? team.rows[n.under.i].name : n.under?.at === 'start' ? `start ${n.under.i}` : n.under?.at === 'work' ? `work ${team.work[n.under.i].title}` : 'nowhere');
+
 describe('a team', () => {
   it('puts what needs you in one list, newest first, each with its time and one button', () => {
     const team = teamAt(delivery());
     expect([team.standing, team.needs, team.does]).toEqual(['working', 2, 'Fixes the bugs assigned to you on your board']);
     expect(team.asks.map((n) => [n.kind, n.title, n.about, n.when, n.act, n.dismiss])).toEqual([
-      ['staged', 'Promote the PROD stop fix', 'promoter · Missing PROD stop', 'Today 11:40', 'send', false],
+      ['staged', 'Next step waits for your yes: Promote the PROD stop fix', 'On Missing PROD stop', 'Today 11:40', 'send', false],
       ['proposal', 'The team can learn from your Seal', 'Run the tests before you hand back.', 'Today 08:00', 'accept', false],
-      ['card', 'Fill check skip is ready for Eval', 'Checked in DEV', 'Yesterday 18:02', 'eval', false],
+      ['card', 'Ready for Eval', 'Checked in DEV', 'Yesterday 18:02', 'eval', true],
     ]);
+    // Each sits under what it is about: the agent its step waits for, the work it was learned from, the work ready.
+    expect(under(team)).toEqual(['promoter', 'work Fill check skip', 'work Fill check skip']);
+    expect(needCount(team.asks.length)).toBe('3 need you');
+    expect(needCount(1)).toBe('1 needs you');
     expect(team.asks[1].text).toContain('+Run the tests');
+    // Every card may go unanswered, all at once too; a staged step and a proposal have their Drop.
+    expect(team.dismissAll).toBe(true);
+    expect(teamAt({ ...delivery(), cards: [] }).dismissAll).toBe(false);
   });
 
   it('counts a proposal nowhere the person is asked', () => {
@@ -112,18 +123,38 @@ describe('a team', () => {
     const team = teamAt(view);
     expect(team.standing).toBe('waits');
     expect(team.asks.map((n) => [n.title, n.about, n.act, n.dismiss])).toEqual([
-      ['The lead stopped and could not restart', 'The team waits', 'restart', false],
-      ['builder stopped twice', 'On Missing PROD stop', 'open', true],
-      ['No news from reviewer for 10 min', 'On Fill check skip', 'open', true],
-      ['A step may not have reached builder', 'On Retention job', 'open', true],
+      ['Stopped and could not restart', 'The team waits until it runs again', 'restart', true],
+      ['Stopped twice', 'On Missing PROD stop', 'open', true],
+      ['No news for 10 min', 'On Fill check skip', 'open', true],
+      ['A step may not have reached it', 'On Retention job', 'open', true],
       ['Watching tools/board failed', 'gh: not logged in to github.com', null, true],
     ]);
+    // Each under its agent's row, the failed watch under its trigger.
+    expect(under(team)).toEqual(['lead', 'builder', 'reviewer', 'builder', 'start 0']);
     expect(team.starts[0]).toMatchObject({ failed: true, text: '■ Watches tools/board · failed' });
     // A step that may not have reached its agent says so on its row, before the agent's own state.
-    expect(team.rows.map((r) => r.state?.said)).toEqual(['● working', '● working', '○ not asked yet', '■ waits for you', '○ after the run', '○ after the Eval']);
+    // A row with two things under it says how many.
+    expect(team.rows.map((r) => r.state?.said)).toEqual(['● working', '■ 2 need you', '○ not asked yet', '■ waits for you', '○ after the run', '○ after the Eval']);
     view.rows.rows[0].mark = 'needs_you';
     view.rows.rows[1].mark = 'needs_you';
-    expect(teamAt(view).rows.slice(0, 2).map((r) => [r.state?.said, r.state?.tone])).toEqual([['■ stopped', 'amber'], ['■ may not have it', 'amber']]);
+    view.cards = view.cards.filter((c: View) => c.id !== 'delivery/c-6');
+    expect(teamAt(view).rows.slice(0, 2).map((r) => [r.state?.said, r.state?.tone])).toEqual([['■ stopped', 'amber'], ['■ stopped twice', 'amber']]);
+  });
+
+  it('opens an agent app that asks its person, and ✕ leaves it be', () => {
+    const view = delivery();
+    view.staged = [];
+    view.cards = [
+      { id: 'delivery/c-8', kind: 'asks_you', agent: 'builder', item: 'ask_1', step: 'ask_1', pane: 2, at: at(30, 11, 22) },
+      { id: 'delivery/c-9', kind: 'asks_you', agent: 'lead', item: null, step: null, pane: 1, at: at(30, 11, 20) },
+    ];
+    expect(teamAt(view).asks.map((n) => [n.title, n.about, n.act, n.dismiss, n.pane])).toEqual([
+      ['Its agent app asks you', 'On Missing PROD stop', 'open', true, 2],
+      ['Its agent app asks you', '', 'open', true, 1],
+    ]);
+    expect(under(teamAt(view))).toEqual(['builder', 'lead'], 'each under the agent whose app asks');
+    // Its agent is counted where it waits, not twice.
+    expect(needsYou(view)).toBe(0);
   });
 
   it('lists its work newest first, with its time, what the lead decided and what the team learned', () => {
@@ -265,6 +296,13 @@ describe("the rows' lines", () => {
       { d: 'M30 216 L25 220 L30 224', dashed: false },
     ]);
     expect(width).toBe(64);
+  });
+
+  it('goes on beside what sits under a row: only the lines that run on past it', () => {
+    const past = (i: number) => crossingOf(lanes, edges, 3, PAGE, i).map((l) => (l.dashed ? `${l.x} dashed` : l.x));
+    expect(past(1)).toEqual([18, 34, 50]);
+    expect(past(5)).toEqual([18, '58 dashed']);
+    expect(past(8)).toEqual([]);
   });
 
   it('beside a pane, a loop back of one lane still clears the dot', () => {

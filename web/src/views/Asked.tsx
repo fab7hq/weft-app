@@ -11,7 +11,7 @@ import { clock, why, yesOf } from '../bar';
 import { destinations, keyOf, SendTo, type Dest } from './SendTo';
 import { evalAct, named, noteKey, readerOf, readerTitle, readers, type ReadNote } from '../readby';
 import { judgesIn } from '../settings';
-import { judgesLine, largeNote, readsRow, type Reads } from '../reads';
+import { judgesLine, largeNote, num, readsRow, type Reads } from '../reads';
 import { fill, w } from '../words';
 import { during, failed, openAnswered, openSent, startOpening, working, type Working } from '../waits';
 import { Asking, openView } from './Wait';
@@ -117,6 +117,8 @@ export interface Reading {
   warning: string | null;
   first: { harness: string; note: ReadNote } | null;
   pick: string | null;
+  /** A large change read all: its work's agent marks nothing first. */
+  readAll?: boolean;
 }
 export const reading = signal<Reading | null>(null);
 
@@ -147,11 +149,12 @@ async function readBy(r: Reading, first: { harness: string; note: ReadNote }, pi
 /** The Eval dialog's yes: the dialog gives its place to the block that says
  * the Eval is opening until the machine answers; then its view opens,
  * or why not stays in amber. */
-async function openEval(r: Reading, harness: string, pending: string): Promise<void> {
+async function openEval(r: Reading, harness: string, pending: string, mark: boolean): Promise<void> {
   const row = m.tree.value.find((p) => p.project === r.project)?.work.units.find((u) => u.unit === r.unit);
   startOpening({ project: r.project, unit: r.unit, title: row?.title ?? '', asks: row?.open || row?.asks || 1, harness });
   shown.value = null;
-  const asked = m.request({ type: 'resolve', pending, yes: true });
+  // Handled with the Eval: the work's agent marks data and output first.
+  const asked = m.request({ type: 'resolve', pending, yes: true, ...(mark ? { mark: true } : {}) });
   openSent(asked);
   const answer = await asked;
   const machine = m.current.value;
@@ -196,7 +199,7 @@ function SendBar() {
     if (sending || working.value) return;
     // An Eval's yes: RingFrame opens it, which can take long; its block shows until the machine answers.
     const opens = yes && read && first && showing.go?.word === 'act.eval' ? read : null;
-    if (opens) return void openEval(opens, opens.pick ?? first!.harness, id);
+    if (opens) return void openEval(opens, opens.pick ?? first!.harness, id, large && !opens.readAll);
     setSending(true);
     if (yes) setWent(true);
     // Another agent here, or a new one the machine starts for it.
@@ -221,7 +224,11 @@ function SendBar() {
   // A dialog that types nothing names its work in its head, and says the rest in one line (17.3, 17.10).
   const raw = showing.why.split('\n').map((l) => l.trim()).filter(Boolean);
   const work = !showing.text && raw.length > 1 && !/[.?!:]$/.test(raw[0]) ? raw[0] : null;
-  const said = why(work ? raw.slice(1).join('\n') : showing.why);
+  // A large change may be handled with the Eval, its work's agent typed into
+  // first: the dialog no longer says nothing is typed.
+  const large = !!showing.reads?.large;
+  const plain = (s: string) => s.replace(/’/g, "'");
+  const said = why(work ? raw.slice(1).join('\n') : showing.why).filter((s) => !(large && plain(s) === plain(w('dialog.eval.nothing_typed'))));
   // Of a work with later work after it, the reader reads the work's own change.
   const told = said.map((s) => judgesLine(s, showing.reads));
   const lines = showing.text ? told : [told.join(' ')];
@@ -248,6 +255,7 @@ function SendBar() {
       {showing.reads && <ReadsRow reads={showing.reads} />}
       {showing.reads?.findings && <CheckBeforeReads findings={showing.reads.findings} project={read?.project ?? null} />}
       {showing.reads && <Large reads={showing.reads} />}
+      {read && large && showing.reads && <HowToRead r={read} files={showing.reads.files} />}
       {read && failed.value && <p class="pending-why ask-hint" role="alert">{failed.value}</p>}
       {lines.filter(Boolean).map((s) => (
         <p key={s} class="pending-why">{s}</p>
@@ -259,7 +267,7 @@ function SendBar() {
           <Acts cancel={() => void answer(false)} go={[w('act.send'), () => void answer(true)]} busy={sending} />
         </SendBarTo>
       ) : (
-        <Acts cancel={() => void answer(false)} go={[showing.reads && largeNote(showing.reads) ? w('reads.anyway') : yes.label, () => void answer(true)]} tone={yes.tone} busy={sending} warn={warning} />
+        <Acts cancel={() => void answer(false)} go={[yes.label, () => void answer(true)]} tone={yes.tone} busy={sending} warn={warning} />
       )}
     </div>
   );
@@ -309,7 +317,33 @@ function Large({ reads }: { reads: Reads }) {
     <div class="pending-large" role="note">
       <span class="pending-large-title">{note.title}</span>
       {note.where && <span class="pending-large-line">{note.where[0]}<span class="mono">{note.where[1]}</span>{note.where[2]}</span>}
-      <span class="pending-large-line">{note.fix.split(/(\.gitattributes)/).map((part, i) => (i % 2 ? <span key={i} class="mono">{part}</span> : part))}</span>
+    </div>
+  );
+}
+
+/** A large change's choice: handled with the Eval, its work's agent first
+ * marking data and output (picked), or read all. Picked, never run: Eval runs it. */
+function HowToRead({ r, files }: { r: Reading; files: number }) {
+  const pick = (readAll: boolean) => {
+    if (reading.value?.pending === r.pending) reading.value = { ...reading.value, readAll };
+  };
+  const row = (all: boolean, name: string, said: preact.ComponentChildren) => {
+    const on = !!r.readAll === all;
+    return (
+      <label class={on ? 'pending-how-opt pending-how-opt--on' : 'pending-how-opt'}>
+        <input type="radio" name="how-to-read" checked={on} onChange={() => pick(all)} />
+        <span class="pending-how-text">
+          <b class="pending-how-name">{w(name)}</b>
+          <span class="pending-how-why">{said}</span>
+        </span>
+      </label>
+    );
+  };
+  const why = w('reads.mark_why').split(/(\.gitattributes|\.gitignore)/).map((part, i) => (i % 2 ? <span key={i} class="mono">{part}</span> : part));
+  return (
+    <div class="pending-how" role="radiogroup" aria-label={w('reads.mark')}>
+      {row(false, 'reads.mark', why)}
+      {row(true, 'reads.read_all', fill('reads.read_all_why', { n: num(files) }))}
     </div>
   );
 }

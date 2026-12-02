@@ -72,7 +72,8 @@ test('17.3 17.27 17.25: the Eval dialog says what it reads, and a large change i
   evalDialog(machine, LARGE);
   // The yes is answered when the test says.
   let req: unknown = null;
-  machine.onResolve = (m) => ((req = m.yes ? m.req : req), []);
+  let mark: unknown = null;
+  machine.onResolve = (m) => ((req = m.yes ? m.req : req), (mark = m.mark ?? false), []);
   await work(page).click();
   await page.locator('.tree-acts').getByRole('button', { name: 'Eval', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Eval this work?' });
@@ -80,11 +81,13 @@ test('17.3 17.27 17.25: the Eval dialog says what it reads, and a large change i
   const note = dialog.getByRole('note');
   await expect(note.locator('.pending-large-title')).toHaveText('This is a large change for one work.');
   await expect(note).toContainText('It holds everything committed here since Nov 8. Most of it is in research/papers/to-err-is-agentic/evidence/ (13,708 files).');
-  await expect(note).toContainText('mark data in .gitattributes as generated');
-  await dialog.getByRole('button', { name: 'Eval anyway', exact: true }).click();
+  await expect(dialog.getByRole('radio', { name: /Handle with the Eval/ })).toBeChecked();
+  await dialog.getByRole('radio', { name: /Read it all/ }).check();
+  await dialog.getByRole('button', { name: 'Eval', exact: true }).click();
   const bar = page.getByRole('dialog', { name: 'Opening the Eval…' });
   await expect(bar).toContainText('health endpoint · 2 Asks · read by Codex');
   await expect.poll(() => req).not.toBeNull();
+  expect(mark, 'read all: nothing is marked first').toBe(false);
   machine.send({
     type: 'progress', project: 'weft', req,
     job: {

@@ -9,7 +9,7 @@ import type { Machine } from '../api';
 import * as m from '../machine';
 import { back, go, here } from '../nav';
 import { show } from '../panes';
-import { type Geometry, type Need, PAGE, PANEL, PHONE, type Team, type Tone, type View, agentOfPane, linesOf, teamOf, teamRow, titleOf } from '../weave';
+import { type Geometry, type Need, PAGE, PANEL, PHONE, type Team, type Tone, type Under, type View, agentOfPane, crossingOf, linesOf, needCount, teamOf, teamRow, titleOf } from '../weave';
 import { fill, w } from '../words';
 import { evalWork } from './Bar';
 import { Mark } from './Tree';
@@ -109,13 +109,14 @@ export function TeamsRows({ machine, project, wide, onAgent, open, sheet = false
 export type Layout = 'page' | 'panel' | 'phone';
 const GEOMETRY: Record<Layout, Geometry> = { page: PAGE, panel: PANEL, phone: PHONE };
 
-/** The left margin: a line for each edge, then a dot for each step, a square for Eval and Seal; nothing for the lead. */
-function Lines({ team, g }: { team: Team; g: Geometry }) {
+/** Row `at`'s part of the left margin, a row high: a line for each edge, then a dot for each step, a square for Eval
+ * and Seal; nothing for the lead. Each row draws its own part, so what sits under a row leaves the lines whole. */
+function Lines({ team, g, at }: { team: Team; g: Geometry; at: number }) {
   const { paths, width } = linesOf(team.rows, team.edges, team.lanes, g);
   const x = (lane: number) => g.x0 + g.dx * lane;
   const y = (i: number) => i * g.h + g.h / 2;
   return (
-    <svg class="team-lines" width={width} height={team.rows.length * g.h} aria-hidden="true">
+    <svg class="team-lines" width={width} height={g.h} viewBox={`0 ${at * g.h} ${width} ${g.h}`} aria-hidden="true">
       {paths.map((p, i) => <path key={i} d={p.d} class={p.dashed ? 'team-line team-line--back' : 'team-line'} />)}
       {team.rows.map((r, i) =>
         r.dot === 'end' ? <rect key={i} x={x(r.lane) - 5} y={y(i) - 5} width={10} height={10} class="team-end" />
@@ -126,15 +127,29 @@ function Lines({ team, g }: { team: Team; g: Geometry }) {
   );
 }
 
-/** The team's rows, and under them what starts it. A row with a live pane opens it. */
-export function TeamRows({ team, layout, opener }: { team: Team; layout: Layout; opener?: (pane: number) => (() => void) | null }) {
+/** The team's rows, and under them what starts it. A row with a live pane opens it. On a team's page, what needs the
+ * person sits under the row or the trigger it is about (`under`), the lines going on beside it. */
+export function TeamRows({ team, layout, opener, under }: { team: Team; layout: Layout; opener?: (pane: number) => (() => void) | null; under?: (at: Under) => preact.ComponentChildren }) {
   const g = GEOMETRY[layout];
   const { width } = linesOf(team.rows, team.edges, team.lanes, g);
   const page = layout === 'page';
+  // What sits under row `i`, the lines that go on past it in its margin.
+  const below = (at: Under) => {
+    const items = under?.(at);
+    if (!items || (Array.isArray(items) && items.length === 0)) return null;
+    const lines = at.at === 'line' ? crossingOf(team.rows, team.edges, team.lanes, g, at.i) : [];
+    return (
+      <div key={`under ${at.at} ${at.i}`} class="team-under">
+        <span class="team-under-gut" aria-hidden="true">
+          {lines.map((l, k) => <span key={k} class={l.dashed ? 'team-under-line team-under-line--back' : 'team-under-line'} style={{ left: `${l.x - 0.75}px` }} />)}
+        </span>
+        <div class="team-under-items">{items}</div>
+      </div>
+    );
+  };
   return (
     <div class={`team-rows team-rows--${layout}`} style={{ '--gut': `${width}px` }}>
       <div class="team-rows-body">
-        <Lines team={team} g={g} />
         {team.rows.map((r, i) => {
           const go = r.pane !== null && opener ? opener(r.pane) : null;
           const faint = r.faint ? ' faint' : r.changed ? ' accent' : '';
@@ -144,22 +159,22 @@ export function TeamRows({ team, layout, opener }: { team: Team; layout: Layout;
           const app = <span class={`team-row-app${r.changed ? ' accent' : ''}`}>{page || !r.note ? r.app : `${r.app} · ${r.note}`}</span>;
           const state = <span class={`team-row-state ${r.state ? toneClass(r.state.tone) : ''}`}>{r.state?.said ?? ''}</span>;
           return page ? (
-            <div key={i} class={`team-row team-row--${r.kind}`}>
-              <span />
+            [<div key={i} class={`team-row team-row--${r.kind}`}>
+              <span class="team-row-gut"><Lines team={team} g={g} at={i} /></span>
               {name}
               {app}
               {state}
               <span class="team-row-note">{r.note}</span>
-            </div>
+            </div>, below({ at: 'line', i })]
           ) : (
-            <div key={i} class={`team-row team-row--${r.kind}`}>
-              <span />
+            [<div key={i} class={`team-row team-row--${r.kind}`}>
+              <span class="team-row-gut"><Lines team={team} g={g} at={i} /></span>
               <span class="team-row-text">
                 {name}
                 {app}
               </span>
               {state}
-            </div>
+            </div>, below({ at: 'line', i })]
           );
         })}
       </div>
@@ -170,15 +185,17 @@ export function TeamRows({ team, layout, opener }: { team: Team; layout: Layout;
           ))}
         </div>
       )}
+      {team.starts.map((_, i) => below({ at: 'start', i }))}
     </div>
   );
 }
 
-/** An eyebrow over a section. */
-function Sec({ label, needs = false }: { label: string; needs?: boolean }) {
+/** An eyebrow over a section, and what sits at its right. */
+function Sec({ label, children }: { label: string; children?: preact.ComponentChildren }) {
   return (
     <div class="team-sec">
-      <span>{needs && <span class="needs">■ </span>}{label}</span>
+      <span class="team-sec-label">{label}</span>
+      {children}
     </div>
   );
 }
@@ -248,47 +265,52 @@ export function TeamScreen({ machine, project, weave, wide }: { machine: Machine
     if (n.pane !== null && n.act === 'open') return openAgent(machine.id, project, n.pane, wide);
     openWork(n.item);
   };
-  const needs = team && team.asks.length > 0 && (
-    <>
-      <Sec label={w('team.needs_you_label')} needs />
-      <div class="team-box team-needs">
-        {team.asks.map((n) => {
-          const opened = open?.id === n.id ? open : null;
-          return (
-            <div key={n.id} class="team-ny">
-              <div class="team-ny-first" onClick={() => click(n)}>
-                <div class="team-lab">
-                  <b>{n.title}</b>
-                  {n.about && <span>{n.about}</span>}
-                  {!wide && n.when && <span class="team-when">{n.when}</span>}
-                </div>
-                {wide && n.when && <span class="team-when">{n.when}</span>}
-                {n.act && <Btn label={w(ACT[n.act][0])} go={ACT[n.act][1]} busy={busy === `${n.id} ${n.act}`} onClick={() => act(n)} />}
-                {n.dismiss && (
-                  <button type="button" class="team-x" aria-label={w('team.dismiss')} aria-busy={busy === `${n.id} dismiss` || undefined} onClick={(e) => (e.stopPropagation(), void card(n, 'dismiss'))}>✕</button>
-                )}
-              </div>
-              {opened && n.kind === 'staged' && (
-                <>
-                  <textarea class="team-field team-field--open" value={opened.text} rows={3} autoFocus onInput={(e) => setOpen({ ...opened, text: (e.target as HTMLTextAreaElement).value })} />
-                  <div class="team-acts">
-                    <Btn label={w('team.drop')} busy={busy === `${n.id} drop`} onClick={() => void card(n, 'drop')} />
-                  </div>
-                </>
-              )}
-              {opened && n.kind === 'proposal' && (
-                <>
-                  <pre class="team-change">{n.text}</pre>
-                  <div class="team-acts">
-                    <Btn label={w('team.drop')} busy={busy === `${n.id} drop_proposal`} onClick={() => void card(n, 'drop_proposal')} />
-                  </div>
-                </>
-              )}
+  // What needs the person, under what it is about: what it is, then when and about; its main action and ✕ each in
+  // their own place, so every row's buttons line up. A staged step or a proposal opens under it.
+  const item = (n: Need) => {
+    const opened = open?.id === n.id ? open : null;
+    return (
+      <div key={n.id} class="team-it">
+        <div class="team-it-first" onClick={() => click(n)}>
+          <div class="team-lab">
+            <b>{n.title}</b>
+            <span>{wide && n.when && <span class="team-when">{n.when}</span>}{n.about}</span>
+          </div>
+          {!wide && <span class="team-when">{n.when}</span>}
+          {n.act ? <Btn label={w(ACT[n.act][0])} go={ACT[n.act][1]} busy={busy === `${n.id} ${n.act}`} onClick={() => act(n)} /> : <span />}
+          {n.dismiss ? (
+            <button type="button" class="team-btn team-x" aria-label={w('team.dismiss')} aria-busy={busy === `${n.id} dismiss` || undefined} onClick={(e) => (e.stopPropagation(), void card(n, 'dismiss'))}>✕</button>
+          ) : <span />}
+        </div>
+        {opened && n.kind === 'staged' && (
+          <>
+            <textarea class="team-field team-field--open" value={opened.text} rows={3} autoFocus onInput={(e) => setOpen({ ...opened, text: (e.target as HTMLTextAreaElement).value })} />
+            <div class="team-acts">
+              <Btn label={w('team.drop')} busy={busy === `${n.id} drop`} onClick={() => void card(n, 'drop')} />
             </div>
-          );
-        })}
+          </>
+        )}
+        {opened && n.kind === 'proposal' && (
+          <>
+            <pre class="team-change">{n.text}</pre>
+            <div class="team-acts">
+              <Btn label={w('team.drop')} busy={busy === `${n.id} drop_proposal`} onClick={() => void card(n, 'drop_proposal')} />
+            </div>
+          </>
+        )}
       </div>
-    </>
+    );
+  };
+  const under = (at: Under) => (team?.asks ?? []).filter((n) => n.under?.at === at.at && n.under.i === at.i).map(item);
+  // How many, and Dismiss all, at the head of the section where the first of them sits.
+  const inTeam = (team?.asks ?? []).some((n) => n.under?.at !== 'work');
+  const count = team && team.asks.length > 0 && (
+    <span class="team-sec-acts">
+      <span class="team-count">{`■ ${needCount(team.asks.length)}`}</span>
+      {team.dismissAll && (
+        <Btn label={w('team.dismiss_all')} busy={busy === 'dismiss_all'} onClick={() => void doing('dismiss_all', () => m.weaveAct(project, 'dismiss_all', team.name))} />
+      )}
+    </span>
   );
   const draft = team?.draft === true;
   const standing = team && (draft ? ['○ ', 'team.draft', 'team-standing--draft'] : team.standing === 'working' ? ['● ', 'team.working', 'good'] : team.standing === 'waits' ? ['■ ', 'team.waits', 'needs'] : ['○ ', 'team.stopped', 'dim']);
@@ -301,14 +323,13 @@ export function TeamScreen({ machine, project, weave, wide }: { machine: Machine
   const body = team && (
     <>
       {said && <p class="team-said" role="alert">{said}</p>}
-      {!draft && needs}
-      <Sec label={w('team.team_label')} />
-      <TeamRows team={team} layout={wide ? 'page' : 'phone'} opener={openerOf(machine.id, project, wide)} />
+      <Sec label={w('team.team_label')}>{!draft && inTeam && count}</Sec>
+      <TeamRows team={team} layout={wide ? 'page' : 'phone'} opener={openerOf(machine.id, project, wide)} under={draft ? undefined : under} />
       {!draft && team.work.length > 0 && (
         <>
-          <Sec label={w('team.work_label')} />
+          <Sec label={w('team.work_label')}>{!inTeam && count}</Sec>
           <div class="team-box team-work">
-            {team.work.map((x) => (
+            {team.work.map((x, i) => [
               <div key={x.item} class="team-wk">
                 <div class="team-wk-main">
                   <span class="team-wk-title">{x.title}</span>
@@ -323,8 +344,9 @@ export function TeamScreen({ machine, project, weave, wide }: { machine: Machine
                     {x.when && <span class="team-when">{x.when}</span>}
                   </span>
                 )}
-              </div>
-            ))}
+              </div>,
+              under({ at: 'work', i }).length > 0 && <div key={`${x.item} under`} class="team-under team-under--work"><div class="team-under-items">{under({ at: 'work', i })}</div></div>,
+            ])}
           </div>
         </>
       )}

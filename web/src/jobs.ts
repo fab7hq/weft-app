@@ -233,3 +233,11 @@ export function failedWords(j: Held): string {
   if (j.kind === 'prepare') return fill('wait.could_not_prepare', { why: w(why) });
   return why;
 }
+
+/** An Eval's opening while its work's agent marks data and output: that agent, by its first step. */
+export function marking(job: Job): { agent: string } | null {
+  if (job.end) return null;
+  const now = job.steps.find((s) => s.state === 'now');
+  if (now?.key !== 'step.asked_agent' && now?.key !== 'step.marking') return null;
+  return { agent: job.steps[0]?.args?.agent ?? '' };
+}

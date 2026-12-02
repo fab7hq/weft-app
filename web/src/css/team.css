@@ -40,8 +40,11 @@
 .team-page--wide .team-said { margin: 12px 0 0; }
 
 /* An eyebrow over a section. */
-.team-sec { display: flex; justify-content: space-between; align-items: baseline; padding: 18px 16px 8px; font: 600 11px var(--font-mono); letter-spacing: 0.08em; color: var(--fab7-faint); }
-.team-page--wide .team-sec { padding: 16px 0 6px; }
+.team-sec { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px 8px; font: 600 11px var(--font-mono); letter-spacing: 0.08em; color: var(--fab7-faint); }
+.team-page--wide .team-sec { padding: 16px 0 8px; }
+/* How many need you, and Dismiss all, at the head of the section where the first of them sits. */
+.team-sec-acts { display: flex; align-items: center; gap: 10px; letter-spacing: 0; }
+.team-count { font: 400 12px var(--font-mono); color: var(--fab7-amber-text); white-space: nowrap; }
 
 /* Buttons: in a row, and in a foot. */
 .team-btn { flex: none; padding: 8px 14px; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); color: var(--fab7-text); font: 600 14px var(--font-sans); white-space: nowrap; cursor: pointer; }
@@ -57,18 +60,35 @@
 .team-box { border-top: 1px solid var(--fab7-line); }
 .team-page--wide .team-box { border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); }
 
-/* NEEDS YOU: one list, newest first. A row's lines, its time, its one button and ✕; a staged step or a proposal
- * opened under it. On a phone the time is under its lines. */
-.team-ny { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--fab7-line); background: var(--fab7-surface); }
-.team-ny-first { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+/* What needs you, under the row, trigger or work it is about: the lines that go on past it in its margin, an amber
+ * edge, what it is over when and about, then its main action and ✕, each in its own place so every row's buttons
+ * line up. On a phone its time sits at the left of its buttons. A staged step or a proposal opens under it. */
+.team-under { display: flex; border-bottom: 1px solid var(--fab7-line); }
+.team-under:last-child { border-bottom: 0; }
+.team-under-gut { flex: none; position: relative; width: var(--gut); }
+.team-under-line { position: absolute; top: 0; bottom: 0; width: 1.5px; background: var(--fab7-faint); }
+.team-under-line--back { background: repeating-linear-gradient(to bottom, var(--fab7-faint) 0 3px, transparent 3px 6px); }
+.team-under-items { flex: 1; min-width: 0; }
+.team-under--work { margin-left: 16px; border-top: 0; }
+.team-page--wide .team-under--work { margin-left: 24px; }
+.team-it { display: flex; flex-direction: column; gap: 10px; padding: 10px 16px 10px 12px; border-left: 2px solid var(--fab7-amber); border-bottom: 1px solid var(--fab7-line); background: var(--fab7-panel); }
+.team-it:last-child { border-bottom: 0; }
+.team-page--wide .team-it { padding: 8px 14px 8px 12px; }
+.team-it-first { display: grid; grid-template-columns: minmax(0, 1fr) 88px 36px; align-items: center; column-gap: 8px; row-gap: 8px; cursor: pointer; }
+.team-it-first > .team-lab { grid-column: 1 / -1; }
+.team-page--wide .team-it-first { grid-template-columns: minmax(0, 1fr) 96px 32px; }
+.team-page--wide .team-it-first > .team-lab { grid-column: auto; }
+.team-it-first > .team-btn { width: 100%; }
 .team-when { flex: none; font: 11px var(--font-mono); color: var(--fab7-faint); white-space: nowrap; }
-.team-x { flex: none; padding: 0 4px; border: 0; background: none; color: var(--fab7-faint); font-size: 15px; cursor: pointer; }
-.team-page--wide .team-ny { padding: 10px 14px; }
-.team-page--wide .team-ny:last-child { border-bottom: 0; }
+.team-lab .team-when { margin-right: 8px; }
+.team-x { display: flex; align-items: center; justify-content: center; height: 36px; padding: 0 !important; color: var(--fab7-muted); font-weight: 400; }
+.team-page--wide .team-x { height: 32px; }
 .team-lab { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.team-lab b { font-weight: 400; font-size: 16px; }
-.team-lab span { font-size: 13px; color: var(--fab7-muted); }
-.team-page--wide .team-lab b { font-size: 15px; }
+.team-lab b { font-weight: 400; font-size: 15px; }
+.team-lab > span { font-size: 13px; color: var(--fab7-muted); }
+.team-page--wide .team-lab > span { font-size: 12.5px; }
+.team-lab b, .team-lab > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team-page--wide .team-lab b { font-size: 14px; }
 .team-acts { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
 .team-change { margin: 0; padding: 8px 12px; border: 1px solid var(--fab7-line); background: var(--fab7-void); font: 12px var(--font-mono); color: var(--fab7-muted); white-space: pre-wrap; overflow-x: auto; }
 .team-field { display: block; box-sizing: border-box; width: 100%; min-width: 0; margin: 0; padding: 9px 12px; border: 1px solid var(--fab7-accent); border-radius: 0; background: var(--fab7-void); color: var(--fab7-text); font: 15px var(--font-sans); resize: vertical; line-height: 1.5; }
@@ -80,7 +100,8 @@
 .team-rows { margin: 0 16px; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); }
 .team-page--wide .team-rows, .making-side .team-rows, .making-sheet .team-rows { margin: 0; }
 .team-rows-body { position: relative; }
-.team-lines { position: absolute; left: 0; top: 0; pointer-events: none; }
+.team-row-gut { align-self: stretch; }
+.team-lines { display: block; pointer-events: none; }
 .team-line { fill: none; stroke: var(--fab7-faint); stroke-width: 1.5; }
 .team-line--back { stroke-dasharray: 3 3; }
 .team-end, .team-dot-ring { fill: var(--fab7-surface); stroke: var(--fab7-faint); stroke-width: 1.5; }

@@ -82,11 +82,10 @@ describe('a time in a sentence', () => {
 });
 
 describe('a large change', () => {
-  it('says so, where most of it is, and what makes the next one smaller', () => {
+  it('says so, and where most of it is', () => {
     expect(largeNote(LARGE, NOW, 0)).toEqual({
       title: 'This is a large change for one work.',
       where: ['It holds everything committed here since Nov 8. Most of it is in ', 'research/papers/to-err-is-agentic/evidence/', ' (13,708 files).'],
-      fix: 'Seal earlier work so the next starts later, or mark data in .gitattributes as generated so it is counted, not read.',
     });
   });
 

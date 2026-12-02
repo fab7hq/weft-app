@@ -220,3 +220,21 @@ describe('a running Eval\'s steps', () => {
     expect(J.evalLines(STEPS, job, 0).map((l) => [l.time, l.count])).toEqual([[null, null], ['4:31', '3 of 7 read'], [null, null], [null, null]]);
   });
 });
+
+describe('an Eval held while its work\'s agent marks', () => {
+  const job = (now: string, end?: { ok: boolean }): J.Job => ({
+    id: 'job_1', kind: 'eval_open', on: { work: 'ask_1' }, age_ms: 0, end,
+    steps: ['step.asked_agent', 'step.marking', 'step.reading_change'].map((key, i, all) => ({
+      key, args: i === 0 ? { agent: 'Claude Code' } : {},
+      state: key === now ? 'now' : all.indexOf(now) > i ? 'done' : 'next',
+    })),
+  });
+  it('names its agent while it is asked and while it marks', () => {
+    expect(J.marking(job('step.asked_agent'))).toEqual({ agent: 'Claude Code' });
+    expect(J.marking(job('step.marking'))).toEqual({ agent: 'Claude Code' });
+  });
+  it('is over once the Eval reads, or the job ended', () => {
+    expect(J.marking(job('step.reading_change'))).toBeNull();
+    expect(J.marking(job('step.marking', { ok: true }))).toBeNull();
+  });
+});

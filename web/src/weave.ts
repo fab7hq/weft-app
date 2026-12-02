@@ -35,10 +35,21 @@ export interface Need {
   act: NeedAct | null;
   /** ✕: it asks nothing, so it can be dismissed. */
   dismiss: boolean;
+  /** Where it sits: under the team's row, its trigger or its work it is about, by index; null when the team has no
+   * row for it. */
+  under: Under | null;
+}
+
+/** Where a NEEDS YOU row sits. */
+export interface Under {
+  at: 'line' | 'start' | 'work';
+  i: number;
 }
 
 /** What starts the team, on the foot line under its rows. */
 export interface Start {
+  /** What it watches, if it watches. */
+  watch: string | null;
   /** Its name: `Watches tools/board`, `Every day`. */
   label: string;
   /** As the foot line says it: `every day · next at 09:00`. */
@@ -103,8 +114,10 @@ export interface Team {
   standing: Standing;
   /** What it puts in front of the person, a proposal left out, as the tree counts it. */
   needs: number;
-  /** NEEDS YOU: one list, newest first. */
+  /** What needs the person, newest first, each with where it sits. */
   asks: Need[];
+  /** Dismiss all: a card the person may leave unanswered is there (any but a proposal; a staged step has its Drop). */
+  dismissAll: boolean;
   starts: Start[];
   rows: TeamRow[];
   edges: Edge[];
@@ -115,6 +128,11 @@ export interface Team {
   decided: string | null;
   /** Its settings, as `team.md` says them. */
   settings: { auto_eval: boolean; learn: boolean };
+}
+
+/** How many things wait on the person, as a section's head says it. */
+export function needCount(n: number): string {
+  return n === 1 ? w('team.need_one') : fill('team.need_n', { n: String(n) });
 }
 
 const s = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -153,8 +171,9 @@ function minutes(every: string): string {
 }
 
 /** What a team puts in front of the person: each staged step, and each card but a proposal; nothing of a test round. */
+// An agent app that asks its person is counted as its agent, where it waits.
 export const needsYou = (view: View) =>
-  view.trial === true ? 0 : list(view.staged).length + list(view.cards).filter((c) => c?.kind !== 'proposal').length;
+  view.trial === true ? 0 : list(view.staged).length + list(view.cards).filter((c) => c?.kind !== 'proposal' && c?.kind !== 'asks_you').length;
 
 /** Each team, of every open project, that puts something in front of the person, and how many. */
 export const teamsAsking = (all: Record<string, View[]>) =>
@@ -226,17 +245,17 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
   };
   const silent = minutes(s(team.limits?.silent_after) || '10m');
 
-  // NEEDS YOU: each staged step and each card, newest first.
-  const asks: (Need & { at: number })[] = [];
+  // What needs the person: each staged step and each card, newest first, each with whom it is about.
+  type Owner = { agent: string } | { lead: true } | { watch: string } | { work: string | null };
+  const asks: (Need & { at: number; owner: Owner })[] = [];
   for (const st of list(view.staged)) {
     const text = s(st.text);
-    const agent = s(st.agent);
     const item = typeof st.item === 'string' ? st.item : null;
     asks.push({
       id: s(st.id), kind: 'staged', at: num(st.at) ?? 0, when: time(st.at),
-      title: (text.split('\n')[0] ?? '').trim(),
-      about: item ? `${agent} · ${titleOfItem(item)}` : agent,
-      item, pane: null, text, act: 'send', dismiss: false,
+      title: fill('team.staged_title', { step: (text.split('\n')[0] ?? '').trim() }),
+      about: item ? fill('team.on_item', { title: titleOfItem(item) }) : '',
+      item, pane: null, text, act: 'send', dismiss: false, under: null, owner: { agent: s(st.agent) },
     });
   }
   for (const c of cards) {
@@ -248,32 +267,38 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
       const diff = s(c.diff);
       // What the change adds, in its first line.
       const first = diff.split('\n').find((l) => l.startsWith('+') && !l.startsWith('+++'));
-      asks.push({ id: s(c.id), kind: 'proposal', ...at, title: w('team.learn_title'), about: first ? first.slice(1).trim() : '', item, pane, text: diff, act: 'accept', dismiss: false });
+      asks.push({ id: s(c.id), kind: 'proposal', ...at, title: w('team.learn_title'), about: first ? first.slice(1).trim() : '', item, pane, text: diff, act: 'accept', dismiss: false, under: null, owner: { work: item } });
       continue;
     }
     let row: [string, string, NeedAct | null];
     switch (c.kind) {
       case 'ready':
-        row = [fill('team.ready_title', { title: titleOfItem(s(c.item)) }), s(c.text), 'eval'];
+        row = [w('team.ready_title'), s(c.text), 'eval'];
         break;
       case 'lead_gone':
         row = [w('team.lead_gone'), w('team.lead_gone_about'), 'restart'];
         break;
       case 'exited':
-        row = [fill('team.stopped_twice', { agent: agentOf(c) }), onItem(), 'open'];
+        row = [w('team.stopped_twice'), onItem(), 'open'];
         break;
       case 'stalled':
-        row = [fill('team.silent', { agent: agentOf(c), n: silent }), onItem(), 'open'];
+        row = [fill('team.silent', { n: silent }), onItem(), 'open'];
         break;
       case 'watch_failed':
         row = [fill('team.watch_failed', { watch: s(c.watch) }), s(c.why), null];
         break;
+      // An agent app that asks its person: answered in its pane, gone once answered, or left be.
+      case 'asks_you':
+        asks.push({ id: s(c.id), kind: 'card', ...at, title: w('team.app_asks'), about: item ? onItem() : '', item, pane, text: '', act: pane === null ? null : 'open', dismiss: true, under: null, owner: { agent: s(c.agent) } });
+        continue;
       // A step that may not have reached its agent: unproven, or another prompt arrived.
       default:
-        row = [fill('team.unproven', { agent: agentOf(c) }), onItem(), 'open'];
+        row = [w('team.unproven'), onItem(), 'open'];
     }
     const [t, about, act] = row;
-    asks.push({ id: s(c.id), kind: 'card', ...at, title: t, about, item, pane, text: '', act: act === 'open' && pane === null ? null : act, dismiss: act === null || act === 'open' });
+    // Every card may go unanswered: no Eval wanted, no fix needed.
+    const owner: Owner = c.kind === 'ready' ? { work: item } : c.kind === 'lead_gone' ? { lead: true } : c.kind === 'watch_failed' ? { watch: s(c.watch) } : { agent: agentOf(c) };
+    asks.push({ id: s(c.id), kind: 'card', ...at, title: t, about, item, pane, text: '', act: act === 'open' && pane === null ? null : act, dismiss: true, under: null, owner });
   }
   asks.sort((a, b) => b.at - a.at);
 
@@ -290,7 +315,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
       : tested && i === 0 ? tested
       : typeof t.next === 'number' && running ? `${short} · ${nextTime(t.next, now, offset)}`
       : short;
-    return { label, text, failed, changed: changed.has('team.md') };
+    return { label, text, failed, changed: changed.has('team.md'), watch: typeof t.watch === 'string' ? t.watch : null };
   });
 
   // The rows, as the machine laid them out.
@@ -370,6 +395,23 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
   }
   work.sort((a, b) => b.at - a.at);
 
+  // Each put under what it is about: its agent's row, the lead's when the team has no row for it, the trigger it
+  // failed, the work it is about. An agent's row with more than one says how many.
+  const leadAt = rows.findIndex((r) => r.kind === 'lead');
+  const fallback: Under | null = leadAt >= 0 ? { at: 'line', i: leadAt } : rows.length > 0 ? { at: 'line', i: 0 } : null;
+  const found = (o: Owner): Under | null => {
+    const at = (kind: Under['at'], i: number): Under | null => (i >= 0 ? { at: kind, i } : null);
+    if ('agent' in o) return at('line', rows.findIndex((r) => (r.kind === 'lead' || r.kind === 'step') && r.name === o.agent));
+    if ('watch' in o) return at('start', starts.findIndex((x) => x.watch === o.watch));
+    if ('work' in o) return at('work', work.findIndex((x) => x.item === o.work));
+    return null;
+  };
+  for (const a of asks) a.under = found(a.owner) ?? fallback;
+  rows.forEach((r, i) => {
+    const n = asks.filter((a) => a.under?.at === 'line' && a.under.i === i).length;
+    if (n > 1) r.state = { said: `■ ${fill('team.need_n', { n: String(n) })}`, tone: 'amber' };
+  });
+
   return {
     name,
     title: titleOf(name),
@@ -379,7 +421,8 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     trial,
     standing,
     needs: needsYou(view),
-    asks: asks.map(({ at: _, ...n }) => n),
+    asks: asks.map(({ at: _, owner: __, ...n }) => n),
+    dismissAll: cards.some((c) => c.kind !== 'proposal'),
     starts,
     rows,
     edges,
@@ -432,6 +475,27 @@ export function linesOf(rows: { lane: number }[], edges: Edge[], lanes: number, 
     return [{ d, dashed: false }];
   });
   return { paths, width };
+}
+
+/** Where the lines go on down past the bottom of row `i`, for what sits under it: the x of each, and whether it is
+ * dashed. Between two rows a line only runs straight down. */
+export function crossingOf(rows: { lane: number }[], edges: Edge[], lanes: number, g: Geometry, i: number): { x: number; dashed: boolean }[] {
+  const x = (k: number) => g.x0 + g.dx * (rows[k]?.lane ?? 0);
+  const y = (k: number) => k * g.h + g.h / 2;
+  const cut = (i + 1) * g.h;
+  const last = g.x0 + g.dx * Math.max(lanes - 1, 0);
+  const out: { x: number; dashed: boolean }[] = [];
+  const add = (at: number, top: number, bottom: number, dashed: boolean) => {
+    if (Math.min(top, bottom) < cut && cut < Math.max(top, bottom) && !out.some((o) => o.x === at && o.dashed === dashed)) out.push({ x: at, dashed });
+  };
+  for (const { from, to, back } of edges.filter((e) => rows[e.from] && rows[e.to])) {
+    const [xa, ya, xb, yb] = [x(from), y(from), x(to), y(to)];
+    if (back) add(Math.max(last + 8, xb + 18), ya, yb, true);
+    else if (xb === xa) add(xa, ya, yb, false);
+    else if (xb > xa) add(xb, ya + g.bend, yb, false);
+    else add(xa, ya, yb - g.bend, false);
+  }
+  return out;
 }
 
 /** A project's teams once the machine said one's view: put in its place, added, or taken out when it is gone. */

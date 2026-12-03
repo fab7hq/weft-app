@@ -168,6 +168,10 @@ describe('a team', () => {
     const auto = delivery();
     auto.team.auto_eval = true;
     expect(teamAt(auto).work[1].status).toBe('done');
+    // A test run has no Eval or Seal: it waits for none.
+    const tried = delivery();
+    tried.items.ask_2.trial = true;
+    expect([teamAt(tried).work[1].status, teamAt(tried).work[1].tone]).toEqual(['test run', 'muted']);
   });
 
   it('says what starts the work on the foot line: each trigger and when it comes next', () => {

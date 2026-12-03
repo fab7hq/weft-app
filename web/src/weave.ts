@@ -380,7 +380,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const agent = last ? s(last.agent) : '';
     const asksYou = cards.some((c) => c.item === id && ['exited', 'stalled'].includes(c.kind));
     const [status, tone, done]: [string, Tone, boolean] =
-      i.state === 'ready' ? (settings.auto_eval ? [w('team.done'), 'teal', true] : [w('team.waits_for_eval'), 'amber', true])
+      i.state === 'ready' ? (i.trial === true ? [w('team.test_run'), 'muted', true] : settings.auto_eval ? [w('team.done'), 'teal', true] : [w('team.waits_for_eval'), 'amber', true])
       : i.state === 'stopped' || asksYou ? [w('team.needs_you'), 'amber', false]
       : [w('team.working'), 'muted', false];
     const decidedOf = s(i.said).trim();

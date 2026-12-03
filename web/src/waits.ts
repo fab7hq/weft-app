@@ -113,8 +113,10 @@ export function readOf<T>(answer: Answer | null, what: string): Read<T> {
 /** The words a work's row says while it works: its Eval opening or its Seal,
  * from here or elsewhere, or the act this device works on for it. */
 export function rowWord(unit: string, project: string): string | null {
-  if (mine.value?.unit === unit && mine.value.project === project) return w('wait.row_opening_eval');
   const job = J.byOn(project, { work: unit }, ['eval_open', 'seal']);
+  // Its agent marks data and output before the Eval opens: the work is at work.
+  if (job?.kind === 'eval_open' && J.marking(job)) return w('turn.working');
+  if (mine.value?.unit === unit && mine.value.project === project) return w('wait.row_opening_eval');
   if (job) return w(job.kind === 'seal' ? 'wait.row_sealing' : 'wait.row_opening_eval');
   const now = working.value;
   return now?.unit === unit && now.row ? w(now.row) : null;

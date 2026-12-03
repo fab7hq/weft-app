@@ -56,7 +56,7 @@ export function NewTeamScreen({ machine, project, weave, wide }: { machine: Mach
     </>
   );
   const body = (
-    <div class={wide ? 'start start--wide' : 'start'}>
+    <div class={wide ? 'start start--wide start--team' : 'start start--team'}>
       <p class="start-lede">{w(weave ? 'team.pick_agent_change' : 'team.pick_agent')}</p>
       {starts.length === 0 ? (
         <p class="start-said" role="status">{fill('web.start.none', { machine: machine.name })}</p>
@@ -146,7 +146,8 @@ function MakingTeam({ machine, project, making, wide }: { machine: string; proje
   return (
     <>
       <div class="team-sec">{w(team?.trial ? 'team.test_round_label' : 'team.team_label')}</div>
-      {team && <TeamRows team={team} layout={wide ? 'panel' : 'phone'} opener={openerOf(machine, project, wide)} />}
+      {/* A new team, until a test round runs it, is drawn as a sketch: its lines dashed. */}
+      {team && <TeamRows team={team} layout={wide ? 'panel' : 'phone'} opener={openerOf(machine, project, wide)} sketch={making.kind === 'new' && !making.testing} />}
       <div class="team-sec making-files-label">{w('team.files_label')}</div>
       {making.files.length > 0 && (
         <div class="making-files">

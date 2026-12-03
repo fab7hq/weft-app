@@ -24,6 +24,8 @@ export interface Need {
   kind: 'staged' | 'proposal' | 'card';
   title: string;
   about: string;
+  /** A staged step's first line: a phone names it under a shorter title. */
+  step: string;
   /** When it was issued, as the screens say it; empty when the view has no time. */
   when: string;
   /** The work it is about, by its root Ask. */
@@ -251,10 +253,10 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
   for (const st of list(view.staged)) {
     const text = s(st.text);
     const item = typeof st.item === 'string' ? st.item : null;
+    const step = (text.split('\n')[0] ?? '').trim();
     asks.push({
       id: s(st.id), kind: 'staged', at: num(st.at) ?? 0, when: time(st.at),
-      title: fill('team.staged_title', { step: (text.split('\n')[0] ?? '').trim() }),
-      about: item ? fill('team.on_item', { title: titleOfItem(item) }) : '',
+      title: fill('team.staged_title', { step }), about: w('team.staged_about'), step,
       item, pane: null, text, act: 'send', dismiss: false, under: null, owner: { agent: s(st.agent) },
     });
   }
@@ -267,13 +269,14 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
       const diff = s(c.diff);
       // What the change adds, in its first line.
       const first = diff.split('\n').find((l) => l.startsWith('+') && !l.startsWith('+++'));
-      asks.push({ id: s(c.id), kind: 'proposal', ...at, title: w('team.learn_title'), about: first ? first.slice(1).trim() : '', item, pane, text: diff, act: 'accept', dismiss: false, under: null, owner: { work: item } });
+      asks.push({ id: s(c.id), kind: 'proposal', ...at, title: w('team.learn_title'), about: first ? first.slice(1).trim() : '', step: '', item, pane, text: diff, act: 'accept', dismiss: false, under: null, owner: { work: item } });
       continue;
     }
     let row: [string, string, NeedAct | null];
     switch (c.kind) {
+      // What the run's lead said of it is on its work's row.
       case 'ready':
-        row = [w('team.ready_title'), s(c.text), 'eval'];
+        row = [w('team.ready_title'), w('team.ready_about'), 'eval'];
         break;
       case 'lead_gone':
         row = [w('team.lead_gone'), w('team.lead_gone_about'), 'restart'];
@@ -289,7 +292,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
         break;
       // An agent app that asks its person: answered in its pane, gone once answered, or left be.
       case 'asks_you':
-        asks.push({ id: s(c.id), kind: 'card', ...at, title: w('team.app_asks'), about: item ? onItem() : '', item, pane, text: '', act: pane === null ? null : 'open', dismiss: true, under: null, owner: { agent: s(c.agent) } });
+        asks.push({ id: s(c.id), kind: 'card', ...at, title: w('team.app_asks'), about: item ? onItem() : '', step: '', item, pane, text: '', act: pane === null ? null : 'open', dismiss: true, under: null, owner: { agent: s(c.agent) } });
         continue;
       // A step that may not have reached its agent: unproven, or another prompt arrived.
       default:
@@ -298,7 +301,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const [t, about, act] = row;
     // Every card may go unanswered: no Eval wanted, no fix needed.
     const owner: Owner = c.kind === 'ready' ? { work: item } : c.kind === 'lead_gone' ? { lead: true } : c.kind === 'watch_failed' ? { watch: s(c.watch) } : { agent: agentOf(c) };
-    asks.push({ id: s(c.id), kind: 'card', ...at, title: t, about, item, pane, text: '', act: act === 'open' && pane === null ? null : act, dismiss: true, under: null, owner });
+    asks.push({ id: s(c.id), kind: 'card', ...at, title: t, about, step: '', item, pane, text: '', act: act === 'open' && pane === null ? null : act, dismiss: true, under: null, owner });
   }
   asks.sort((a, b) => b.at - a.at);
 
@@ -309,11 +312,11 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const failed = typeof t.watch === 'string' && cards.some((c) => c.kind === 'watch_failed' && c.watch === t.watch);
     const every = when(s(t.every));
     const label = typeof t.watch === 'string' ? fill('team.watches', { watch: t.watch }) : fill('team.every', { when: every });
-    const short = typeof t.watch === 'string' ? label : fill('team.every_short', { when: every });
+    const short = typeof t.watch === 'string' ? fill('team.watches_short', { watch: t.watch }) : fill('team.every_short', { when: every });
     const text =
-      failed ? `■ ${label} · ${w('team.failed')}`
+      failed ? `■ ${short}: ${w('team.failed')}`
       : tested && i === 0 ? tested
-      : typeof t.next === 'number' && running ? `${short} · ${nextTime(t.next, now, offset)}`
+      : typeof t.next === 'number' && running ? `${short}, ${nextTime(t.next, now, offset)}`
       : short;
     return { label, text, failed, changed: changed.has('team.md'), watch: typeof t.watch === 'string' ? t.watch : null };
   });
@@ -361,14 +364,19 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const state = stateOf(r.mark, needWord(agent));
     if (kind === 'lead') {
       const note = decided ? fill('team.decided', { said: decided }) : w(hasSteps ? 'team.hands_out' : 'team.picks');
-      return { ...base, name: agent, app, note, state, dot: null, faint: base.missing };
+      // Its dot only once it has a state: a draft's lead has none.
+      const dot: Dot = r.mark === 'working' || r.mark === 'reported' || r.mark === 'needs_you' ? r.mark : state ? 'ring' : null;
+      return { ...base, name: agent, app, note, state, dot, faint: base.missing };
     }
     const after = list(r.after);
     const note = r.back ? fill('team.findings_back', { agent: s(r.back) }) : after.length > 1 ? fill('team.waits_for_all', { n: String(after.length) }) : '';
     const dot: Dot = r.mark === 'working' || r.mark === 'reported' || r.mark === 'needs_you' ? r.mark : 'ring';
     return { ...base, name: agent, app, note, state, dot, faint: base.missing };
   });
-  const edges: Edge[] = list(laid.edges).map((e) => ({ from: Number(e.from), to: Number(e.to), back: e.back === true }));
+  const all: Edge[] = list(laid.edges).map((e) => ({ from: Number(e.from), to: Number(e.to), back: e.back === true }));
+  // Eval to Seal goes on the line the steps come down; with no line into the Eval, none goes on from it.
+  const into = (i: number) => all.some((e) => e.to === i && !e.back);
+  const edges = all.filter((e) => !(rows[e.from]?.kind === 'eval' && rows[e.to]?.kind === 'seal' && !into(e.from)));
 
   // The work not yet sealed, newest first, each with what was last decided of it and what the team learned.
   const leadView = agents.find((a) => a.role === 'lead');
@@ -444,11 +452,11 @@ export interface Geometry {
 }
 
 /** A team's desktop page: one-line rows. */
-export const PAGE: Geometry = { x0: 18, dx: 16, h: 40, bend: 16, gutter: 64 };
+export const PAGE: Geometry = { x0: 18, dx: 16, h: 40, bend: 16, gutter: 40 };
 /** The panel beside a pane making a team: two-line rows. */
 export const PANEL: Geometry = { x0: 16, dx: 14, h: 52, bend: 16, gutter: 40 };
 /** A phone: two-line rows. */
-export const PHONE: Geometry = { x0: 16, dx: 14, h: 56, bend: 18, gutter: 40 };
+export const PHONE: Geometry = { x0: 16, dx: 14, h: 56, bend: 18, gutter: 24 };
 
 /** The left margin of a team's rows: a path per edge, and its width. Row `i` is centred at `i·h + h/2`; a lane at
  * `x0 + dx·lane`. A step to one in its lane goes straight down; to a later lane (a fork) it bends out at once, then
@@ -570,8 +578,10 @@ export function makingOf(views: View[], made: Made[], project: string, pane: num
   if (!view && !mine) return null;
   const m = view?.making ?? {};
   const kind: 'new' | 'change' = m.kind === 'change' || m.kind === 'new' ? m.kind : (mine?.kind ?? 'new');
-  // team.md first, then the agents, as the folder lists them.
-  const names = Object.keys(m.files ?? {}).sort((a, b) => (a === 'team.md' ? -1 : b === 'team.md' ? 1 : a.localeCompare(b)));
+  // team.md first, then the agents in the team's order, the lead first; any other file after them.
+  const order = [...list(view?.rows?.rows).map((r) => s(r.agent)), ...inOrder(view ?? {}).map((a) => s(a.name))].filter(Boolean);
+  const rank = (f: string) => (f === 'team.md' ? -1 : ((k) => (k < 0 ? order.length : k))(order.indexOf(f.replace(/^agents\//, '').replace(/\.md$/, ''))));
+  const names = Object.keys(m.files ?? {}).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   const files = names.map((file) => {
     const [word, tone] = FILE[s(m.files[file])] ?? FILE.changed;
     return { file, word: w(word), tone };

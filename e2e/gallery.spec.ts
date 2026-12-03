@@ -490,7 +490,7 @@ const staged = (agent: string, what: string, why: string, go: { word: string; wa
 ];
 
 /** The Eval dialog of a large change (17.32, 17.33): most of it committed data. */
-const largeEval = (m: Record<string, unknown>) => staged(CODEX, 'Eval this work?', 'health endpoint · 2 Asks\nclaude reads the whole change against what you asked, and reads again only where it is unsure.\nNothing is typed into the agent’s pane.', { word: 'act.eval', warn: false })(m)
+const largeEval = (m: Record<string, unknown>) => staged(CODEX, 'Eval this work?', 'health endpoint · 2 Asks\nClaude Code reads the whole change against what you asked, and reads again only where it is unsure.\nNothing is typed into the agent’s pane.', { word: 'act.eval', warn: false })(m)
   .map((o) => (o.type === 'pending' ? { ...o, reads: {
     since: 'ask', when: '2026-11-08T10:00:00Z', commits: 52, files: 13852, skipped: {},
     folder: 'research/papers/to-err-is-agentic/evidence/', folder_files: 13708, large: true,
@@ -1607,7 +1607,7 @@ const SCREENS: Screen[] = [
   ...(['M17.3', 'D17.3'] as const).map((id): Screen => ({ ids: [id], run: async (at) => {
     // What it reads: 3 commits and 14 files since its first Ask this morning.
     const reads = { since: 'ask', when: new Date(new Date().setHours(9, 12, 0, 0)).toISOString(), commits: 3, files: 14, skipped: { generated: 1, binary: 1 }, large: false };
-    const stage = staged(CODEX, 'Eval this work?', 'health endpoint · 2 Asks\nclaude reads the whole change against what you asked, and reads again only where it is unsure.\nNothing is typed into the agent’s pane.', { word: 'act.eval', warn: false });
+    const stage = staged(CODEX, 'Eval this work?', 'health endpoint · 2 Asks\nClaude Code reads the whole change against what you asked, and reads again only where it is unsure.\nNothing is typed into the agent’s pane.', { word: 'act.eval', warn: false });
     at.machine.onAct = (m) => stage(m).map((o) => (o.type === 'pending' ? { ...o, reads } : o));
     await folded(at);
     if (at.wide) await agentOpen(at, 'codex');
@@ -1623,7 +1623,7 @@ const SCREENS: Screen[] = [
       folder: 'research/papers/to-err-is-agentic/evidence/', folder_files: 13708, large: true,
       findings: [{ ...SKIP_OUTPUT, added: true }, SKIP_EVIDENCE, { kind: 'sub_repo', path: 'homepage/', files: 12, bytes: 0, commits: 0, kinds_of_files: [], fix: null }],
     };
-    const stage = staged(CODEX, 'Eval this work?', 'health endpoint · 2 Asks\nclaude reads the whole change against what you asked, and reads again only where it is unsure.\nNothing is typed into the agent’s pane.', { word: 'act.eval', warn: false });
+    const stage = staged(CODEX, 'Eval this work?', 'health endpoint · 2 Asks\nClaude Code reads the whole change against what you asked, and reads again only where it is unsure.\nNothing is typed into the agent’s pane.', { word: 'act.eval', warn: false });
     at.machine.onAct = (m) => stage(m).map((o) => (o.type === 'pending' ? { ...o, reads } : o));
     await folded(at);
     if (at.wide) await agentOpen(at, 'codex');
@@ -1636,16 +1636,16 @@ const SCREENS: Screen[] = [
   ...(['M17.31', 'D17.31'] as const).map((id): Screen => ({ ids: [id], run: async (at) => {
     const today = (h: number, m: number) => new Date(new Date().setHours(h, m, 0, 0)).toISOString();
     const reads = { since: 'ask', when: today(9, 12), commits: 2, files: 6, skipped: {}, large: false, until: { ask: 'ask_3', title: 'health endpoint', time: today(10, 40) } };
-    const stage = staged(CLAUDE, 'Eval this work?', 'fix login · 2 Asks\nclaude reads the whole change against what you asked, and reads again only where it is unsure.\nNothing is typed into the agent’s pane.', { word: 'act.eval', warn: false });
+    const stage = staged(CLAUDE, 'Eval this work?', 'fix login · 2 Asks\nClaude Code reads the whole change against what you asked, and reads again only where it is unsure.\nNothing is typed into the agent’s pane.', { word: 'act.eval', warn: false });
     at.machine.onAct = (m) => stage(m).map((o) => (o.type === 'pending' ? { ...o, reads } : o));
     await barOn(at);
     const dialog = at.page.getByRole('dialog', { name: 'Eval this work?' });
-    await expect(dialog.getByText('claude reads this work’s own change', { exact: false })).toBeVisible();
+    await expect(dialog.getByText('Claude Code reads this work’s own change', { exact: false })).toBeVisible();
     await expect(dialog.getByText('health endpoint', { exact: false }).first()).toBeVisible();
   } })),
   // 17.25: Eval's yes, still opening: its steps, the files read so far and the bar filled by the share done.
   ...(['M17.25', 'D17.25'] as const).map((id): Screen => ({ ids: [id], sample: waiting, run: async (at) => {
-    const stage = staged(CODEX, 'Eval this work?', 'health endpoint · 2 Asks\nclaude reads the whole change against what you asked, and reads again only where it is unsure.\nNothing is typed into the agent’s pane.', { word: 'act.eval', warn: false });
+    const stage = staged(CODEX, 'Eval this work?', 'health endpoint · 2 Asks\nClaude Code reads the whole change against what you asked, and reads again only where it is unsure.\nNothing is typed into the agent’s pane.', { word: 'act.eval', warn: false });
     at.machine.onAct = (m) => stage(m).map((o) => (o.type === 'pending' ? { ...o, reads: { since: 'ask', when: new Date(new Date().setHours(9, 12, 0, 0)).toISOString(), commits: 3, files: 14, skipped: {}, large: false } } : o));
     // The yes is never answered: the Eval is still opening.
     let req: unknown = null;
@@ -1744,15 +1744,15 @@ const SCREENS: Screen[] = [
     await expect.poll(() => req).not.toBeNull();
     expect(mark).toBe(true);
     at.machine.send({ type: 'progress', project: 'weft', req, job: {
-      id: 'job_6', kind: 'eval_open', on: { work: 'ask_3', harness: 'codex' }, age_ms: 41_000,
+      id: 'job_6', kind: 'eval_open', on: { work: 'ask_3', harness: 'claude' }, age_ms: 41_000,
       steps: [
         { key: 'step.asked_agent', state: 'done', ms: 2_000, args: { agent: 'Claude Code' } },
         { key: 'step.marking', state: 'now', ms: 39_000 },
         { key: 'step.reading_change', state: 'next', unit: 'files' },
         { key: 'step.dividing', state: 'next' },
         { key: 'step.preparing_readers', state: 'next' },
-        { key: 'step.starting_readers', state: 'next', args: { harness: 'Codex' } },
-        { key: 'step.waiting_ready', state: 'next', args: { agent: 'Codex' } },
+        { key: 'step.starting_readers', state: 'next', args: { harness: 'Claude Code' } },
+        { key: 'step.waiting_ready', state: 'next', args: { agent: 'Claude Code' } },
       ],
     } });
     const bar = at.page.getByRole('dialog', { name: 'Marking data and output…' });
@@ -1923,7 +1923,7 @@ const SCREENS: Screen[] = [
     }),
     run: async (at) => {
       const name = id.endsWith('eval') ? 'Eval this work?' : 'Seal this work?';
-      at.machine.onAct = staged(CODEX, 'Eval this work?', 'health endpoint · 2 Asks\nclaude reads the whole change against what you asked, and reads again only where it is unsure.\nNothing is typed into the agent’s pane.', { word: 'act.eval', warn: false });
+      at.machine.onAct = staged(CODEX, 'Eval this work?', 'health endpoint · 2 Asks\nClaude Code reads the whole change against what you asked, and reads again only where it is unsure.\nNothing is typed into the agent’s pane.', { word: 'act.eval', warn: false });
       await folded(at);
       if (at.wide) await agentOpen(at, 'codex');
       else await tree(at);

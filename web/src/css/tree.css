@@ -149,5 +149,9 @@
 .done-said .needs { color: var(--fab7-amber-text); }
 /* A unit of work (card 11.10): its line, and while Asks are unsealed, how many since its last Seal. */
 .work-lines { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.work-first { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.work-first { display: flex; align-items: center; gap: 10px; min-width: 0; line-height: 18px; }
+/* Two lines take the height they need; a one-line row keeps its own. */
+.tree-row--work:has(.work-since) { height: auto; padding-top: 8px; padding-bottom: 8px; }
+/* Its › keeps the row's whole height to tap, and adds none. */
+.tree-row--work:has(.work-since) .tree-more { min-height: 0; align-self: stretch; margin-top: -8px; margin-bottom: -8px; }
 .work-since { font: 400 11px/15px var(--font-mono); color: var(--fab7-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

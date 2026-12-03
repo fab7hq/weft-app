@@ -80,9 +80,9 @@ describe('a team', () => {
     const team = teamAt(delivery());
     expect([team.standing, team.needs, team.does]).toEqual(['working', 2, 'Fixes the bugs assigned to you on your board']);
     expect(team.asks.map((n) => [n.kind, n.title, n.about, n.when, n.act, n.dismiss])).toEqual([
-      ['staged', 'Next step waits for your yes: Promote the PROD stop fix', 'On Missing PROD stop', 'Today 11:40', 'send', false],
+      ['staged', 'Next step waits for your yes: Promote the PROD stop fix', 'Click to read or change it before it goes', 'Today 11:40', 'send', false],
       ['proposal', 'The team can learn from your Seal', 'Run the tests before you hand back.', 'Today 08:00', 'accept', false],
-      ['card', 'Ready for Eval', 'Checked in DEV', 'Yesterday 18:02', 'eval', true],
+      ['card', 'Ready for Eval', 'The run is over · you start its Eval', 'Yesterday 18:02', 'eval', true],
     ]);
     // Each sits under what it is about: the agent its step waits for, the work it was learned from, the work ready.
     expect(under(team)).toEqual(['promoter', 'work Fill check skip', 'work Fill check skip']);
@@ -131,7 +131,7 @@ describe('a team', () => {
     ]);
     // Each under its agent's row, the failed watch under its trigger.
     expect(under(team)).toEqual(['lead', 'builder', 'reviewer', 'builder', 'start 0']);
-    expect(team.starts[0]).toMatchObject({ failed: true, text: '■ Watches tools/board · failed' });
+    expect(team.starts[0]).toMatchObject({ failed: true, text: '■ watches tools/board: failed' });
     // A step that may not have reached its agent says so on its row, before the agent's own state.
     // A row with two things under it says how many.
     expect(team.rows.map((r) => r.state?.said)).toEqual(['● working', '■ 2 need you', '○ not asked yet', '■ waits for you', '○ after the run', '○ after the Eval']);
@@ -181,8 +181,8 @@ describe('a team', () => {
       { every: '1d', say: 'the day’s notes', next: NOW + 9 * HOUR },
       { every: '7d', say: 'the week’s notes', next: NOW + 71 * HOUR },
     ];
-    expect(teamAt(view).starts.map((x) => x.text)).toEqual(['Watches tools/merges · next in 3 min', 'every day · next at 21:00', 'every 7 days · next in 3 days']);
-    expect(teamAt({ ...view, running: false }).starts.map((x) => x.text)).toEqual(['Watches tools/merges', 'every day', 'every 7 days']);
+    expect(teamAt(view).starts.map((x) => x.text)).toEqual(['watches tools/merges, next in 3 min', 'every day, next at 21:00', 'every 7 days, next in 3 days']);
+    expect(teamAt({ ...view, running: false }).starts.map((x) => x.text)).toEqual(['watches tools/merges', 'every day', 'every 7 days']);
   });
 
   it('reads its settings from team.md: it learns unless told not to', () => {
@@ -231,7 +231,7 @@ describe("a team's rows", () => {
   it('says each row as the machine laid it out: its app line, its note and its state', () => {
     const team = teamAt(delivery());
     expect(team.rows.map((r) => [r.kind, r.name, r.app, r.note, r.dot, r.pane])).toEqual([
-      ['lead', 'lead', 'Claude Code', 'hands out each step', null, 1],
+      ['lead', 'lead', 'Claude Code', 'hands out each step', 'working', 1],
       ['step', 'builder', 'Claude Code', '', 'working', 3],
       ['step', 'reviewer', 'Codex', 'findings back to builder', 'ring', null],
       ['step', 'promoter', 'Claude Code', '', 'needs_you', null],
@@ -246,7 +246,7 @@ describe("a team's rows", () => {
     view.rows.rows[2] = { ...view.rows.rows[2], after: ['builder', 'promoter'], back: null, for_each: 'rival' };
     view.rows.rows[3] = { ...view.rows.rows[3], app: null, mark: null, missing: true };
     const rows = teamAt(view).rows;
-    expect(rows[0].note).toBe('picks who works on each step');
+    expect(rows[0].note).toBe('picks who works');
     expect([rows[2].app, rows[2].note]).toEqual(['Codex · ↻ for each rival', 'waits for all 2']);
     expect([rows[3].app, rows[3].faint, rows[3].dot, rows[3].state]).toEqual(['being written…', true, 'ring', null]);
   });
@@ -345,8 +345,8 @@ describe('making or changing a team', () => {
     expect([p.kind, p.ready, p.testing, p.name]).toEqual(['new', false, false, 'delivery']);
     expect(p.files.map((f) => [f.file, f.word, f.tone])).toEqual([
       ['team.md', '✓', 'teal'],
-      ['agents/checker.md', 'removed', 'muted'],
       ['agents/lead.md', '✓', 'teal'],
+      ['agents/checker.md', 'removed', 'muted'],
     ]);
     view.making.ready = true;
     expect(makingOf([view], [], 'studio', 5)!.ready).toBe(true);

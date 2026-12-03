@@ -47,12 +47,17 @@
   .settings .settings-leave { width: auto; align-self: flex-start; padding: 0; border: 0; }
 }
 
-/* The switch the cards draw for notifications: a checkbox under it takes the press. */
+/* The switch the cards draw (20.11): a small rounded pill, 44 × 26 on a phone and 40 × 24 on a desktop; a checkbox
+   under it takes the press. */
 .switch { position: relative; flex: none; display: inline-flex; }
 .switch-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
-.switch-track { box-sizing: content-box; display: flex; align-items: center; width: 46px; height: 28px; padding: 3px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); border-radius: var(--weft-radius-control); }
-.switch-knob { width: 22px; height: 22px; background: var(--fab7-text); border-radius: var(--weft-radius-control); }
-.switch-input:checked + .switch-track { justify-content: flex-end; border: 0; background: var(--fab7-button); }
+.switch-track { box-sizing: border-box; display: flex; align-items: center; width: 44px; height: 26px; padding: 3px; background: var(--fab7-line); border-radius: var(--weft-radius-panel); }
+.switch-knob { width: 20px; height: 20px; background: var(--fab7-text); border-radius: var(--weft-radius-control); }
+.switch-input:checked + .switch-track { justify-content: flex-end; background: var(--fab7-button); }
+@media (min-width: 768px) {
+  .switch-track { width: 40px; height: 24px; }
+  .switch-knob { width: 18px; height: 18px; }
+}
 .switch-input:focus-visible + .switch-track { outline: 2px solid var(--fab7-accent); outline-offset: 2px; }
 
 /* Why notifications did not turn on: amber under the row (M9.3, D9.3), or the
@@ -159,7 +164,7 @@ button.rf-name { cursor: pointer; }
   .settings.settings--project { width: 720px; }
   .settings.settings--rf { width: 640px; }
   .settings--machine .settings-row { padding: 12px 0; }
-  .settings--machine .switch-track { width: 34px; height: 18px; }
+  .settings--machine .switch-track { width: 40px; height: 24px; }
   .settings--machine .switch-knob { width: 18px; height: 18px; }
   .rf .rf-head { padding: 12px 0 4px; }
   .rf-row { flex-wrap: wrap; padding: 8px 0; }
@@ -371,7 +376,7 @@ button.set-app { cursor: pointer; }
   .set-item--on { background: var(--fab7-selected); color: var(--fab7-text); font-weight: 600; box-shadow: inset 2px 0 0 var(--fab7-accent); }
   .set-advanced { padding: 12px 10px 0; font-size: 13px; }
   .set-advanced--on { background: none; }
-  .set-advanced .switch-track { width: 26px; height: 16px; }
+  .set-advanced .switch-track { width: 32px; height: 22px; }
   .set-advanced .switch-knob { width: 14px; height: 14px; }
   .settings.set-col { flex: none; margin: 0; width: 600px; max-width: calc(100% - 258px); padding: 0; gap: 0; overflow: auto; align-items: stretch; }
   .set-title { margin: 0; font-size: 17px; font-weight: 600; }

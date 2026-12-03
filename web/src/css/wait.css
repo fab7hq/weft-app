@@ -53,6 +53,7 @@
   .wait-head { flex-wrap: wrap; }
   .wait-head .wait-about { order: 5; flex-basis: 100%; white-space: normal; }
   .wait-head .wait-words { flex: 1; }
+  .wait-head .spacer { display: none; }
 }
 .wait-coming { display: flex; flex-direction: column; gap: 10px; padding: 4px 0; max-width: 620px; }
 .wait-line { display: block; height: 12px; border-radius: var(--weft-radius-control); background: var(--fab7-surface); animation: wait-breathe 1.6s ease-in-out infinite; }

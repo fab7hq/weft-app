@@ -68,7 +68,7 @@ export function TeamsRows({ machine, project, wide, onAgent, open, sheet = false
             <Row type={sheet ? 'button' : undefined} class={`tree-row tree-row--team${sheet ? ' agents-row' : ''}`} role={sheet ? undefined : 'treeitem'} aria-label={titleOf(name)} aria-selected={sheet ? undefined : on} onClick={() => go({ name: 'team', machine, project, weave: name })}>
               <span class={`team-dot ${toneClass(r.tone)}`}>{r.shape}</span>
               <span class="tree-name">{titleOf(name)}</span>
-              <span class={`tree-aside ${r.saidTone === 'amber' ? 'needs' : ''}`}>{r.said}</span>
+              <span class={`tree-aside ${r.saidTone === 'amber' ? 'needs' : on && t.running && r.said === w('team.working') ? 'good' : ''}`}>{r.said}</span>
               {!wide && !sheet && <span class="tree-more" aria-hidden="true">›</span>}
             </Row>
             {panes.map(({ n, agent }) => {
@@ -111,13 +111,13 @@ const GEOMETRY: Record<Layout, Geometry> = { page: PAGE, panel: PANEL, phone: PH
 
 /** Row `at`'s part of the left margin, a row high: a line for each edge, then a dot for each step, a square for Eval
  * and Seal; nothing for the lead. Each row draws its own part, so what sits under a row leaves the lines whole. */
-function Lines({ team, g, at }: { team: Team; g: Geometry; at: number }) {
+function Lines({ team, g, at, sketch }: { team: Team; g: Geometry; at: number; sketch: boolean }) {
   const { paths, width } = linesOf(team.rows, team.edges, team.lanes, g);
   const x = (lane: number) => g.x0 + g.dx * lane;
   const y = (i: number) => i * g.h + g.h / 2;
   return (
     <svg class="team-lines" width={width} height={g.h} viewBox={`0 ${at * g.h} ${width} ${g.h}`} aria-hidden="true">
-      {paths.map((p, i) => <path key={i} d={p.d} class={p.dashed ? 'team-line team-line--back' : 'team-line'} />)}
+      {paths.map((p, i) => <path key={i} d={p.d} class={p.dashed || sketch ? 'team-line team-line--back' : 'team-line'} />)}
       {team.rows.map((r, i) =>
         r.dot === 'end' ? <rect key={i} x={x(r.lane) - 5} y={y(i) - 5} width={10} height={10} class="team-end" />
         : r.dot === null ? null
@@ -128,8 +128,9 @@ function Lines({ team, g, at }: { team: Team; g: Geometry; at: number }) {
 }
 
 /** The team's rows, and under them what starts it. A row with a live pane opens it. On a team's page, what needs the
- * person sits under the row or the trigger it is about (`under`), the lines going on beside it. */
-export function TeamRows({ team, layout, opener, under }: { team: Team; layout: Layout; opener?: (pane: number) => (() => void) | null; under?: (at: Under) => preact.ComponentChildren }) {
+ * person sits under the row or the trigger it is about (`under`), the lines going on beside it. A team still being
+ * made draws its lines dashed (`sketch`). */
+export function TeamRows({ team, layout, opener, under, sketch = false }: { team: Team; layout: Layout; opener?: (pane: number) => (() => void) | null; under?: (at: Under) => preact.ComponentChildren; sketch?: boolean }) {
   const g = GEOMETRY[layout];
   const { width } = linesOf(team.rows, team.edges, team.lanes, g);
   const page = layout === 'page';
@@ -156,19 +157,18 @@ export function TeamRows({ team, layout, opener, under }: { team: Team; layout: 
           const name = go ? (
             <button type="button" class="team-row-name team-row-go" onClick={go}>{`${r.name} ${layout === 'phone' ? '›' : '↗'}`}</button>
           ) : <span class={`team-row-name${faint}`}>{r.name}</span>;
-          const app = <span class={`team-row-app${r.changed ? ' accent' : ''}`}>{page || !r.note ? r.app : `${r.app} · ${r.note}`}</span>;
+          const app = <span class={`team-row-app${r.changed ? ' accent' : ''}`}>{r.note ? `${r.app} · ${r.note}` : r.app}</span>;
           const state = <span class={`team-row-state ${r.state ? toneClass(r.state.tone) : ''}`}>{r.state?.said ?? ''}</span>;
           return page ? (
             [<div key={i} class={`team-row team-row--${r.kind}`}>
-              <span class="team-row-gut"><Lines team={team} g={g} at={i} /></span>
+              <span class="team-row-gut"><Lines team={team} g={g} at={i} sketch={sketch} /></span>
               {name}
               {app}
               {state}
-              <span class="team-row-note">{r.note}</span>
             </div>, below({ at: 'line', i })]
           ) : (
             [<div key={i} class={`team-row team-row--${r.kind}`}>
-              <span class="team-row-gut"><Lines team={team} g={g} at={i} /></span>
+              <span class="team-row-gut"><Lines team={team} g={g} at={i} sketch={sketch} /></span>
               <span class="team-row-text">
                 {name}
                 {app}
@@ -273,8 +273,8 @@ export function TeamScreen({ machine, project, weave, wide }: { machine: Machine
       <div key={n.id} class="team-it">
         <div class="team-it-first" onClick={() => click(n)}>
           <div class="team-lab">
-            <b>{n.title}</b>
-            <span>{wide && n.when && <span class="team-when">{n.when}</span>}{n.about}</span>
+            <b>{n.kind === 'staged' && !wide ? w('team.staged_title_short') : n.title}</b>
+            <span>{wide && n.when && <span class="team-when">{n.when}</span>}{n.kind === 'staged' && !wide ? fill('team.staged_about_phone', { step: n.step }) : n.about}</span>
           </div>
           {!wide && <span class="team-when">{n.when}</span>}
           {n.act ? <Btn label={w(ACT[n.act][0])} go={ACT[n.act][1]} busy={busy === `${n.id} ${n.act}`} onClick={() => act(n)} /> : <span />}
@@ -337,7 +337,6 @@ export function TeamScreen({ machine, project, weave, wide }: { machine: Machine
                 </div>
                 {x.said && <span class="team-wk-said">{x.said}</span>}
                 {!wide && x.when && <span class="team-when">{x.when}</span>}
-                {wide && <span class="team-wk-agent">{x.agent}</span>}
                 {wide && (
                   <span class="team-wk-end">
                     <span class={`team-wk-status ${toneClass(x.tone)}`}>{x.status}</span>

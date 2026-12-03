@@ -280,14 +280,18 @@ function ReadBy({ r, first }: { r: Reading; first: { harness: string; note: Read
   return (
     <div class="pending-read">
       <label class="pending-read-label" for="read-by">{w('dialog.eval.read_by')}</label>
-      <select id="read-by" class="settings-select pending-read-pick" value={pick} aria-busy={acting.value === 'eval' || undefined}
-        onChange={(e) => {
-          // Refused, the list goes back to who reads now.
-          const list = e.target as HTMLSelectElement;
-          void readBy(r, first, list.value).then((taken) => taken || (list.value = pick));
-        }}>
-        {readers(starts.map((s) => s.harness), first.harness).map((h) => <option key={h} value={h}>{readerTitle(h, starts)}</option>)}
-      </select>
+      {/* A pill: who reads, bold, and ▾; the list itself opens on a tap. */}
+      <span class="pending-read-box">
+        <select id="read-by" class="pending-read-pick" value={pick} aria-busy={acting.value === 'eval' || undefined}
+          onChange={(e) => {
+            // Refused, the list goes back to who reads now.
+            const list = e.target as HTMLSelectElement;
+            void readBy(r, first, list.value).then((taken) => taken || (list.value = pick));
+          }}>
+          {readers(starts.map((s) => s.harness), first.harness).map((h) => <option key={h} value={h}>{readerTitle(h, starts)}</option>)}
+        </select>
+        <span class="pending-read-arrow" aria-hidden="true">▾</span>
+      </span>
       {/* Staged again with the harness picked: asking, beside the list. */}
       {acting.value === 'eval' ? <Asking words={w('wait.asking')} /> : pick === first.harness && <span class="pending-read-note">{w(noteKey(first.note))}</span>}
     </div>

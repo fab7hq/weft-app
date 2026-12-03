@@ -50,14 +50,23 @@ main:has(> .ask-panel--docked) > :not(.ask-panel) { flex: 1; min-height: 0; heig
 /* An Eval's Read by: its label, the harness to pick, and why it starts there; the note goes under them when the row is too narrow. */
 .pending-read { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 13px; }
 .pending-read-label { color: var(--fab7-muted); }
-.pending-read-pick { max-width: 100%; font-weight: 600; }
-.pending-read-note { min-width: 0; color: var(--fab7-faint); overflow-wrap: anywhere; }
+/* Who reads: a pill, its name bold and ▾; the list under it opens on a tap. */
+.pending-read-box { position: relative; display: inline-flex; max-width: 100%; }
+.pending-read-pick { max-width: 100%; field-sizing: content; margin: 0; padding: 5px 26px 5px 10px; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); color: var(--fab7-text); font: 600 13px var(--font-sans); appearance: none; -webkit-appearance: none; text-overflow: ellipsis; cursor: pointer; }
+.pending-read-pick:focus-visible { outline: none; border-color: var(--fab7-accent); }
+.pending-read-arrow { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--fab7-muted); pointer-events: none; }
+.pending-read-note { min-width: 0; font-size: 12px; color: var(--fab7-faint); overflow-wrap: anywhere; }
+@media (min-width: 768px) {
+  .pending-read-label { flex: none; width: 64px; }
+}
 /* On a phone, Read by is one box: the label, who reads, why, and ▾. */
 @media (max-width: 767px) {
   .pending-read { flex-wrap: nowrap; min-height: 44px; padding: 0 12px; font-size: 14px; background: var(--fab7-surface); border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); }
   .pending-read::after { content: '▾'; flex: none; margin-left: auto; color: var(--fab7-muted); }
-  .pending-read .pending-read-pick { flex: none; max-width: 50%; padding: 0; border: 0; background: none; appearance: none; -webkit-appearance: none; font-size: 14px; font-weight: 600; }
-  .pending-read-note { flex: 1; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pending-read-box { display: contents; }
+  .pending-read-arrow { display: none; }
+  .pending-read .pending-read-pick { flex: none; max-width: 50%; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 600; }
+  .pending-read-note { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 /* An Eval's Reads: what it reads and since when; what is counted, not read, under it. */
 .pending-reads { font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
@@ -74,13 +83,21 @@ main:has(> .ask-panel--docked) > :not(.ask-panel) { flex: 1; min-height: 0; heig
 .pending-how-opt { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; min-height: 44px; cursor: pointer; }
 .pending-how-opt + .pending-how-opt { border-top: 1px solid var(--fab7-line); }
 .pending-how-opt--on { background: var(--fab7-selected); }
-.pending-how-opt input { accent-color: var(--fab7-accent); margin: 2px 0 0; flex-shrink: 0; }
+/* Its radio: an outline ring, the picked one in the accent with its dot. */
+.pending-how-opt input { flex-shrink: 0; width: 16px; height: 16px; margin: 2px 0 0; border: 0; appearance: none; -webkit-appearance: none; cursor: pointer;
+  background: radial-gradient(circle closest-side, transparent calc(100% - 1.5px), var(--fab7-faint) calc(100% - 1px), var(--fab7-faint) calc(100% - 0.5px), transparent 100%); }
+.pending-how-opt input:checked { background: radial-gradient(circle closest-side, var(--fab7-accent) 3.5px, transparent 4px, transparent calc(100% - 1.5px), var(--fab7-accent) calc(100% - 1px), var(--fab7-accent) calc(100% - 0.5px), transparent 100%); }
+.pending-how-opt input:focus-visible { outline: 1px solid var(--fab7-accent); outline-offset: 2px; }
+/* Paths and file names in the dialog are the size of the words around them. */
+.pending-reads .mono, .pending-large .mono, .pending-how .mono { font-size: inherit; }
 .pending-how-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pending-how-name { font-weight: 500; }
 .pending-how-opt--on .pending-how-name { font-weight: 600; }
 .pending-how-why { color: var(--fab7-muted); overflow-wrap: anywhere; }
 @media (min-width: 768px) {
+  .pending-how { line-height: normal; }
   .pending-how-opt { align-items: center; min-height: 0; padding: 9px 12px; }
+  .pending-how-opt input { width: 14px; height: 14px; margin: 0; }
   .pending-how-text { flex-direction: row; gap: 12px; }
   .pending-how-name { flex-shrink: 0; }
 }
@@ -108,7 +125,7 @@ main:has(> .ask-panel--docked) > :not(.ask-panel) { flex: 1; min-height: 0; heig
   .pending-acts .tree-act { flex: none; padding: 9px 18px; }
   .pending-acts:has(> .pending-warn) { flex-wrap: nowrap; }
   .pending-warn { flex-basis: auto; }
-  .pending-reads { display: flex; gap: 10px; }
+  .pending-reads { display: flex; gap: 10px; line-height: normal; }
   .pending-reads-label { flex: none; width: 64px; margin-right: 0; }
   .pending-reads-skipped { display: inline; margin-left: 10px; }
   .pending-reads-skipped::before { content: "· "; }

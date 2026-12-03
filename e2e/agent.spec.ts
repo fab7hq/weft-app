@@ -74,7 +74,7 @@ test('test 2: allow, open an agent, press 1, send a message, read history', asyn
   await machine.close();
 });
 
-test('test 2: a notification\'s agent opens from what it left in IndexedDB', async ({ page, context }) => {
+test('test 2: a notification\'s agent opens from what it left in IndexedDB', async ({ page, context }, info) => {
   const machine = await FakeMachine.start();
   machine.agents = [agent(0, 'weft', 'claude-code', 'waiting'), agent(1, 'docs', 'codex', 'ready')];
   await signIn(context, person('octo', [{ name: 'studio', address: machine.address }]));
@@ -93,7 +93,8 @@ test('test 2: a notification\'s agent opens from what it left in IndexedDB', asy
   );
   await page.reload();
   await expect.poll(() => machine.of('watch').at(-1)?.agent).toBe('3f9a1c07b2de-1');
-  await expect(shown(page)).toHaveAccessibleName('docs · codex');
+  // A desktop's tab names its project; a phone's header names the agent alone.
+  await expect(shown(page)).toHaveAccessibleName(info.project.name === 'desktop' ? 'docs · codex' : 'codex');
   const left = await page.evaluate(
     () =>
       new Promise((done) => {

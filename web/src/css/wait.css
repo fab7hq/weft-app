@@ -109,3 +109,25 @@
 }
 .sure-act[aria-busy="true"] { position: relative; overflow: hidden; pointer-events: none; }
 .sure-act[aria-busy="true"]::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent); transform: translateX(-100%); animation: working 1s ease-in-out infinite; }
+/* Over an agent's screen while Weft opens its pane: what it waits for, the
+   time, a moving bar and the steps, a line each; amber when its agent never
+   took what Weft typed, with what to do. */
+.pane-opening { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--fab7-line); background: var(--fab7-panel); }
+.pane-opening-words { flex: 1; min-width: 0; font-size: 14px; }
+.pane-opening .wait-time { font-size: 11px; }
+.pane-opening .wait-bar { height: 2px; }
+.pane-opening .wait-steps { flex-direction: row; flex-wrap: wrap; column-gap: 16px; row-gap: 3px; font: 400 11px var(--font-mono); }
+.pane-opening .wait-step-mark { width: auto; height: 16px; font-size: 11px; }
+.pane-opening .wait-step-body { min-height: 16px; }
+.pane-opening .wait-step-words { flex: none; }
+.pane-opening .wait-step--now .wait-step-words { color: var(--fab7-text); }
+.pane-opening .wait-dot { width: 7px; height: 7px; }
+.pane-opening--stuck { background: var(--fab7-amber-bg); border-bottom-color: var(--fab7-amber); }
+.pane-opening-mark { flex: none; font: 400 11px var(--font-mono); color: var(--fab7-amber-text); }
+.pane-opening-help { margin: 0; font-size: 13px; line-height: 1.5; color: var(--fab7-muted); }
+/* Stuck, the step it waits on is amber ■, not breathing. */
+.pane-opening--stuck .wait-step--now .wait-dot { border-radius: 0; background: var(--fab7-amber); animation: none; }
+.pane-opening--stuck .wait-step--now .wait-step-words { color: var(--fab7-amber-text); }
+@media (max-width: 767px) {
+  .pane-opening .wait-steps { flex-direction: column; }
+}

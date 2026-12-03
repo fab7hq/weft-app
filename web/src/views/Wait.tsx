@@ -12,6 +12,7 @@ import * as J from '../jobs';
 import type { StepLine } from '../jobs';
 import { acted, elapsed, ended, failed, isLong, mine, openingJob, refused, saving, working } from '../waits';
 import { fill, w } from '../words';
+import { opening } from '../opening';
 import { workName } from './Seal';
 export { Coming, ReadFailed } from './Read';
 
@@ -98,6 +99,27 @@ export function WorkingLine({ words, about, since, job = null, children }: { wor
       {long && <Bar share={J.filled(job)} />}
       {job && job.steps.length > 0 && <Steps lines={J.lines(job, now)} />}
       {children}
+    </div>
+  );
+}
+
+/** Over an agent's screen while Weft opens its pane: what it waits for, the
+ * time, a moving bar and the steps; amber, with what to do, when its agent
+ * never took what Weft typed. */
+export function PaneOpening({ agent }: { agent: m.Agent | undefined }) {
+  const shown = agent?.opening && agent.running;
+  const now = useNow(Boolean(shown));
+  const o = agent ? opening(agent, now) : null;
+  if (!o) return null;
+  return (
+    <div class={o.stuck ? 'pane-opening pane-opening--stuck' : 'pane-opening'} role="status">
+      <div class="wait-head">
+        {o.stuck ? <span class="pane-opening-mark" aria-hidden="true">■</span> : <Dot />}
+        <span class="pane-opening-words">{o.words}</span>
+        <span class="wait-time">{o.time}</span>
+      </div>
+      {o.help ? <p class="pane-opening-help">{o.help}</p> : <Moving />}
+      <Steps lines={o.lines} />
     </div>
   );
 }

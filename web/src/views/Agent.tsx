@@ -13,6 +13,7 @@ import { HeaderPills } from './Status';
 import { MessageRow, b64, notLive, refusal } from './Message';
 import { fill, w } from '../words';
 import { failed } from '../waits';
+import { PaneOpening } from './Wait';
 import { Conversation, ViewSwitch, view } from './Conversation';
 import { MakingSide, MakingUnder, makingOfAgent } from './NewTeam';
 
@@ -78,11 +79,13 @@ export function Agent({ machine, agent, embedded = false, current = true, onPick
     // Conversation, of a running agent or one that has ended alike.
     <div class="pane-wrap">
       {!wide && <ViewSwitch wide={false} />}
+      <PaneOpening agent={a} />
       <Conversation key={agent} agent={agent} wide={wide} />
     </div>
   ) : a?.running ? (
     <div class="pane-wrap">
       {!wide && <ViewSwitch wide={false} />}
+      <PaneOpening agent={a} />
       <Screen agent={agent} current={current} bars={!embedded} history={history} onHistory={() => void showHistory()} onTop={() => setTop(true)} onLive={() => (setHistory(null), setTop(false))} onKey={key} box={box} />
       {history !== null && top && (
         // The top of what Weft holds: whose history it is, as the desktop app says it (M3.6).

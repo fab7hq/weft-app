@@ -28,6 +28,8 @@ export interface Agent {
   next?: 'eval' | 'seal' | null;
   /** The Eval it judges, for a judge the machine started. */
   judge?: string | null;
+  /** While Weft opens its pane: the steps, since when, and whether its agent never took what Weft typed. */
+  opening?: { steps: import('./jobs').Step[]; since: number; stuck: boolean } | null;
 }
 
 /** Why an act cannot run: a words key, and the harness and work it names. */

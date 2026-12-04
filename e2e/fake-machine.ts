@@ -407,7 +407,6 @@ export class FakeMachine {
     const rule = (id: string, label: string, text: string, extra: Record<string, unknown> = {}) => ({ id, label, text, tier: 'core', source: 'shipped', ...extra });
     const base = (project: boolean) => ({
       catalog: 'practices/software-development',
-      render: { core_cap: 5 },
       entries: [
         rule('practice.kiss', 'KISS', 'Write readable code: choose clear names and short functions…'),
         rule('practice.yagni', 'YAGNI', 'Add a capability only when a present requirement needs it…'),
@@ -452,7 +451,7 @@ export class FakeMachine {
         { harness: 'grok', title: 'Grok Build', version: '1.0.62', verified: '1.0.62', mark: '✓', state: 'Ready', eval: { efforts: ['low', 'medium', 'high', 'xhigh'], effort: 'lookups', models: [], model_typed: false, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
       ]);
     }
-    if (m.what === 'preview') return ok({ text: 'Rules:\nFor this route:\n- Plan As Files: …\n- KISS: …', kept: 5, left_out: 2 });
+    if (m.what === 'preview') return ok({ text: 'Rules:\nFor this route:\n- Plan As Files: …\n- KISS: …', kept: 5 });
     return ok(this.settings);
   }
 

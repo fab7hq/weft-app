@@ -11,9 +11,9 @@ import { fill, w } from '../words';
 import { Asking } from './Wait';
 
 const BASE = 'practices/software-development';
-type Catalog = { catalog: string; render?: { core_cap?: number }; entries: Record<string, unknown>[] };
+type Catalog = { catalog: string; entries: Record<string, unknown>[] };
 type Rules = { domains: { domain: string; base: boolean; description?: string }[]; catalogs: Catalog[]; judges?: { deny: string[]; from: string }; refused?: string };
-type Preview = { text?: string; kept?: number; left_out?: number; refused?: string };
+type Preview = { text?: string; kept?: number; refused?: string };
 
 /** What a read shows until RingFrame answers: that it is asked, or why RingFrame would not say. */
 function unanswered(r: { refused?: unknown } | null): preact.ComponentChildren {
@@ -157,7 +157,7 @@ function AddRule({ project, groups, rules, deltas, first, done }: { project: str
   );
 }
 
-type Deltas = Record<string, { entries?: unknown; render?: { core_cap?: number } } | null> | undefined;
+type Deltas = Record<string, { entries?: unknown } | null> | undefined;
 
 const practiceName = (catalog: string) => domainName(catalog.replace(/^practices\//, ''));
 
@@ -222,17 +222,6 @@ export function RulesSection({ project, wide, practice, openPractice }: { projec
           </label>
         );
       })}
-      {more && (
-        <>
-          <Head label={w('settings.rules.cap')} more />
-          <div class="set-row">
-            <span class="set-label"><span>{w('desktop.settings.core_cap')}</span><span class="set-what">{w('desktop.settings.core_cap_what')}</span></span>
-            <select class="settings-select rf-small" aria-label={w('desktop.settings.core_cap')} value={String(base?.render?.core_cap ?? 5)} onChange={(e) => set(project, ['deltas', BASE, 'render', 'core_cap'], Number((e.target as HTMLSelectElement).value))}>
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </div>
-        </>
-      )}
       <Head label={w('settings.rules.the_rules')} act={w('settings.rules.add')} onAct={() => setAdding(!adding)} />
       {adding && <AddRule project={project} groups={groups} rules={rules} deltas={deltas} first={shown ?? BASE} done={() => setAdding(false)} />}
       {groups.map((c) => {
@@ -282,7 +271,7 @@ function PromptPreview({ project, rules }: { project: string; rules: Rules }) {
   }, [project, unit]);
   const title = (h: string) => supported?.find((x) => x.harness === h)?.title ?? h;
   const kept = preview && !preview.refused
-    ? fill('web.settings.preview_kept', { kept: String(preview.kept ?? 0), left_out: String(preview.left_out ?? 0) })
+    ? fill('web.settings.preview_kept', { kept: String(preview.kept ?? 0) })
     : unanswered(preview);
   return (
     <>
@@ -434,12 +423,11 @@ export function useProjectRules(project: string): { here: Rules | null; every: R
   return rules;
 }
 
-/** What RingFrame a project can still set for itself: the cap, each rule not set; `[value, words]`. */
+/** What RingFrame a project can still set for itself: each rule not set; `[value, words]`. */
 export function ringFrameAddable(project: string, rules: { here: Rules | null }): [string, string][] {
-  const layer = (m.settings.value[project]?.project?.ringframe ?? {}) as { deltas?: Record<string, { entries?: Record<string, unknown>[]; render?: { core_cap?: number } }> };
+  const layer = (m.settings.value[project]?.project?.ringframe ?? {}) as { deltas?: Record<string, { entries?: Record<string, unknown>[] }> };
   const mine = layer.deltas?.[BASE]?.entries ?? [];
   const out: [string, string][] = [];
-  if (layer.deltas?.[BASE]?.render?.core_cap === undefined) out.push(['ringframe:core_cap', w('desktop.settings.core_cap')]);
   for (const e of rules.here?.catalogs?.find((c) => c.catalog === BASE)?.entries ?? []) {
     if (!mine.some((x) => x.id === e.id)) out.push([`ringframe:${String(e.id)}`, `RingFrame · ${String(e.label ?? e.id)}`]);
   }
@@ -448,12 +436,11 @@ export function ringFrameAddable(project: string, rules: { here: Rules | null })
 
 export function ProjectRingFrame({ project, rules, adding, done }: { project: string; rules: { here: Rules | null; every: Rules | null }; adding: string | null; done: () => void }) {
   const said = m.settings.value[project];
-  const layer = (said?.project?.ringframe ?? {}) as { deltas?: Record<string, { entries?: Record<string, unknown>[]; render?: { core_cap?: number } }>; eval?: { deny?: string[] } };
+  const layer = (said?.project?.ringframe ?? {}) as { deltas?: Record<string, { entries?: Record<string, unknown>[] }>; eval?: { deny?: string[] } };
   const base = (r: Rules | null) => r?.catalogs?.find((c) => c.catalog === BASE);
   const here = base(rules.here);
   const every = base(rules.every);
   const mine = layer.deltas?.[BASE]?.entries ?? [];
-  const cap = layer.deltas?.[BASE]?.render?.core_cap;
   const put = (key: string[], value: unknown) => void m.setSetting(project, 'project', ['ringframe', ...key], value ?? null);
   const said2 = (e: Record<string, unknown> | undefined) => `${String(e?.tier ?? 'core')}, ${e?.enabled === false ? 'off' : 'on'}`;
   const combos = ['core, on', 'core, off', 'situational, on', 'situational, off'];
@@ -461,16 +448,6 @@ export function ProjectRingFrame({ project, rules, adding, done }: { project: st
   return (
     <>
       {rules.here?.refused && <p class="settings-sub">{unanswered(rules.here)}</p>}
-      {(cap !== undefined || adding === 'core_cap') && (
-        <div class="settings-row settings-row--setting">
-          <span class="settings-text"><span>{w('desktop.settings.core_cap')}</span><span class="settings-sub">{fill('desktop.project.every', { value: String(every?.render?.core_cap ?? 5) })}</span></span>
-          <select class="settings-select" value={String(cap ?? '')} onChange={(e) => put(['deltas', BASE, 'render', 'core_cap'], Number((e.target as HTMLSelectElement).value))}>
-            {cap === undefined && <option value="">—</option>}
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-          <button class="settings-reset" type="button" onClick={() => (done(), put(['deltas', BASE, 'render', 'core_cap'], null))}>{w('act.reset')}</button>
-        </div>
-      )}
       {shown.map((e) => {
         const id = String(e.id);
         const theirs = every?.entries.find((x) => x.id === id);

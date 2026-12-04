@@ -37,6 +37,8 @@ export interface Question {
   against?: Before | null;
   /** The rules of the project it goes against. */
   rules?: QuestionRule[] | null;
+  /** For `what_did_you_mean`: the ways the person's words can be read, each one an answer. */
+  readings?: string[] | null;
 }
 
 /** One answer given: what, the person's words for `words`, and how long the question was shown before it. */
@@ -71,6 +73,16 @@ export function answersOf(q: Question): string[] {
     default:
       return ['words', 'not_sure'];
   }
+}
+
+/** The readings a `what_did_you_mean` offers as answers; picked, one is sent as the person's words. */
+export function readingsOf(q: Question): string[] {
+  return q.ask === 'what_did_you_mean' ? (q.readings ?? []).filter((r) => typeof r === 'string').map((r) => r.trim()).filter((r) => r !== '') : [];
+}
+
+/** Whether an answer given is one of the question's readings, picked rather than typed. */
+export function isReading(q: Question, g: Given | null | undefined): boolean {
+  return g?.answer === 'words' && !!g.words && readingsOf(q).includes(g.words);
 }
 
 /** What it asks: `Did you want this?`, `Still want it?` or `What did you mean?`. */

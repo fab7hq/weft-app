@@ -72,7 +72,9 @@ export function SealDialog() {
   const show = (a: A.Answering) => {
     shownAt.current = performance.now();
     const q = A.shown(a);
-    setWords(q && A.answersOf(q).includes('words') ? (a.given[a.at]?.words ?? '') : '');
+    const g = a.given[a.at];
+    // Words typed come back in the field; a reading picked stays picked, the field empty.
+    setWords(q && A.answersOf(q).includes('words') && !A.isReading(q, g) ? (g?.words ?? '') : '');
     setQuestions(a);
   };
   // Its Eval's questions are read once, as it opens.
@@ -231,11 +233,14 @@ function Asking({ a, q, words, setWords, show, setQuestions, shownAt }: {
   const given = a.given[a.at];
   const takesWords = A.answersOf(q).includes('words');
   const typed = takesWords && words.trim() !== '';
-  // Typed words are the answer; Not sure only while nothing is typed.
-  const picked = (answer: string) => !typed && given?.answer === answer;
-  const ready = typed || (!!given && given.answer !== 'words');
-  const answer = (x: string) => {
-    const next = A.answer(a, x, null, ms());
+  const readings = A.readingsOf(q);
+  const reading = A.isReading(q, given);
+  // Typed words are the answer; a reading or Not sure only while nothing is typed.
+  const picked = (answer: string) => !typed && given?.answer === answer && !reading;
+  const pickedReading = (r: string) => !typed && reading && given?.words === r;
+  const ready = typed || (!!given && (given.answer !== 'words' || reading));
+  const answer = (x: string, said: string | null = null) => {
+    const next = A.answer(a, x, said, ms());
     if (!next) return;
     setWords('');
     setQuestions(next);
@@ -243,7 +248,7 @@ function Asking({ a, q, words, setWords, show, setQuestions, shownAt }: {
   const next = () => {
     let now = a;
     if (typed) now = A.answer(now, 'words', words, ms()) ?? now;
-    else if (given?.answer === 'words') now = A.unanswer(now);
+    else if (given?.answer === 'words' && !reading) now = A.unanswer(now);
     const moved = A.forward(now);
     if (moved) show(moved);
   };
@@ -263,6 +268,11 @@ function Asking({ a, q, words, setWords, show, setQuestions, shownAt }: {
       ) : q.why && <p class="seal-why">{q.why}</p>}
       <p class="seal-label" id="seal-label">{label}</p>
       <div class="seal-answers" role="radiogroup" aria-labelledby="seal-label">
+        {readings.map((r) => (
+          <button key={`reading-${r}`} type="button" class="seal-answer seal-answer--reading" role="radio" aria-checked={pickedReading(r)} style={tone(A.answerTone('words'))} onClick={() => answer('words', r)}>
+            <i class="seal-dot" aria-hidden="true" /><span>{r}</span>{pickedReading(r) && <span class="seal-check">✓</span>}
+          </button>
+        ))}
         {A.answersOf(q).map((x) => x === 'words'
           ? (
             <label key={x} class="seal-answer seal-answer--words" data-typed={typed || undefined} style={tone(A.answerTone(x))}>

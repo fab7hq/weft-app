@@ -256,7 +256,10 @@ main:has(> .ask-panel--docked) > :not(.ask-panel) { flex: 1; min-height: 0; heig
 .seal-answer { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 18px; box-sizing: border-box; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); color: var(--fab7-text); font: 400 14px var(--font-sans); text-align: left; cursor: pointer; }
 .seal-answer[aria-checked="true"] { border-color: var(--c); background: var(--c); color: var(--fab7-canvas); font-weight: 600; }
 .seal-answer[aria-checked="true"] .seal-dot { color: var(--fab7-canvas); }
-.seal-check { margin-left: auto; }
+.seal-check { flex: none; margin-left: auto; }
+/* A reading is a sentence: it wraps inside its row. */
+.seal-answer--reading { padding-top: 12px; padding-bottom: 12px; line-height: 1.45; }
+.seal-answer--reading > span:not(.seal-check) { min-width: 0; overflow-wrap: anywhere; }
 .seal-answer--words { cursor: text; }
 .seal-answer--words[data-typed] { border-color: var(--c); }
 .seal-answer--words input { flex: 1; min-width: 0; padding: 14px 0; border: 0; background: none; color: var(--fab7-text); font: 400 14px var(--font-sans); outline: none; }

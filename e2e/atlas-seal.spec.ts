@@ -134,3 +134,64 @@ test('an Eval that asked nothing keeps the Seal in the bar\'s place, with no ans
   expect(machine.of('act')[0].draft).toBeUndefined();
   await machine.close();
 });
+
+// A real Eval's questions: each asks what the person meant, with the two ways
+// the question reader read their words.
+const MEANT = [
+  {
+    id: 'q1', ask: 'what_did_you_mean',
+    behaviour: 'The initial critique of the four game concepts is not saved in the project alongside the research report and revised concepts.',
+    why: 'It is unclear whether that first-pass critique needed to be written into a saved document or only delivered as feedback to guide the revision.',
+    quote: 'Done when you hand back specific feasibility, originality, or market-fit flaws per concept.',
+    readings: [
+      'Handing back the initial critique in conversation to guide the next revision was enough, without saving it in the project.',
+      'The initial critique listing each concept\'s flaws and suggested scope cuts needed to be saved as a permanent document in the project.',
+    ],
+  },
+  {
+    id: 'q2', ask: 'what_did_you_mean',
+    behaviour: 'There is no step-by-step record showing whether project documents stayed untouched during the initial concept review.',
+    readings: ['Avoiding edits during the review pass was sufficient.', 'A saved per-step log was needed.'],
+  },
+];
+
+test('17.4 17.5: what the person meant offers each reading, and a long answer stays beside its question', async ({ page, context }) => {
+  const machine = await opened(page, context, MEANT);
+  const dialog = page.getByRole('dialog', { name: 'Seal health endpoint' });
+  const answers = dialog.getByRole('radiogroup', { name: 'What did you mean?' });
+  await expect(answers.getByRole('radio')).toHaveText([...MEANT[0].readings, 'Not sure']);
+  await expect(answers.getByRole('textbox', { name: 'Your own words' })).toBeVisible();
+  await answers.getByRole('radio', { name: MEANT[0].readings[1] }).click();
+  await expect(answers.getByRole('radio', { name: MEANT[0].readings[1] })).toHaveAttribute('aria-checked', 'true');
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await dialog.getByRole('textbox', { name: 'Your own words' }).fill('cannot enforce the read-only files, focus on the final result only, and keep every later review the same way');
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+
+  // The review: each answer beside its question (or below it, on a phone), never over it.
+  await expect(dialog.getByRole('heading', { name: 'Your answers' })).toBeVisible();
+  for (const row of await dialog.locator('.seal-row').all()) {
+    const text = (await row.locator('.seal-row-text').boundingBox())!;
+    const answer = (await row.locator('.seal-row-answer').boundingBox())!;
+    const pill = (await row.locator('.seal-pill').boundingBox())!;
+    expect(answer.x >= text.x + text.width || answer.y >= text.y + text.height).toBe(true);
+    expect(pill.x).toBeGreaterThanOrEqual(answer.x);
+    expect(pill.x + pill.width).toBeLessThanOrEqual(answer.x + answer.width + 0.5);
+  }
+  const pills = dialog.locator('.seal-pill');
+  await expect(pills.nth(0)).toHaveText(`“${MEANT[0].readings[1]}”`);
+  // Back to it, the reading picked is still picked.
+  await dialog.getByRole('button', { name: `Change: ${MEANT[0].behaviour}` }).click();
+  await expect(answers.getByRole('radio', { name: MEANT[0].readings[1] })).toHaveAttribute('aria-checked', 'true');
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+
+  await dialog.getByRole('button', { name: 'Seal', exact: true }).click();
+  await expect.poll(() => machine.of('act')).toEqual([expect.objectContaining({
+    act: 'seal',
+    draft: { answers: [
+      { question: 'q1', answer: 'words', words: MEANT[0].readings[1], ms: expect.any(Number) },
+      { question: 'q2', answer: 'words', words: expect.stringContaining('cannot enforce'), ms: expect.any(Number) },
+    ] },
+  })]);
+  await machine.close();
+});

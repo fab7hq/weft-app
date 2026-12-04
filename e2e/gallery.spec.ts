@@ -5,11 +5,12 @@
 // notification the system shows) is written as gallery/<ID>.txt, saying why.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { card } from './card';
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { FakeMachine, atlas, project, sessionOf, type Agent, type Detail, type Project, type Step, type UnitDetail, type WorkRow, reportOf } from './fake-machine';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { FakeMachine, atlas, project, sessionOf, step as toolStep, type Agent, type Served, type Detail, type Project, type Step, type UnitDetail, type WorkRow, reportOf } from './fake-machine';
 import { pull, swipeLeft } from './touch';
 import { drawWithDom, openAgent } from './open';
 import { person, signIn } from './seed';
+import * as files from './viewer-files';
 import { CLAUDE, CODEX, CODEX_NEW, DETAILS, RULED, RUNNING, SESSIONS, STILL, VIEW, at, large } from './atlas-fixtures';
 
 const OUT = 'gallery';
@@ -824,6 +825,138 @@ async function makeTeamAt(at: At, step: 'pick' | 'pane' | 'round', change?: stri
   await expect(at.page.getByText(at.wide ? 'TEAM · TEST ROUND' : 'researcher working')).toBeVisible();
 }
 
+/** Draw these lines on an agent's screen, once it is watched: the desktop's, or the phone's as its narrower screen wraps them. */
+async function onScreen(at: At, agent: string, lines: { wide: string[]; phone: string[] }) {
+  const watched = (m: Record<string, unknown>) => m.agent === agent || (Array.isArray(m.also) && m.also.some((x: { agent: string }) => x.agent === agent));
+  await expect.poll(() => at.machine.of('watch').some(watched)).toBe(true);
+  const bytes = Buffer.from((at.wide ? lines.wide : lines.phone).join('\r\n')).toString('base64');
+  at.machine.send({ type: 'screen', agent, seq: 1, full: true, rows: 30, cols: at.wide ? 80 : 47, bytes });
+}
+
+/** A pane Weft opens: its four steps, those before `now` done; `count` of them for one with no prompt to type. */
+function opening(harness: string, now: number, { stuck = false, count = 4 } = {}): NonNullable<Agent['opening']> {
+  const steps = [
+    { key: 'step.starting', args: { harness } },
+    { key: 'step.waiting_ready', args: { agent: harness } },
+    { key: 'step.typing_prompt' },
+    { key: 'step.waiting_received', args: { agent: harness } },
+  ].slice(0, count);
+  return { since: Date.now(), stuck, steps: steps.map((s, i) => ({ ...s, state: i < now ? 'done' : i === now ? 'now' : 'next' })) };
+}
+
+/** The opening begun `seconds` before the picture is taken, as the card's time reads. */
+async function openedFor(at: At, agent: string, seconds: number) {
+  const a = at.machine.agents.find((x) => x.agent === agent)!;
+  a.opening = { ...a.opening!, since: Date.now() - seconds * 1000 + 400 };
+  at.machine.send({ type: 'agents', agents: at.machine.agents });
+  await expect(at.page.locator('.pane-opening .wait-time')).toHaveText(`0:${String(seconds).padStart(2, '0')}`);
+}
+
+/** 3.15, 3.16: + New team with codex: its pane opens, the weave skill not taken yet, nothing written yet. */
+async function teamPaneOpening(at: At, open: NonNullable<Agent['opening']>, lines: { wide: string[]; phone: string[] }) {
+  at.machine.onWeave = (m) => {
+    if ((m.verb as Record<string, unknown>).verb !== 'make') return [{ type: 'ok', req: m.req, answer: {} }];
+    const a: Agent = { agent: MAKER, project: 'weft', harness: 'codex', title: 'Codex', turn: 'ready', running: true, since: Date.now(), opening: open };
+    at.machine.agents.push(a);
+    at.machine.tree![0].agents.rows.unshift({ ...sessionOf(a), at: Date.now() });
+    at.machine.send({ type: 'agents', agents: at.machine.agents });
+    at.machine.send({ type: 'tree', tree: at.machine.tree });
+    return [{ type: 'ok', req: m.req, answer: { pane: 9, change: null } }];
+  };
+  // Drawn with the DOM: a phone's WebGL screen of a pane opened this late stays blank in the headless browser.
+  await drawWithDom(at.page);
+  await tree(at);
+  await item(at, '+ New team').click();
+  await at.page.getByRole('radio', { name: 'codex' }).click();
+  await at.page.locator(at.wide ? '.start-bar' : '.tree-bar').getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(at.page.locator(at.wide ? '.making-side' : '.making-row')).toBeVisible();
+  await onScreen(at, MAKER, lines);
+}
+
+// 18 · Files an agent named: codex in gl, on the Q3 report, waiting on its question.
+const GL_Q3 = 'e0c1d2e3f4a5-0';
+type Named = { path: string; kind: string; size: number; modified: number };
+const named = (path: string, kind: string, size: number, modified: number): Named => ({ path, kind, size, modified });
+const Q2 = named('~/Downloads/q2-final.xlsx', 'sheet', 41_000, today(17, 40, 1));
+const REPORT = named('out/report.md', 'markdown', 4_600, today(9, 20));
+const Q3 = named('out/q3.xlsx', 'sheet', 38_000, today(9, 12));
+const SCRIPT = named('scripts/q3.py', 'text', 2_100, today(9, 18));
+const HTML_PAGE = named('out/report.html', 'html', 61_000, today(9, 21));
+const CHARTS = ([['north', 88], ['south', 84], ['west', 79], ['east', 76], ['central', 81], ['total', 92], ['margin', 70], ['costs', 74], ['forecast', 86]] as const)
+  .map(([n, kb]) => named(`out/charts/${n}.png`, 'image', kb * 1000, today(9, 21)));
+// Named later, for the cards that open them: hidden under the viewer.
+const BOARD = named('/tmp/codex-board/board-pack.pdf', 'pdf', 1_200_000, today(9, 30));
+const ORDERS = named('out/orders-2026.csv', 'csv', 184_000_000, today(9, 40));
+const VIDEO = named('out/e2e/checkout-flow.mp4', 'video', 8_300_000, today(9, 42));
+const DECK = named('out/deck.pptx', 'other', 3_400_000, today(9, 44));
+const PROPOSAL = named('out/proposal.docx', 'document', 88_000, today(9, 50));
+const NOTEBOOK_FILE = named('notebooks/q3-analysis.ipynb', 'notebook', 212_000, today(9, 55));
+const q3Items = (more: boolean) => [
+  { id: '0.0', kind: 'agent' as const, at: at(9, 12), text: 'The Q3 numbers are in, checked against `~/Downloads/q2-final.xlsx`. I built them with `scripts/q3.py`, wrote the summary to `out/report.md` and the figures to `out/q3.xlsx`.', refs: [Q2, REPORT, Q3, SCRIPT] },
+  { id: '1.0', kind: 'person' as const, at: at(9, 15), text: 'Add a chart of revenue by region, and a page I can send to the team' },
+  ...toolStep('2.0', 'Ran', 'python3 scripts/chart.py', at(9, 16), false),
+  ...toolStep('3.0', 'Update', 'out/report.md', at(9, 17), false),
+  ...toolStep('4.0', 'Write', 'out/revenue.png', at(9, 18), false),
+  ...toolStep('5.0', 'Write', 'out/report.html', at(9, 19), false),
+  ...toolStep('6.0', 'Write', 'out/charts/north.png', at(9, 20), false),
+  ...toolStep('7.0', 'Ran', 'open out/report.html', at(9, 20), false),
+  { id: '8.0', kind: 'agent' as const, at: at(9, 21), text: "Chart added. Please review `out/report.html`; the charts are `out/charts/north.png`, `south.png`, `west.png`, `east.png`, `central.png`, `total.png`, `margin.png`, `costs.png` and `forecast.png`. Should the forecast use last year's growth, or the plan's?", refs: [HTML_PAGE, ...CHARTS] },
+  ...(more ? [
+    { id: '9.0', kind: 'agent' as const, at: at(9, 44), text: 'The board pack, the orders export and the deck are ready.', refs: [BOARD, ORDERS, DECK] },
+    { id: '10.0', kind: 'agent' as const, at: at(9, 55), text: 'The checkout recording, the proposal and the notebook are ready.', refs: [VIDEO, PROPOSAL, NOTEBOOK_FILE] },
+  ] : []),
+];
+/** gl with codex waiting on its question about the Q3 report, and claude ready; `more` names the other files too. */
+const glQ3 = (more = false) => (): ReturnType<typeof atlas> => {
+  const since = Date.now() - 120_000;
+  const agents: Agent[] = [
+    { agent: GL_Q3, project: 'gl', harness: 'codex', title: 'Codex', turn: 'waiting', running: true, since },
+    { agent: 'e0c1d2e3f4a5-1', project: 'gl', harness: 'claude', title: 'Claude Code', turn: 'ready', running: true, since },
+  ];
+  const rows = [{ ...sessionOf(agents[0], 'Q3 report'), at: at(9, 21) }, { ...sessionOf(agents[1]), at: at(9, 2) }];
+  return { ...atlas(), agents, tree: [project('gl', rows)], harnesses: [], conversations: { [GL_Q3]: q3Items(more) } };
+};
+/** What the machine serves of each file; report.md gone when it is said to be. */
+async function served(gone: string[] = []): Promise<Record<string, Served>> {
+  const file = (n: Named, type: string, bytes: Buffer, held?: number): [string, Served] => [n.path, { ...n, type, bytes, ...(held === undefined ? {} : { held }) }];
+  const text = (s: string) => Buffer.from(s, 'utf8');
+  const sheetBytes = await files.sheet();
+  const all = Object.fromEntries([
+    file(Q2, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', sheetBytes),
+    file(Q3, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', sheetBytes),
+    file(REPORT, 'text/markdown', text(files.REPORT_MD)),
+    file(SCRIPT, 'text/x-python', text(files.Q3_PY)),
+    file(HTML_PAGE, 'text/html', text(files.REPORT_HTML)),
+    file(BOARD, 'application/pdf', files.boardPack(BOARD.size)),
+    // A large export: 61 MB of it sent, the rest still coming.
+    file(ORDERS, 'text/csv', Buffer.alloc(0), 61_000_000),
+    file(VIDEO, 'video/webm', files.checkout()),
+    file(DECK, 'application/vnd.openxmlformats-officedocument.presentationml.presentation', Buffer.from('PK')),
+    file(PROPOSAL, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', await files.proposal()),
+    file(NOTEBOOK_FILE, 'application/x-ipynb+json', text(files.NOTEBOOK)),
+  ]);
+  for (const g of gone) delete all[g];
+  return all;
+}
+/** codex's Conversation in gl. */
+async function q3Conversation(at: At) {
+  await tree(at);
+  await openAgent(at.page, 'codex · Q3 report');
+  await at.page.getByRole('tab', { name: 'Conversation' }).first().click();
+  await expect(at.page.getByText('Add a chart of revenue by region, and a page I can send to the team')).toBeVisible();
+}
+/** A file opened from its chip in the Conversation, and drawn; `drawn` says when it is, else the viewer's cover goes. */
+async function fileOpen(at: At, n: Named, gone: string[] = [], drawn?: (viewer: Locator) => Promise<void>) {
+  at.machine.files = await served(gone);
+  await q3Conversation(at);
+  const name = n.path.split('/').pop()!;
+  await at.page.locator('.convo-file', { has: at.page.locator('.convo-file-name').getByText(name, { exact: true }) }).click();
+  const viewer = at.page.getByRole('dialog', { name });
+  await expect(viewer).toBeVisible();
+  if (drawn) await drawn(viewer);
+  else await expect(viewer.locator('.viewer-cover')).toHaveCount(0);
+}
+
 interface Screen {
   ids: string[];
   /** The machine's sample, when not the Atlas's. */
@@ -995,6 +1128,76 @@ const SCREENS: Screen[] = [
     at.machine.down = true;
     at.machine.drop();
     await expect(at.page.getByText('Reconnecting')).toBeVisible();
+  } },
+  // A pane Weft opens: what it waits for, its time and its steps over the agent's screen.
+  { ids: ['M3.15', 'D3.15'], sample: withTeams(() => [deliveryView()]), run: async (at) => {
+    await teamPaneOpening(at, opening('Codex', 1), {
+      wide: ['>_ OpenAI Codex (v0.167.0)', '', 'model: gpt-6.1-terra   directory: ~/weft', '', 'Loading…'],
+      phone: ['>_ OpenAI Codex (v0.167.0)', '', 'model: gpt-6.1-terra', 'directory: ~/weft', '', 'Loading…'],
+    });
+    await openedFor(at, MAKER, 4);
+  } },
+  // Its app showed something of its own, and never took what Weft typed.
+  { ids: ['M3.16', 'D3.16'], sample: withTeams(() => [deliveryView()]), run: async (at) => {
+    await teamPaneOpening(at, opening('Codex', 3, { stuck: true }), {
+      wide: ['>_ OpenAI Codex (v0.167.0)', '', '✨ Update available! 0.167.0 → 0.168.0', 'Release notes: github.com/openai/codex/releases', '', 'Press enter to continue', '', '› $rf:weave'],
+      phone: ['>_ OpenAI Codex (v0.167.0)', '', '✨ Update available!', '0.167.0 → 0.168.0', '', 'Press enter to continue', '', '› $rf:weave'],
+    });
+    await expect(at.page.locator('.pane-opening--stuck')).toBeVisible();
+    await openedFor(at, MAKER, 14);
+  } },
+  // One you start: no prompt to type, only until it is ready.
+  { ids: ['M3.17', 'D3.17'], sample: () => withTree((t, a) => {
+    a.splice(2);
+    const started: Agent = { agent: `${CLAUDE.split('-')[0]}-3`, project: 'weft', harness: 'claude', title: 'Claude Code', turn: 'ready', running: true, since: Date.now(), opening: opening('Claude Code', 1, { count: 2 }) };
+    a.push(started);
+    t[0].needs = 0;
+    t[0].agents.rows[1].turn = 'working';
+    t[0].agents.rows.unshift({ ...sessionOf(started), at: at(11, 40) });
+  }), run: async (at) => {
+    const agent = `${CLAUDE.split('-')[0]}-3`;
+    await drawWithDom(at.page);
+    await tree(at);
+    await openAgent(at.page, 'claude · no Ask yet');
+    await onScreen(at, agent, { wide: ['✻ Welcome to Claude Code', '', '  cwd: ~/weft'], phone: ['✻ Welcome to Claude Code', '', '  cwd: ~/weft'] });
+    await openedFor(at, agent, 2);
+  } },
+  // A reader the Eval started, watched from its Eval: it has the prompt, and has not said it got it.
+  { ids: ['M3.18', 'D3.18'], sample: () => {
+    const s = judging();
+    Object.assign(s.agents.at(-1)!, { harness: 'agy', title: 'Antigravity', opening: opening('Antigravity', 3) });
+    return s;
+  }, run: async (at) => {
+    await drawWithDom(at.page);
+    await evalView(at, RUNNING);
+    await at.page.locator('.ev-watch').first().click();
+    await onScreen(at, 'j0b1c2d3e4f5-1', {
+      wide: ['Antigravity · gemini-4-hydrogen · ~/weft', '', '› Read the change of "health endpoint" as RingFrame asks: ringframe eval task evl_7 …'],
+      phone: ['Antigravity · gemini-4-hydrogen · ~/weft', '', '› Read the change of "health endpoint" as', '  RingFrame asks: ringframe eval task', '  evl_7 …'],
+    });
+    await openedFor(at, 'j0b1c2d3e4f5-1', 9);
+  } },
+  // A team's agent: genre-watch's checker, while Weft types its step in.
+  { ids: ['M3.19', 'D3.19'], sample: () => {
+    const s = acrossTeams();
+    const checker: Agent = { agent: 'a0c1d2e3f4a5-4', project: 'gl', harness: 'codex', title: 'Codex', turn: 'ready', running: true, since: Date.now(), opening: opening('Codex', 2) };
+    s.agents.push(checker);
+    s.tree.find((t) => t.project === 'gl')!.agents.rows.push({ ...sessionOf(checker, 'Do the day’s round.'), at: at(10, 43) });
+    const view = (s as unknown as { weaves: Record<string, Record<string, any>[]> }).weaves.gl[0];
+    view.agents.push(teamAgent('checker', 'Codex', 'working', [4]));
+    view.rows.rows[1] = { ...view.rows.rows[1], mark: 'reported' };
+    view.rows.rows.splice(2, 0, teamRow('step', 'checker', { app: 'Codex', mark: 'working', pane: 4, after: ['researcher'] }));
+    view.rows.edges = [line(1, 2), line(2, 3), line(3, 4)];
+    return s;
+  }, run: async (at) => {
+    await drawWithDom(at.page);
+    await tree(at);
+    await item(at, 'genre-watch · checker').click();
+    await onScreen(at, 'a0c1d2e3f4a5-4', {
+      wide: ['>_ OpenAI Codex (v0.168.0)', '', 'model: gpt-6.1-terra   directory: ~/gl', '', "› You are genre-watch's checker. Check reports/2026-12-03.md against"],
+      phone: ['>_ OpenAI Codex (v0.168.0)', '', 'model: gpt-6.1-terra', 'directory: ~/gl', '', "› You are genre-watch's checker. Check", '  reports/2026-12-03.md against'],
+    });
+    await openedFor(at, 'a0c1d2e3f4a5-4', 6);
   } },
 
   // 04 · Ask and the bar
@@ -1966,6 +2169,45 @@ const SCREENS: Screen[] = [
     await tree(at);
     await expect(at.page.getByText('TEAMS')).toBeVisible();
   } },
+  // 18 · Files an agent named, opened from its Conversation in the viewer, over it on every size.
+  { ids: ['M18.1', 'D18.1'], sample: glQ3(), run: async (at) => {
+    at.machine.files = await served();
+    await q3Conversation(at);
+  } },
+  { ids: ['M18.2', 'D18.2'], sample: glQ3(), run: (at) => fileOpen(at, REPORT) },
+  // The phone's card opens the sheet codex wrote, the desktop's the one it checked against.
+  { ids: ['M18.3', 'D18.3'], sample: glQ3(), run: (at) => fileOpen(at, at.wide ? Q2 : Q3) },
+  { ids: ['M18.4', 'D18.4'], sample: glQ3(), run: (at) => fileOpen(at, HTML_PAGE) },
+  { ids: ['M18.5', 'D18.5'], sample: glQ3(true), run: (at) => fileOpen(at, BOARD, [], async (viewer) => {
+    await expect(viewer.locator('.viewer-count')).toHaveText('1 / 6');
+    await expect(viewer.locator('.viewer-cover')).toHaveCount(0);
+  }) },
+  { ids: ['M18.6', 'D18.6'], sample: glQ3(), run: (at) => fileOpen(at, REPORT, [REPORT.path], async (viewer) => {
+    await expect(viewer.getByText('out/report.md was moved or deleted.')).toBeVisible();
+  }) },
+  { ids: ['M18.7', 'D18.7'], sample: glQ3(true), run: (at) => fileOpen(at, ORDERS, [], async (viewer) => {
+    await expect(viewer.getByText('Loading 61 of 184 MB')).toBeVisible();
+  }) },
+  { ids: ['M18.8', 'D18.8'], sample: glQ3(true), run: (at) => fileOpen(at, DECK, [], async (viewer) => {
+    await expect(viewer.getByText("deck.pptx can't be shown here.")).toBeVisible();
+  }) },
+  // Paused at 0:14, as the card draws it.
+  { ids: ['M18.9', 'D18.9'], sample: glQ3(true), run: (at) => fileOpen(at, VIDEO, [], async (viewer) => {
+    await expect(viewer.locator('.viewer-cover')).toHaveCount(0);
+    // Played a moment, then paused at 0:14: the player's own loading mark goes.
+    await viewer.locator('video').evaluate(async (v: HTMLVideoElement) => {
+      v.muted = true;
+      await v.play();
+      v.pause();
+      await new Promise((done) => {
+        v.addEventListener('seeked', done, { once: true });
+        v.currentTime = 14;
+      });
+    });
+  }) },
+  { ids: ['M18.10', 'D18.10'], sample: glQ3(true), run: (at) => fileOpen(at, PROPOSAL) },
+  { ids: ['M18.11', 'D18.11'], sample: glQ3(true), run: (at) => fileOpen(at, NOTEBOOK_FILE) },
+  { ids: ['M18.12', 'D18.12'], sample: glQ3(), run: (at) => fileOpen(at, SCRIPT) },
   { ids: ['M17.20', 'M17.21'], note: 'A push notification, drawn by the phone itself; e2e/desktop-push.spec.ts checks that a push shows and opens where it says.' },
   { ids: ['M10.4'], note: 'A push notification, drawn by the phone itself; e2e/desktop-push.spec.ts checks that it shows and opens the agent.' },
   { ids: ['D10.3'], note: 'A browser notification, drawn by the system; e2e/desktop-push.spec.ts checks that it shows and opens the agent.' },

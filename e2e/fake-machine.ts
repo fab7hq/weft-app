@@ -4,6 +4,7 @@
 // change its epoch and version, wait on an update, and send what the machine
 // would.
 import { readFileSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer, type Server } from 'node:https';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { CLAUDE, CODEX, CODEX_NEW, DOCS, SEALED_ROWS, SESSIONS, UNITS, at, reads } from './atlas-fixtures';
@@ -26,6 +27,8 @@ export interface Agent {
   since: number;
   /** The Eval it judges, for a judge the machine started. */
   judge?: string;
+  /** While Weft opens its pane: the steps, since when, and whether its agent never took what Weft typed. */
+  opening?: { steps: Record<string, unknown>[]; since: number; stuck: boolean } | null;
 }
 
 /** A why-not: a words key, and the harness and work its sentence names. */
@@ -289,12 +292,14 @@ export class FakeMachine {
   allowAtOnce = true;
   /** Each agent's conversation, by its id; an agent with none cannot be read. */
   conversations: Record<string, Item[]> = {};
+  /** The files its agents named, by path, each served at a private link once opened; a path not here is gone. */
+  files: Record<string, Served> = {};
   /** The agents each device follows, one to each of its panes, by its socket. */
   private following = new Map<WebSocket, Set<string>>();
   private sockets = new Set<WebSocket>();
 
   constructor() {
-    this.tls = createServer(TLS).listen(0, '127.0.0.1');
+    this.tls = createServer(TLS, (req, res) => this.serve(req, res)).listen(0, '127.0.0.1');
     this.server = new WebSocketServer({
       server: this.tls,
       // A hung machine never answers the upgrade; a down one refuses it.
@@ -511,9 +516,38 @@ export class FakeMachine {
         const { rows, next } = page(found, m.after, (x) => `${x.harness}/${x.session}`);
         return ok('sessions', { total: found.length, rows, next });
       }
+      case 'file': {
+        const path = String(m.path);
+        const f = this.files[path];
+        if (!f) return refused('no_file');
+        const n = Object.keys(this.files).indexOf(path);
+        return ok('file', { path, kind: f.kind, size: f.size, modified: f.modified, url: `/f/${n}/${encodeURIComponent(path.split('/').pop() ?? '')}` });
+      }
       default:
         return { type: 'ok', req: m.req };
     }
+  }
+
+  /** A file's link: its bytes, a range at a time, to the page's origin; one held sends what it has and never ends. */
+  private serve(req: IncomingMessage, res: ServerResponse): void {
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Range', 'Access-Control-Expose-Headers': 'Content-Range, Last-Modified' };
+    if (req.method === 'OPTIONS') return void res.writeHead(204, cors).end();
+    const n = Number(/^\/f\/(\d+)\//.exec(req.url ?? '')?.[1] ?? -1);
+    const f = Object.values(this.files)[n];
+    if (!f) return void res.writeHead(404, cors).end();
+    const head = { ...cors, 'Content-Type': f.type, 'Accept-Ranges': 'bytes', 'Last-Modified': new Date(f.modified).toUTCString(), 'Cache-Control': 'no-store' };
+    if (f.held !== undefined) {
+      res.writeHead(206, { ...head, 'Content-Range': `bytes 0-${f.size - 1}/${f.size}` });
+      res.write(Buffer.alloc(f.held, 0x20));
+      return;
+    }
+    const total = f.bytes.length;
+    const range = /^bytes=(\d+)-(\d*)$/.exec(String(req.headers.range ?? ''));
+    if (!range) return void res.writeHead(200, { ...head, 'Content-Length': total }).end(f.bytes);
+    const from = Number(range[1]);
+    const to = Math.min(range[2] ? Number(range[2]) : total - 1, total - 1);
+    if (from >= total) return void res.writeHead(416, { ...head, 'Content-Range': `bytes */${total}` }).end();
+    res.writeHead(206, { ...head, 'Content-Range': `bytes ${from}-${to}/${total}`, 'Content-Length': to - from + 1 }).end(f.bytes.subarray(from, to + 1));
   }
 
   /**
@@ -625,6 +659,16 @@ export class FakeMachine {
   }
 }
 
+/** A file the machine serves: what it says of it, and its bytes; `held`, it sends that many and never ends. */
+export interface Served {
+  kind: string;
+  size: number;
+  modified: number;
+  type: string;
+  bytes: Buffer;
+  held?: number;
+}
+
 /** One item of a conversation (remote.md §6d). */
 export interface Item {
   id: string;
@@ -637,6 +681,8 @@ export interface Item {
   failed?: boolean;
   part?: number;
   parts?: number;
+  /** The files a message named. */
+  refs?: { path: string; kind: string; size: number; modified: number }[];
 }
 
 /** The most of an item's text one part holds, as `weft remote` cuts it. */

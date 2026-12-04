@@ -4,6 +4,7 @@
 // Eval runs, its ring of reads, and the list fills in as reads come back.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { FakeMachine, atlas } from './fake-machine';
+import { openAgent } from './open';
 import { person, signIn } from './seed';
 import { ITEMS, RUNNING, STILL, VIEW, item } from './atlas-fixtures';
 
@@ -188,4 +189,49 @@ test('a change with more than the screen holds scrolls to its end: its detail, i
   await reaches(shown.getByText('Reason 59 it is here.'));
   await shown.getByRole('button', { name: 'The lines that show it ›' }).click();
   await reaches(shown.locator('.ev-line').last());
+});
+
+test.describe('the tab in front is the agent shown', () => {
+  test.skip(({ isMobile }) => isMobile, 'tabs are a desktop’s');
+
+  const reader = (machine: FakeMachine) =>
+    machine.send({ type: 'agents', agents: [...machine.agents, { agent: 'p9', project: 'weft', harness: 'agy', title: 'Antigravity', turn: 'working', running: true, since: Date.now() - 9_000, judge: 'evl_3' }] });
+  const tabs = (where: Page | ReturnType<Page['locator']>) => where.getByRole('navigation', { name: 'Tabs' });
+
+  test('a reader watched from its Eval gets the tab in front, and no other tab is', async ({ page, context }) => {
+    const { machine, view } = await opened(page, context, [RUNNING, STILL]);
+    reader(machine);
+    await view.locator('.ev-watch').click();
+    await expect(page.getByLabel("The agent's screen")).toBeVisible();
+    await expect(tabs(page).locator('[data-shown="true"]')).toHaveText(['●weft · agy']);
+    await expect(tabs(page).locator('[aria-current="page"]')).toHaveText(['●weft · agy']);
+    // Its ✕ goes back to the pane's own tab.
+    await tabs(page).locator('.tab', { hasText: 'weft · agy' }).getByRole('button', { name: 'Close' }).click();
+    await expect(tabs(page).getByText('weft · agy')).toHaveCount(0);
+    await expect(tabs(page).locator('[aria-current="page"]')).toHaveCount(1);
+  });
+
+  test('split, the reader takes the front of the pane with the keys; the other pane keeps its own', async ({ page, context }) => {
+    const { machine } = await opened(page, context, [RUNNING, STILL]);
+    reader(machine);
+    // Two panes, then the Eval again.
+    await openAgent(page, 'codex · health endpoint');
+    await page.getByRole('button', { name: 'Layout', exact: true }).first().click();
+    await page.getByRole('menuitem', { name: 'Split right', exact: true }).click();
+    await expect(page.locator('.pane-box')).toHaveCount(2);
+    const right = page.locator('.pane-box').nth(1);
+    const left = page.locator('.pane-box').nth(0);
+    const leftShown = await tabs(left).locator('[data-shown="true"]').textContent();
+    await page.getByRole('treeitem', { name: 'health endpoint', exact: true }).click();
+    await page.locator('.workflow').getByRole('button', { name: 'health endpoint', exact: true }).click();
+    await page.locator('.crumbs').first().getByRole('button', { name: /^Eval 3/ }).click();
+    await page.getByRole('button', { name: 'Eval view', exact: true }).click();
+    await page.getByRole('region', { name: 'Eval view' }).locator('.ev-watch').click();
+    await expect(page.locator('.pane-box')).toHaveCount(2);
+    await expect(tabs(right).locator('[data-shown="true"]')).toHaveText(['●weft · agy']);
+    await expect(tabs(right).locator('[aria-current="page"]')).toHaveText(['●weft · agy']);
+    await expect(tabs(left).locator('[data-shown="true"]')).toHaveText([leftShown!]);
+    await expect(tabs(left).locator('[aria-current="page"]')).toHaveCount(0);
+    await expect(page.locator('.split-focused')).toHaveText('weft · agy');
+  });
 });

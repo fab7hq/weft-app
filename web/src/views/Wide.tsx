@@ -77,9 +77,11 @@ function Woven({ machine }: { machine: Machine }) {
 /** One pane: its tab bar, its agent, and where a held tab would land in it. */
 function PaneBox({ machine, pane, many, open }: { machine: Machine; pane: L.Pane; many: boolean; open: string }) {
   const current = pane.id === L.active(layout.value).id;
-  // The open agent, ended, is in no pane: the pane you are in says so in its place.
-  const agent = current && L.paneOf(layout.value, open) === undefined ? open : L.showing(pane);
-  const a = m.agents.value.find((x) => x.agent === agent);
+  // The open agent in no pane (an Eval's reader, or one that ended) shows in
+  // the pane you are in, which gives it the tab in front.
+  const loose = current && L.paneOf(layout.value, open) === undefined ? open : null;
+  const agent = loose ?? L.showing(pane);
+  const a = [...m.agents.value, ...m.judges.value].find((x) => x.agent === agent);
   const to = over.value;
   const here = to && (('edge' in to && to.edge === pane.id) || ('middle' in to && to.middle === pane.id)) ? to : null;
   const name = m.agents.value.find((x) => x.agent === held.value);
@@ -90,7 +92,7 @@ function PaneBox({ machine, pane, many, open }: { machine: Machine; pane: L.Pane
     const r = (e.currentTarget as Element).getBoundingClientRect();
     over.value = L.zone(pane.id, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
   };
-  const head = <Tabs machine={machine.id} pane={pane} current={current || !many} controls={!many} />;
+  const head = <Tabs machine={machine.id} pane={pane} current={current || !many} controls={!many} loose={loose} />;
   return (
     <section
       class={current && many ? 'pane-box pane-box--current' : 'pane-box'}
@@ -138,7 +140,7 @@ function Agents({ machine, open }: { machine: Machine; open: string }) {
   const l = layout.value;
   const many = L.count(l) > 1 && L.count(l) <= most.value && L.fits(l, room.value);
   const active = L.active(l);
-  const focused = m.agents.value.find((x) => x.agent === L.showing(active));
+  const focused = [...m.agents.value, ...m.judges.value].find((x) => x.agent === front(open));
   const turbo = focused && m.tree.value.some((p) => p.project === focused.project && p.turbo);
   return (
     <div class={many ? 'panes panes--many' : 'panes'} ref={box} onDragLeave={(e) => !box.current?.contains(e.relatedTarget as Node | null) && (over.value = null)}>

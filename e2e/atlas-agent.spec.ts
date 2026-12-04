@@ -188,8 +188,12 @@ test('M3.7 D3.7: an ended agent says the TUI\'s sentence, from words.json', asyn
   await expect(page.getByText(said)).toBeVisible();
   expect(said).toBe('codex has ended. Its work is still on the list.');
   await expect(page.getByLabel("The agent's screen")).toHaveCount(0);
-  // Its tab, or its dot on a phone, goes; the other codex's stays.
-  if (info.project.name === 'desktop') await expect(page.getByRole('navigation', { name: 'Tabs' }).getByRole('button', { name: /codex/ })).toHaveCount(1);
+  // On a desktop, shown, it keeps the tab in front, ended; the other codex's stays. On a phone its dot goes.
+  if (info.project.name === 'desktop') {
+    const tabs = page.getByRole('navigation', { name: 'Tabs' });
+    await expect(tabs.getByRole('button', { name: /codex/ })).toHaveText(['●weft · codex', '□weft · codex']);
+    await expect(tabs.locator('[aria-current="page"]')).toHaveText(['□weft · codex']);
+  }
   else await expect(page.locator('.agent-dot')).toHaveCount(3);
   // A phone goes back to the tree; a desktop has it beside the sentence (D3.7).
   if (info.project.name === 'desktop') await expect(page.getByRole('button', { name: 'Back to the tree' })).toHaveCount(0);

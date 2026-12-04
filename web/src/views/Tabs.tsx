@@ -4,7 +4,9 @@
 // person carries an amber ●; one whose harness is not set up for RingFrame
 // carries ⚠. A click shows it; a drag moves it; its ✕ hides it, the agent
 // running on. The tabs scroll sideways. The bar ends in the layout button,
-// the web's form of the desktop app's layout bar.
+// the web's form of the desktop app's layout bar. The tab in front is always
+// the agent the pane shows: one opened that has no tab of its own, such as an
+// Eval's reader or an agent that ended, gets one at the end while it is shown.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as L from '../layout';
 import * as m from '../machine';
@@ -92,12 +94,13 @@ export function LayoutMenu({ machine, pane }: { machine: string; pane: number })
   );
 }
 
-/** A pane's tab bar: its tabs, then the layout button. `current`: the pane you are in. */
-export function Tabs({ machine, pane, current, controls = true }: { machine: string; pane: L.Pane; current: boolean; controls?: boolean }) {
+/** A pane's tab bar: its tabs, then the layout button. `current`: the pane you are in; `loose`: the agent it shows that has no tab of its own. */
+export function Tabs({ machine, pane, current, controls = true, loose = null }: { machine: string; pane: L.Pane; current: boolean; controls?: boolean; loose?: string | null }) {
   const bar = over.value && 'bar' in over.value && over.value.bar === pane.id;
   // The tab in front is scrolled into view whenever another comes to the front.
   const strip = useRef<HTMLElement>(null);
-  const front = pane.tabs[pane.shown];
+  const front = loose ?? pane.tabs[pane.shown];
+  const own = loose ? [...m.agents.value, ...m.judges.value].find((x) => x.agent === loose) : undefined;
   useEffect(() => {
     strip.current?.querySelector('[data-shown="true"]')?.closest('.tab')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [front]);
@@ -119,7 +122,7 @@ export function Tabs({ machine, pane, current, controls = true }: { machine: str
         {pane.tabs.map((id, i) => {
           const a = m.agents.value.find((x) => x.agent === id && x.running);
           if (!a) return null;
-          const shown = i === pane.shown;
+          const shown = !loose && i === pane.shown;
           return (
             // The tab and its ✕ are two buttons side by side: a control inside a button has no name of its own.
             <div
@@ -149,6 +152,17 @@ export function Tabs({ machine, pane, current, controls = true }: { machine: str
             </div>
           );
         })}
+        {own && (
+          // Not in the layout: it cannot be dragged, and its ✕ goes back to the pane's own tab.
+          <div key={own.agent} class={own.turn === 'waiting' && own.running ? 'tab tab--needs-you' : 'tab'}>
+            <button type="button" class="tab-name" data-shown="true" aria-current={current ? 'page' : undefined}>
+              <TabName a={own} />
+            </button>
+            <button type="button" class="tab-close" aria-label={w('act.close')} onMouseDown={keepFocus} onClick={() => hideTab(machine, own.agent)}>
+              ✕
+            </button>
+          </div>
+        )}
       </nav>
       {/* Split, the view switch and the layout are once above the panes. */}
       {controls && <ViewSwitch wide />}

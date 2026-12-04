@@ -246,17 +246,17 @@ export function TeamScreen({ machine, project, weave, wide }: { machine: Machine
     const why = await doing(`${n.id} send`, async () => (words && words !== n.text.trim() ? (await m.weaveAct(project, 'edit', n.id, words)) : null) ?? m.weaveAct(project, 'send', n.id));
     if (!why) setOpen(null);
   };
+  const evalOf = (item: string) => {
+    const unit = m.tree.value.find((p) => p.project === project)?.work.units.find((u) => u.unit === item);
+    return void evalWork(project, item, unit?.eval ?? null);
+  };
   const act = (n: Need) => {
     switch (n.act) {
       case 'send': return void send(n);
       case 'accept': return void card(n, 'accept');
       case 'restart': return void verb('start');
       case 'open': return openAgent(machine.id, project, n.pane, wide);
-      case 'eval': {
-        if (!n.item) return;
-        const unit = m.tree.value.find((p) => p.project === project)?.work.units.find((u) => u.unit === n.item);
-        return void evalWork(project, n.item, unit?.eval ?? null);
-      }
+      case 'eval': return n.item ? evalOf(n.item) : undefined;
     }
   };
   // A click on a row opens what it is about: a staged step or a proposal in place, else the agent's pane or the work.
@@ -337,6 +337,7 @@ export function TeamScreen({ machine, project, weave, wide }: { machine: Machine
                 </div>
                 {x.said && <span class="team-wk-said">{x.said}</span>}
                 {!wide && x.when && <span class="team-when">{x.when}</span>}
+                {x.eval && <span class="team-wk-act"><Btn label={w('act.eval')} go onClick={() => evalOf(x.item)} /></span>}
                 {wide && (
                   <span class="team-wk-end">
                     <span class={`team-wk-status ${toneClass(x.tone)}`}>{x.status}</span>

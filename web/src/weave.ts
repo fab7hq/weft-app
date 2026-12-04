@@ -102,6 +102,8 @@ export interface Work {
   said: string | null;
   /** When it started, as the screens say it. */
   when: string;
+  /** It waits for the person's Eval and no card offers it: its row does. */
+  eval: boolean;
 }
 
 export interface Team {
@@ -389,7 +391,9 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const asksYou = cards.some((c) => c.item === id && ['exited', 'stalled'].includes(c.kind));
     const [status, tone, done]: [string, Tone, boolean] =
       i.state === 'ready' ? (i.trial === true ? [w('team.test_run'), 'muted', true] : settings.auto_eval ? [w('team.done'), 'teal', true] : [w('team.waits_for_eval'), 'amber', true])
-      : i.state === 'stopped' || asksYou ? [w('team.needs_you'), 'amber', false]
+      // Its team stopped before it was ready: Start goes on with it.
+      : i.state === 'stopped' ? [w('team.stopped'), 'faint', false]
+      : asksYou ? [w('team.needs_you'), 'amber', false]
       : [w('team.working'), 'muted', false];
     const decidedOf = s(i.said).trim();
     const said = !decidedOf ? null
@@ -399,6 +403,8 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     work.unshift({
       item: id, title: titleOfItem(id), agent: done ? `${agent} ✓` : agent, status, tone,
       said: [said, learned].filter(Boolean).join(' · ') || null, when: time(i.at), at: num(i.at) ?? 0,
+      // Dismissing its card leaves its Eval on the row.
+      eval: tone === 'amber' && i.state === 'ready' && !cards.some((c) => c.kind === 'ready' && c.item === id),
     });
   }
   work.sort((a, b) => b.at - a.at);
@@ -613,7 +619,7 @@ export function teamWork(views: View[], unit: string, now: number): { mark: stri
   if (!view) return null;
   const x = teamOf(view, () => null, now).work.find((i) => i.item === unit);
   if (!x) return null;
-  const [mark, tone]: [string, Tone] = x.tone === 'amber' ? ['■', 'amber'] : x.tone === 'teal' ? ['✓', 'teal'] : ['●', 'teal'];
+  const [mark, tone]: [string, Tone] = x.tone === 'amber' ? ['■', 'amber'] : x.tone === 'teal' ? ['✓', 'teal'] : x.tone === 'faint' ? ['○', 'faint'] : ['●', 'teal'];
   return { mark, tone, when: x.when };
 }
 

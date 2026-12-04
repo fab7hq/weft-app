@@ -543,7 +543,7 @@ export function RoundDetails({ machine, project, eval: id, wide = false }: { mac
       ? (d.asks.length === 1 ? w('web.eval.seal_what_one') : fill('web.eval.seal_what', { n: String(d.asks.length) }))
       : d.questions === 1 ? w('details.seal_asks_one') : fill('details.seal_asks', { n: String(d.questions) });
     const view = <button class="rd-view" type="button" onClick={() => to.view(d.eval)}>{w('act.eval_view')}</button>;
-    const seal = (
+    const seal = !d.sealed && (
       <button class="tree-act tree-act--go rd-seal" type="button" aria-busy={acting.value === 'seal' || undefined}
         onClick={() => void sealRound(project, d.eval, d.seal, { title: evalName(d.n), asks: d.asks.length })}>{`${w('act.seal')}…`}</button>
     );

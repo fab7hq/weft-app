@@ -174,6 +174,20 @@ describe('a team', () => {
     expect([teamAt(tried).work[1].status, teamAt(tried).work[1].tone]).toEqual(['test run', 'muted']);
   });
 
+  it('keeps a ready work’s Eval on its row once its card is dismissed', () => {
+    const view = delivery();
+    expect(teamAt(view).work.map((x) => x.eval)).toEqual([false, false, false]);
+    view.cards = view.cards.filter((c: View) => c.kind !== 'ready');
+    expect(teamAt(view).work.map((x) => x.eval)).toEqual([false, true, false]);
+  });
+
+  it('says stopped of work its team stopped before it was ready', () => {
+    const view = { ...delivery(), running: false };
+    view.items.ask_1.state = 'stopped';
+    const x = teamAt(view).work.find((i) => i.item === 'ask_1')!;
+    expect([x.status, x.tone, x.eval]).toEqual(['stopped', 'faint', false]);
+  });
+
   it('says what starts the work on the foot line: each trigger and when it comes next', () => {
     const view = delivery();
     view.team.on = [
@@ -208,6 +222,9 @@ describe('a team', () => {
     expect(teamWork([delivery()], 'ask_2', NOW)).toMatchObject({ mark: '■', tone: 'amber' });
     expect(teamWork([delivery()], 'ask_3', NOW)?.mark).toBe('●');
     expect(teamWork([delivery()], 'ask_9', NOW)).toBeNull();
+    const stopped = { ...delivery(), running: false };
+    stopped.items.ask_1.state = 'stopped';
+    expect(teamWork([stopped], 'ask_1', NOW)).toMatchObject({ mark: '○', tone: 'faint' });
   });
 
   it('takes a team the machine says is gone out of its project, and puts a view said again in its place', () => {

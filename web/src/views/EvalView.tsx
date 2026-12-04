@@ -163,7 +163,8 @@ export function EvalView({ machine, project, eval: id, at, wide = false }: { mac
   const running = !!v && !v.closed && !!v.progress;
   const to = (where: string, push: boolean) => (push ? go : swap)({ name: 'eval', machine: machine.id, project, eval: id, at: where });
   const leaveView = () => leave(['eval']);
-  const seal = d && (
+  // Sealed work is not sealed again: no Seal… under it.
+  const seal = d && !d.sealed && (
     <button class="tree-act tree-act--go ev-seal" type="button" aria-busy={acting.value === 'seal' || undefined}
       onClick={() => void sealRound(project, d.eval, d.seal, { title: evalName(d.n), asks: d.asks.length })}>{`${w('act.seal')}…`}</button>
   );

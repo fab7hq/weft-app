@@ -1,7 +1,7 @@
 import type { Machine } from '../api';
 import * as m from '../machine';
 import { fill, w } from '../words';
-import { NeedsYouPill } from './Tree';
+import { Bell } from './Notices';
 
 /** The machine's connection, in a word, for the bar: a filled pill, as the cards draw it. */
 export function LinkPill() {
@@ -10,10 +10,10 @@ export function LinkPill() {
 }
 
 /** The header's right side (M1.7, M1.8, M2.6, M2.9): while the machine is not
- * connected its pill takes NEEDS YOU's place. */
+ * connected its pill takes the bell's place. */
 export function HeaderPills({ machine }: { machine: Machine }) {
   // Turbo shows on each agent's title, never in the bar.
-  return m.link.value === 'connected' ? <NeedsYouPill machine={machine} /> : <LinkPill />;
+  return m.link.value === 'connected' ? <Bell machine={machine} /> : <LinkPill />;
 }
 
 /** When the service last heard from a machine, in this device's time: today a

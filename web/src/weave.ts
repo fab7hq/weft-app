@@ -35,8 +35,16 @@ export interface Need {
   /** The staged step's words, or the proposal's diff. */
   text: string;
   act: NeedAct | null;
-  /** ✕: it asks nothing, so it can be dismissed. */
+  /** ✕: it asks nothing and is not read yet, so it can be dismissed. */
   dismiss: boolean;
+  /** The person read it: it no longer counts, and keeps its button. */
+  read: boolean;
+  /** What the machine calls it: `staged`, `proposal`, or the card's kind. */
+  type: string;
+  /** When it was issued, in milliseconds; 0 when the view has no time. */
+  at: number;
+  /** Whom it is about, as the bell says it: the agent, or the work's title; null for a trigger. */
+  who: string | null;
   /** Where it sits: under the team's row, its trigger or its work it is about, by index; null when the team has no
    * row for it. */
   under: Under | null;
@@ -102,8 +110,8 @@ export interface Work {
   said: string | null;
   /** When it started, as the screens say it. */
   when: string;
-  /** It waits for the person's Eval and no card offers it: its row does. */
-  eval: boolean;
+  /** It would need the person, and they read every notice about it. */
+  read: boolean;
 }
 
 export interface Team {
@@ -120,7 +128,8 @@ export interface Team {
   needs: number;
   /** What needs the person, newest first, each with where it sits. */
   asks: Need[];
-  /** Dismiss all: a card the person may leave unanswered is there (any but a proposal; a staged step has its Drop). */
+  /** Dismiss all: a card the person may leave unanswered and has not read is there (any but a proposal; a staged step
+   * has its Drop). */
   dismissAll: boolean;
   starts: Start[];
   rows: TeamRow[];
@@ -132,11 +141,6 @@ export interface Team {
   decided: string | null;
   /** Its settings, as `team.md` says them. */
   settings: { auto_eval: boolean; learn: boolean };
-}
-
-/** How many things wait on the person, as a section's head says it. */
-export function needCount(n: number): string {
-  return n === 1 ? w('team.need_one') : fill('team.need_n', { n: String(n) });
 }
 
 const s = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -174,10 +178,13 @@ function minutes(every: string): string {
   }
 }
 
-/** What a team puts in front of the person: each staged step, and each card but a proposal; nothing of a test round. */
+/** What a team puts in front of the person and they have not read: each staged step, and each card but a proposal;
+ * nothing of a test round. */
 // An agent app that asks its person is counted as its agent, where it waits.
 export const needsYou = (view: View) =>
-  view.trial === true ? 0 : list(view.staged).length + list(view.cards).filter((c) => c?.kind !== 'proposal' && c?.kind !== 'asks_you').length;
+  view.trial === true ? 0
+  : list(view.staged).filter((st) => st?.read !== true).length
+    + list(view.cards).filter((c) => c?.kind !== 'proposal' && c?.kind !== 'asks_you' && c?.read !== true).length;
 
 /** Each team, of every open project, that puts something in front of the person, and how many. */
 export const teamsAsking = (all: Record<string, View[]>) =>
@@ -251,7 +258,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
 
   // What needs the person: each staged step and each card, newest first, each with whom it is about.
   type Owner = { agent: string } | { lead: true } | { watch: string } | { work: string | null };
-  const asks: (Need & { at: number; owner: Owner })[] = [];
+  const asks: (Need & { owner: Owner })[] = [];
   for (const st of list(view.staged)) {
     const text = s(st.text);
     const item = typeof st.item === 'string' ? st.item : null;
@@ -259,14 +266,14 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     asks.push({
       id: s(st.id), kind: 'staged', at: num(st.at) ?? 0, when: time(st.at),
       title: fill('team.staged_title', { step }), about: w('team.staged_about'), step,
-      item, pane: null, text, act: 'send', dismiss: false, under: null, owner: { agent: s(st.agent) },
+      item, pane: null, text, act: 'send', dismiss: false, read: st.read === true, type: 'staged', who: null, under: null, owner: { agent: s(st.agent) },
     });
   }
   for (const c of cards) {
     const item = itemOf(c);
     const onItem = () => fill('team.on_item', { title: item ? titleOfItem(item) : '' });
     const pane = typeof c.pane === 'number' ? c.pane : null;
-    const at = { at: num(c.at) ?? 0, when: time(c.at) };
+    const at = { at: num(c.at) ?? 0, when: time(c.at), read: c.read === true, type: s(c.kind), who: null };
     if (c.kind === 'proposal') {
       const diff = s(c.diff);
       // What the change adds, in its first line.
@@ -294,16 +301,16 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
         break;
       // An agent app that asks its person: answered in its pane, gone once answered, or left be.
       case 'asks_you':
-        asks.push({ id: s(c.id), kind: 'card', ...at, title: w('team.app_asks'), about: item ? onItem() : '', step: '', item, pane, text: '', act: pane === null ? null : 'open', dismiss: true, under: null, owner: { agent: s(c.agent) } });
+        asks.push({ id: s(c.id), kind: 'card', ...at, title: w('team.app_asks'), about: item ? onItem() : '', step: '', item, pane, text: '', act: pane === null ? null : 'open', dismiss: !at.read, under: null, owner: { agent: s(c.agent) } });
         continue;
       // A step that may not have reached its agent: unproven, or another prompt arrived.
       default:
         row = [w('team.unproven'), onItem(), 'open'];
     }
     const [t, about, act] = row;
-    // Every card may go unanswered: no Eval wanted, no fix needed.
+    // Every card may go unanswered: no Eval wanted, no fix needed. Once read, it keeps its button and loses ✕.
     const owner: Owner = c.kind === 'ready' ? { work: item } : c.kind === 'lead_gone' ? { lead: true } : c.kind === 'watch_failed' ? { watch: s(c.watch) } : { agent: agentOf(c) };
-    asks.push({ id: s(c.id), kind: 'card', ...at, title: t, about, step: '', item, pane, text: '', act: act === 'open' && pane === null ? null : act, dismiss: true, under: null, owner });
+    asks.push({ id: s(c.id), kind: 'card', ...at, title: t, about, step: '', item, pane, text: '', act: act === 'open' && pane === null ? null : act, dismiss: !at.read, under: null, owner });
   }
   asks.sort((a, b) => b.at - a.at);
 
@@ -389,12 +396,17 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const last = list(i.steps).at(-1);
     const agent = last ? s(last.agent) : '';
     const asksYou = cards.some((c) => c.item === id && ['exited', 'stalled'].includes(c.kind));
-    const [status, tone, done]: [string, Tone, boolean] =
+    // Every notice about it read: it still waits, and no longer counts.
+    const about = cards.filter((c) => c.kind !== 'proposal' && itemOf(c) === id);
+    const allRead = about.length > 0 && about.every((c) => c.read === true);
+    const [status, needs, done]: [string, Tone, boolean] =
       i.state === 'ready' ? (i.trial === true ? [w('team.test_run'), 'muted', true] : settings.auto_eval ? [w('team.done'), 'teal', true] : [w('team.waits_for_eval'), 'amber', true])
       // Its team stopped before it was ready: Start goes on with it.
       : i.state === 'stopped' ? [w('team.stopped'), 'faint', false]
       : asksYou ? [w('team.needs_you'), 'amber', false]
       : [w('team.working'), 'muted', false];
+    const read = needs === 'amber' && allRead;
+    const tone: Tone = read ? 'muted' : needs;
     const decidedOf = s(i.said).trim();
     const said = !decidedOf ? null
       : leadView ? fill('team.lead_said', { said: decidedOf })
@@ -402,15 +414,13 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const learned = s(i.learned).trim() ? fill('team.learned', { what: s(i.learned).trim() }) : null;
     work.unshift({
       item: id, title: titleOfItem(id), agent: done ? `${agent} ✓` : agent, status, tone,
-      said: [said, learned].filter(Boolean).join(' · ') || null, when: time(i.at), at: num(i.at) ?? 0,
-      // Dismissing its card leaves its Eval on the row.
-      eval: tone === 'amber' && i.state === 'ready' && !cards.some((c) => c.kind === 'ready' && c.item === id),
+      said: [said, learned].filter(Boolean).join(' · ') || null, when: time(i.at), at: num(i.at) ?? 0, read,
     });
   }
   work.sort((a, b) => b.at - a.at);
 
   // Each put under what it is about: its agent's row, the lead's when the team has no row for it, the trigger it
-  // failed, the work it is about. An agent's row with more than one says how many.
+  // failed, the work it is about. An agent's row with more than one unread says how many.
   const leadAt = rows.findIndex((r) => r.kind === 'lead');
   const fallback: Under | null = leadAt >= 0 ? { at: 'line', i: leadAt } : rows.length > 0 ? { at: 'line', i: 0 } : null;
   const found = (o: Owner): Under | null => {
@@ -420,9 +430,14 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     if ('work' in o) return at('work', work.findIndex((x) => x.item === o.work));
     return null;
   };
-  for (const a of asks) a.under = found(a.owner) ?? fallback;
+  const leadName = leadAt >= 0 ? rows[leadAt].name : s(leadView?.name) || null;
+  for (const a of asks) {
+    a.under = found(a.owner) ?? fallback;
+    const o = a.owner;
+    a.who = 'agent' in o ? o.agent || null : 'lead' in o ? leadName : 'work' in o ? (o.work ? titleOfItem(o.work) : null) : null;
+  }
   rows.forEach((r, i) => {
-    const n = asks.filter((a) => a.under?.at === 'line' && a.under.i === i).length;
+    const n = asks.filter((a) => !a.read && a.under?.at === 'line' && a.under.i === i).length;
     if (n > 1) r.state = { said: `■ ${fill('team.need_n', { n: String(n) })}`, tone: 'amber' };
   });
 
@@ -435,8 +450,8 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     trial,
     standing,
     needs: needsYou(view),
-    asks: asks.map(({ at: _, owner: __, ...n }) => n),
-    dismissAll: cards.some((c) => c.kind !== 'proposal'),
+    asks: asks.map(({ owner: _, ...n }) => n),
+    dismissAll: cards.some((c) => c.kind !== 'proposal' && c.read !== true),
     starts,
     rows,
     edges,
@@ -619,7 +634,7 @@ export function teamWork(views: View[], unit: string, now: number): { mark: stri
   if (!view) return null;
   const x = teamOf(view, () => null, now).work.find((i) => i.item === unit);
   if (!x) return null;
-  const [mark, tone]: [string, Tone] = x.tone === 'amber' ? ['■', 'amber'] : x.tone === 'teal' ? ['✓', 'teal'] : x.tone === 'faint' ? ['○', 'faint'] : ['●', 'teal'];
+  const [mark, tone]: [string, Tone] = x.tone === 'amber' ? ['■', 'amber'] : x.read || x.tone === 'faint' ? ['○', 'faint'] : x.tone === 'teal' ? ['✓', 'teal'] : ['●', 'teal'];
   return { mark, tone, when: x.when };
 }
 

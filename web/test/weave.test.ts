@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  PAGE, PANEL, type Team, type View, agentOfPane, byTeam, crossingOf, linesOf, makeVerb, makingOf, needCount, needsYou, paneOfAgent, roundOf, summaryOf, teamOf, teamOfAgent, teamOfPane, teamPaneName,
+  PAGE, PANEL, type Team, type View, agentOfPane, byTeam, crossingOf, linesOf, makeVerb, makingOf, needsYou, paneOfAgent, roundOf, summaryOf, teamOf, teamOfAgent, teamOfPane, teamPaneName,
   teamRow, teamWork, teamsAsking, withWeave,
 } from '../src/weave';
 import { use } from '../src/words';
@@ -86,8 +86,6 @@ describe('a team', () => {
     ]);
     // Each sits under what it is about: the agent its step waits for, the work it was learned from, the work ready.
     expect(under(team)).toEqual(['promoter', 'work Fill check skip', 'work Fill check skip']);
-    expect(needCount(team.asks.length)).toBe('3 need you');
-    expect(needCount(1)).toBe('1 needs you');
     expect(team.asks[1].text).toContain('+Run the tests');
     // Every card may go unanswered, all at once too; a staged step and a proposal have their Drop.
     expect(team.dismissAll).toBe(true);
@@ -174,18 +172,56 @@ describe('a team', () => {
     expect([teamAt(tried).work[1].status, teamAt(tried).work[1].tone]).toEqual(['test run', 'muted']);
   });
 
-  it('keeps a ready work’s Eval on its row once its card is dismissed', () => {
+  it('keeps a read notice with its button and no ✕, and counts it nowhere', () => {
     const view = delivery();
-    expect(teamAt(view).work.map((x) => x.eval)).toEqual([false, false, false]);
-    view.cards = view.cards.filter((c: View) => c.kind !== 'ready');
-    expect(teamAt(view).work.map((x) => x.eval)).toEqual([false, true, false]);
+    view.cards[0].read = true;
+    const team = teamAt(view);
+    expect(team.asks.map((n) => [n.type, n.act, n.dismiss, n.read])).toEqual([
+      ['staged', 'send', false, false],
+      ['proposal', 'accept', false, false],
+      ['ready', 'eval', false, true],
+    ]);
+    expect([team.needs, team.dismissAll]).toEqual([1, false]);
+    // Every notice about it read: it still waits for its Eval, muted, and the tree's row says so with ○.
+    expect(team.work.map((x) => [x.status, x.tone, x.read])).toEqual([
+      ['working', 'muted', false], ['waits for Eval', 'muted', true], ['working', 'muted', false],
+    ]);
+    expect(teamWork([view], 'ask_2', NOW)).toMatchObject({ mark: '○', tone: 'faint' });
+    expect(teamWork([delivery()], 'ask_2', NOW)).toMatchObject({ mark: '■', tone: 'amber' });
+    // A staged step read counts no more; it keeps its Send.
+    view.staged[0].read = true;
+    expect([needsYou(view), teamAt(view).asks[0].act, teamRow(view).said]).toEqual([0, 'send', 'working']);
+  });
+
+  it('says how many need you on a row of the unread only', () => {
+    const view = delivery();
+    view.staged = [];
+    view.cards = [
+      { id: 'delivery/c-4', kind: 'exited', item: 'ask_1', pane: 2, last: '…', at: at(30, 11, 20) },
+      { id: 'delivery/c-6', kind: 'unproven', step: 'ask_3', pane: 3, at: at(30, 10, 50) },
+    ];
+    expect(teamAt(view).rows[1].state?.said).toBe('■ 2 need you');
+    view.cards[0].read = true;
+    expect(teamAt(view).rows[1].state?.said).not.toBe('■ 2 need you');
+  });
+
+  it('names whom each is about, for the bell', () => {
+    const view = delivery();
+    view.cards.push({ id: 'delivery/c-3', kind: 'lead_gone', at: at(30, 11, 22) }, { id: 'delivery/c-7', kind: 'watch_failed', watch: 'tools/board', why: 'no', at: at(30, 10) });
+    expect(teamAt(view).asks.map((n) => [n.type, n.who, n.at])).toEqual([
+      ['staged', 'promoter', at(30, 11, 40)],
+      ['lead_gone', 'lead', at(30, 11, 22)],
+      ['watch_failed', null, at(30, 10)],
+      ['proposal', 'Fill check skip', at(30, 8)],
+      ['ready', 'Fill check skip', at(29, 18, 2)],
+    ]);
   });
 
   it('says stopped of work its team stopped before it was ready', () => {
     const view = { ...delivery(), running: false };
     view.items.ask_1.state = 'stopped';
     const x = teamAt(view).work.find((i) => i.item === 'ask_1')!;
-    expect([x.status, x.tone, x.eval]).toEqual(['stopped', 'faint', false]);
+    expect([x.status, x.tone, x.read]).toEqual(['stopped', 'faint', false]);
   });
 
   it('says what starts the work on the foot line: each trigger and when it comes next', () => {

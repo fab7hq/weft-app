@@ -142,7 +142,7 @@ async function tree(at: At) {
 const item = (at: At, name: string) => at.page.getByRole('treeitem', { name, exact: true }).first();
 const button = (at: At, name: string) => at.page.getByRole('button', { name, exact: true }).first();
 
-/** An agent open: on a desktop its row clicked; on a phone, as NEEDS YOU or › and Go to its agent would. */
+/** An agent open: on a desktop its row clicked; on a phone, as › and Go to its agent would. */
 async function agentOpen(at: At, harness: 'claude' | 'codex') {
   await tree(at);
   await openAgent(at.page, harness === 'claude' ? 'claude · fix login' : 'codex · health endpoint');
@@ -566,7 +566,7 @@ const judging = () => {
 const unitRow = (unit: string, title: string, state: 'asked' | 'asking' = 'asked'): WorkRow =>
   ({ unit, title, harness: 'claude', status: { state }, asks: 1, eval: null, seal: null });
 const TEAM_UNITS = [unitRow('ask_t1', 'Missing PROD stop'), unitRow('ask_t2', 'Fill check skip'), unitRow('ask_t3', 'Retention job'), unitRow('ask_t4', 'Cache warmup')];
-const GAME_UNITS = [unitRow('ask_g1', 'Round · Nov 30'), unitRow('ask_g2', 'Round · Nov 29')];
+const GAME_UNITS = [unitRow('ask_g1', 'Round · Nov 30'), unitRow('ask_g2', 'Round · Nov 29'), unitRow('ask_g0', 'Round · Nov 28')];
 const NOTES_UNITS = [unitRow('ask_n1', 'Notes for #412'), unitRow('ask_n2', 'Notes for #409')];
 const teamAgent = (name: string, title: string, state: string, panes: number[], more: Record<string, unknown> = {}) => ({
   name, role: null, state, panes, file: `agents/${name}.md`, does: '',
@@ -631,11 +631,16 @@ function gameView(): Record<string, any> {
     },
     // Oldest first: WORK lists the newest first.
     items: {
+      ask_g0: { from: 'every', state: 'ready', said: 'ready, critic sent the designer back once', at: today(9, 0, 2), steps: [{ ask: 'ask_g0', agent: 'critic', pane: 6, state: 'reported', why: null, reply: null }] },
       ask_g2: { from: 'every', state: 'ready', said: 'ready, critic found nothing to send back', learned: 'pricer cites the store page', at: today(9, 0, 1), steps: [{ ask: 'ask_g2', agent: 'critic', pane: 6, state: 'reported', why: null, reply: null }] },
       ask_g1: { from: 'every', state: 'working', said: 'three rivals shipped, one analyst each; pricer and listener alongside', at: today(9), steps: [{ ask: 'ask_g3', agent: 'analyst', pane: 3, state: 'delivered', why: null, reply: null }] },
     },
     staged: [], queued: [], triggers: [],
-    cards: [{ id: 'game-research/c-1', kind: 'ready', item: 'ask_g2', text: '', at: today(18, 2, 1) }],
+    // The older round's notice read: it stays, with its Eval, and counts no more.
+    cards: [
+      { id: 'game-research/c-1', kind: 'ready', item: 'ask_g2', text: '', at: today(18, 2, 1) },
+      { id: 'game-research/c-0', kind: 'ready', item: 'ask_g0', text: '', at: today(17, 40, 2), read: true },
+    ],
     making: null,
   };
 }
@@ -659,7 +664,7 @@ function smallGame(marks: (string | null)[] = [null, null, null], more: Record<s
     items: {}, cards: [],
   };
 }
-/** delivery at work, with no lead running: what the daemon still puts in NEEDS YOU. Its lead picks who works. */
+/** delivery at work, with no lead running: what the daemon still puts in front of you. Its lead picks who works. */
 function deliveryView(): Record<string, any> {
   const now = Date.now();
   const names = ['builder', 'reviewer', 'observer', 'promoter'];
@@ -749,6 +754,20 @@ function roundView(pane: number): Record<string, any> {
     items: { ask_r1: { from: 'test', state: 'working', said: 'research first, then the check', at: started.getTime(), steps: [{ ask: 'ask_r1', agent: 'researcher', pane: 2, state: 'delivered', why: null, reply: null }] } },
     making: { pane, kind: 'new', files: { 'team.md': 'new', 'agents/lead.md': 'new', 'agents/researcher.md': 'new', 'agents/checker.md': 'new' }, ready: true, testing: true },
   };
+}
+/** 20.12: the bell's Notifications: claude and delivery's reviewer waiting, a step staged, the lead gone, a round
+ * ready; read, an older round, the healing cards and codex's wait. */
+function noticesSample() {
+  const s = withTeams(() => {
+    const v = healingView();
+    v.agents[2].panes = [14];
+    for (const c of v.cards) if (c.kind !== 'lead_gone') c.read = true;
+    return [gameView(), v];
+  }, GAME_UNITS)();
+  const codex = s.agents.find((a) => a.harness === 'codex' && a.turn === 'ended')!;
+  Object.assign(codex, { turn: 'waiting', read: true, since: today(16, 10, 3) });
+  s.agents.push({ agent: '3f9a1c07b2de-14', project: 'weft', harness: 'codex', title: 'Codex', turn: 'waiting', running: true, since: today(12, 31) });
+  return s;
 }
 /** The machine with these teams in weft, their work in its tree, and four agent apps to start. */
 const withTeams = (weaves: () => Record<string, unknown>[], units: WorkRow[] = TEAM_UNITS) => () => {
@@ -1023,7 +1042,7 @@ const SCREENS: Screen[] = [
   { ids: ['D1.8'], run: async (at) => {
     await folded(at, ['docs']);
     await tree(at);
-    await button(at, 'NEEDS YOU 1').click();
+    await openAgent(at.page, 'claude · fix login');
     await expect(at.page.getByLabel("The agent's screen")).toBeVisible();
     at.machine.down = true;
     at.machine.drop();
@@ -1602,7 +1621,7 @@ const SCREENS: Screen[] = [
   { ids: ['M10.1', 'D10.1'], run: async (at) => {
     await folded(at, ['docs']);
     await tree(at);
-    if (at.wide) await button(at, 'NEEDS YOU 1').click();
+    if (at.wide) await openAgent(at.page, 'claude · fix login');
     await at.page.locator('.tree-acts').getByRole('button', { name: 'Eval', exact: true }).click();
     await expect(at.page.getByText('Select a work to Eval it.')).toBeVisible();
   } },
@@ -2180,8 +2199,12 @@ const SCREENS: Screen[] = [
     },
   })),
   // 20 · Teams. Every team card is as tall as its card.
-  ...(['M20.1', 'D20.1'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [gameView(), deliveryView()], GAME_UNITS), run: async (at) => {
-    await tall(at, at.wide ? 800 : 860);
+  // Its agents' waits read: the bell counts the round ready alone.
+  ...(['M20.1', 'D20.1'] as const).map((id): Screen => ({ ids: [id], sample: () => {
+    const s = withTeams(() => [gameView(), deliveryView()], GAME_UNITS)();
+    return { ...s, agents: s.agents.map((a) => ({ ...a, read: true })) };
+  }, run: async (at) => {
+    await tall(at, at.wide ? 920 : 1330);
     await teamOpen(at, 'game research');
   } })),
   ...(['M20.4', 'D20.4'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [deliveryView()]), run: (at) => makeTeamAt(at, 'pick') })),
@@ -2202,8 +2225,22 @@ const SCREENS: Screen[] = [
     await tall(at, at.wide ? 960 : 1460);
     await teamOpen(at, 'delivery');
   } })),
+  ...(['M20.12', 'D20.12'] as const).map((id): Screen => ({ ids: [id], sample: noticesSample, run: async (at) => {
+    await tall(at, at.wide ? 640 : 720);
+    await tree(at);
+    await at.page.locator('.bell').click();
+    await expect(at.page.locator('.notice').first()).toBeVisible();
+  } })),
   ...(['M20.8', 'D20.8'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [deliveryView(), notesView()], NOTES_UNITS), run: (at) => teamOpen(at, 'release notes') })),
-  ...(['M20.11', 'D20.11'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [gameView(), deliveryView()], GAME_UNITS), run: async (at) => {
+  // Everything read: the bell is grey.
+  ...(['M20.11', 'D20.11'] as const).map((id): Screen => ({ ids: [id], sample: () => {
+    const s = withTeams(() => {
+      const game = gameView();
+      for (const c of game.cards) c.read = true;
+      return [game, deliveryView()];
+    }, GAME_UNITS)();
+    return { ...s, agents: s.agents.map((a) => ({ ...a, read: true })) };
+  }, run: async (at) => {
     await teamOpen(at, 'game research');
     await button(at, 'Settings').click();
     await expect(at.page.getByRole('checkbox').first()).toBeAttached();

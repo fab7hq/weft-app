@@ -16,6 +16,7 @@ import './css/wait.css';
 import './css/skip.css';
 import './css/viewer.css';
 import './css/team.css';
+import './css/notices.css';
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});

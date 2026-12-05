@@ -25,6 +25,7 @@ import { Wide } from './views/Wide';
 import { SignIn } from './views/SignIn';
 import { FileSheet } from './views/FileSheet';
 import { TeamScreen, TeamSettings } from './views/Weave';
+import { NoticesPage } from './views/Notices';
 import { NewTeamScreen } from './views/NewTeam';
 
 /** What the app knows about who is here and their machines. */
@@ -239,7 +240,7 @@ export function App() {
         : view.name === 'session' ? <SessionDetails key={view.session} machine={m} project={view.project} session={view.session} />
         : view.name === 'start' ? <StartPage machine={m} from={view.from} harness={view.harness} project={view.project} />
         : view.name === 'agent' ? <Agent machine={m} agent={view.agent} />
-        : view.name === 'team' ? <TeamScreen key={`${view.project} ${view.weave}`} machine={m} project={view.project} weave={view.weave} wide={false} />
+        : view.name === 'team' ? <TeamScreen key={`${view.project} ${view.weave}`} machine={m} project={view.project} weave={view.weave} at={view.at} wide={false} />
         : view.name === 'new_team' ? <NewTeamScreen key={`${view.project} ${view.weave ?? ''}`} machine={m} project={view.project} weave={view.weave} wide={false} />
         : <TreePage machine={m} />;
       return (
@@ -272,7 +273,13 @@ export function App() {
       const m = a.machines.find((x) => x.id === view.machine);
       if (!m) return <Machines list={a.machines} wide={wide.value} onRemoved={removed} />;
       machine.open(m);
-      return <TeamSettings key={`${view.project} ${view.weave}`} project={view.project} weave={view.weave} wide={wide.value} />;
+      return <TeamSettings key={`${view.project} ${view.weave}`} machine={m} project={view.project} weave={view.weave} wide={wide.value} />;
+    }
+    case 'notices': {
+      const m = a.machines.find((x) => x.id === view.machine);
+      if (!m) return <Machines list={a.machines} wide={wide.value} onRemoved={removed} />;
+      machine.open(m);
+      return <NoticesPage machine={m} />;
     }
     default:
       return <div class="app" />;

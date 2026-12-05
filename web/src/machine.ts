@@ -24,6 +24,8 @@ export interface Agent {
   /** The agent still runs: `ended` is then its turn, not the agent. */
   running: boolean;
   since: number;
+  /** The person read its current wait; a new wait is unread. */
+  read?: boolean;
   /** Once its turn has really ended, the act its session's latest work needs next. */
   next?: 'eval' | 'seal' | null;
   /** The Eval it judges, for a judge the machine started. */
@@ -196,9 +198,9 @@ export const skips = signal<Record<string, Finding[]>>({});
 /** Each open project's teams, as the machine last said each one's view (remote.md §6 Teams). */
 export const weaves = signal<Record<string, Record<string, any>[]>>({});
 
-/** What waits for the person: each agent asking, and each staged step and card of a team. */
+/** What waits for the person and they have not read: each agent asking, and each staged step and card of a team. */
 export const needsYou = computed(
-  () => agents.value.filter((a) => a.turn === 'waiting').length + teamsAsking(weaves.value).reduce((n, t) => n + t.n, 0),
+  () => agents.value.filter((a) => a.turn === 'waiting' && a.running && a.read !== true).length + teamsAsking(weaves.value).reduce((n, t) => n + t.n, 0),
 );
 
 /** The remote protocol's version this page speaks (remote.md §6). */
@@ -589,6 +591,22 @@ export async function weaveAct(project: string, act: string, id: string, text?: 
   const r = await request({ type: 'act', act: `weave.${act}`, project, id, ...(text !== undefined ? { text } : {}) });
   if (!r) return w('web.why.not_connected');
   return r.type === 'ok' ? null : String(r.message ?? r.code ?? '');
+}
+
+/** Mark an agent's wait read; why not, else null. */
+export async function noticeRead(agent: string): Promise<string | null> {
+  const r = await request({ type: 'act', act: 'notice.read', agent });
+  if (!r) return w('web.why.not_connected');
+  return r.type === 'ok' ? null : String(r.message ?? r.code ?? '');
+}
+
+/** Mark everything the bell lists read: every agent's wait and every team's notice, in each open project. */
+export async function readAll(): Promise<string | null> {
+  const answers = await Promise.all(tree.value.map((p) => request({ type: 'act', act: 'notice.read_all', project: p.project })));
+  const r = answers.find((a) => !a || a.type !== 'ok');
+  if (r === undefined) return null;
+  if (!r) return w('web.why.not_connected');
+  return String(r.message ?? r.code ?? '');
 }
 
 /** Who hears what a followed agent's conversation adds (remote.md §6d). */

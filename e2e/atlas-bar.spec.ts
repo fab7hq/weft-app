@@ -1,6 +1,6 @@
 // The tree's bar (M11.1, D11.1, M10.1, D10.1): Ask, Eval and Seal on the
-// selection; where one cannot run, its sentence; NEEDS YOU opens the next
-// agent; no shortcuts. atlas-tree.spec.ts holds what each selection does.
+// selection; where one cannot run, its sentence; the bell lists the agent
+// that needs you; no shortcuts. atlas-tree.spec.ts holds what each selection does.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { FakeMachine, atlas, project } from './fake-machine';
 import { person, signIn } from './seed';
@@ -77,9 +77,10 @@ for (const [why, warning] of [
   });
 }
 
-test('M11.1 D11.1: NEEDS YOU opens the agent that needs you', async ({ page, context }) => {
+test('M11.1 D11.1: the bell lists the agent that needs you; its row opens it', async ({ page, context }) => {
   const machine = await opened(page, context);
-  await page.getByRole('button', { name: 'NEEDS YOU 1' }).click();
+  await page.getByRole('button', { name: 'Notifications 1' }).click();
+  await page.getByRole('button', { name: /claude · fix login/ }).click();
   await expect.poll(() => machine.of('watch').at(-1)?.agent).toBe('3f9a1c07b2de-0');
   await machine.close();
 });

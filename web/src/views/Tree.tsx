@@ -12,7 +12,7 @@ import { agentTime, clock } from '../bar';
 import { count, moreOf, pastAbout } from '../earlier';
 import * as J from '../jobs';
 import * as m from '../machine';
-import { go, here } from '../nav';
+import { go } from '../nav';
 import { agentAbout, agentName, fill, reportTone, reportWord, statusTone, statusWord, turnWord, w } from '../words';
 import { TreeBar, askOn, evalOn, sealOn } from './Bar';
 import { DoneList, doneOf } from './Done';
@@ -20,7 +20,7 @@ import { HeaderPills, Strips } from './Status';
 import { failed, rowWord, why } from '../waits';
 import { Asking, Coming, Dot } from './Wait';
 import { TeamsRows, toneClass } from './Weave';
-import { teamOfAgent, teamWork, teamsAsking } from '../weave';
+import { teamOfAgent, teamWork } from '../weave';
 
 /** What the bar's acts are on: a row of the tree, by what it is. */
 export type Selected =
@@ -142,25 +142,6 @@ const isOpen = (key: string, first = true) => first !== folded.value.includes(ke
 /** Weft's banner: its woven mark and its name, as the desktop draws them. */
 export function Mark() {
   return <img class="mark" src="/icons/weft-banner-dark.svg" alt="Weft" />;
-}
-
-/** NEEDS YOU and how many, while an agent asks for input: a tap opens the next one. */
-export function NeedsYouPill({ machine }: { machine: Machine }) {
-  const n = m.needsYou.value;
-  if (n === 0) return null;
-  const next = () => {
-    const asking = m.agents.value.filter((a) => a.turn === 'waiting');
-    const team = teamsAsking(m.weaves.value)[0];
-    if (asking.length === 0 && team) return go({ name: 'team', machine: machine.id, project: team.project, weave: team.weave });
-    const view = here();
-    const at = asking.findIndex((a) => view?.name === 'agent' && a.agent === view.agent);
-    go({ name: 'agent', machine: machine.id, agent: asking[(at + 1) % asking.length].agent });
-  };
-  return (
-    <button class="needs-pill" type="button" aria-label={`${w('title.needs_you').toUpperCase()} ${n}`} onClick={next}>
-      {`■ ${w('title.needs_you').toUpperCase()} ${n}`}
-    </button>
-  );
 }
 
 /** What the empty tree says. Nothing asked yet, its projects stay, each with its +. */

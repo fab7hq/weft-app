@@ -65,7 +65,7 @@ test('M11.12 D11.12: AGENTS and WORK, as the cards draw them: an agent on two li
   await expect(row(page, 'health endpoint').locator('.work-harness')).toHaveText('codex');
   for (const round of ['Open', 'Eval 3', 'Sealed', 'build number']) await expect(row(page, round)).toHaveCount(0);
   await expect(row(page, '4 sealed earlier')).toBeVisible();
-  await expect(page.getByText('■ NEEDS YOU 1')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Notifications 1', exact: true })).toBeVisible();
   // Only an agent that waits for you is amber: its square.
   await expect(page.locator('[data-needs-you]')).toHaveText(['■']);
   await expect(agents.nth(1).locator('.agent-dot')).toHaveClass(/needs/);
@@ -276,7 +276,7 @@ test('M11.1 D17.18: the earlier sealed units open Done in the tree\'s place, rea
 test('M11.1 D11.1: the tree follows the machine', async ({ page, context }) => {
   const sample = atlas();
   const machine = await opened(page, context, sample);
-  await expect(page.getByText('■ NEEDS YOU 1')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Notifications 1', exact: true })).toBeVisible();
   const t = sample.tree;
   Object.assign(t[0], { needs: 0, open: 4 });
   Object.assign(t[0].agents.rows[1], { turn: 'working' });
@@ -286,7 +286,7 @@ test('M11.1 D11.1: the tree follows the machine', async ({ page, context }) => {
   machine.send({ type: 'tree', tree: t });
   await expect(row(page, 'new work')).toContainText('new work·codexasking');
   await expect(row(page, 'claude · fix login').locator('.agent-dot')).toHaveText('●');
-  await expect(page.getByText('■ NEEDS YOU 1')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
   await expect(page.locator('[data-needs-you]')).toHaveCount(0);
   await machine.close();
 });

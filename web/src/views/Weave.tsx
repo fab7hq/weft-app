@@ -4,14 +4,15 @@
 // the tree. The rows are one component, on every team screen: one line each
 // on a desktop's page, two beside a pane and on a phone. Every act is the
 // machine's: the row's own button is the one confirmation.
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import * as m from '../machine';
 import { back, go, here } from '../nav';
 import { show } from '../panes';
-import { type Geometry, type Need, PAGE, PANEL, PHONE, type Team, type Tone, type Under, type View, agentOfPane, crossingOf, linesOf, needCount, teamOf, teamRow, titleOf } from '../weave';
+import { type Geometry, type Need, PAGE, PANEL, PHONE, type Team, type Tone, type Under, type View, agentOfPane, crossingOf, linesOf, teamOf, teamRow, titleOf } from '../weave';
 import { fill, w } from '../words';
 import { evalWork } from './Bar';
+import { HeaderPills } from './Status';
 import { Mark } from './Tree';
 
 /** A team's view, as the machine last said it. */
@@ -208,13 +209,22 @@ function Btn({ label, go: primary = false, busy = false, onClick }: { label: str
   );
 }
 
+/** A work's status, amber with its square while it needs the person. */
+const statusOf = (x: { status: string; tone: Tone }) => (x.tone === 'amber' ? `■ ${x.status}` : x.status);
+
 const ACT: Record<NonNullable<Need['act']>, [string, boolean]> = {
   send: ['act.send', true], eval: ['act.eval', true], restart: ['team.restart', true], accept: ['team.accept', true], open: ['team.open', false],
 };
 
-/** The team's screen. */
-export function TeamScreen({ machine, project, weave, wide }: { machine: Machine; project: string; weave: string; wide: boolean }) {
+/** The team's screen, scrolled to the notice `at` names when one does. */
+export function TeamScreen({ machine, project, weave, at, wide }: { machine: Machine; project: string; weave: string; at?: string; wide: boolean }) {
   const team = useTeam(project, weave);
+  const shown = team !== null;
+  useEffect(() => {
+    if (!at || !shown) return;
+    const it = [...document.querySelectorAll<HTMLElement>('[data-notice]')].find((e) => e.dataset.notice === at);
+    it?.scrollIntoView?.({ block: 'center' });
+  }, [at, shown]);
   // The staged step or the proposal opened by a click on its row, with the step's words as the person changed them.
   const [open, setOpen] = useState<{ id: string; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -266,11 +276,12 @@ export function TeamScreen({ machine, project, weave, wide }: { machine: Machine
     openWork(n.item);
   };
   // What needs the person, under what it is about: what it is, then when and about; its main action and ✕ each in
-  // their own place, so every row's buttons line up. A staged step or a proposal opens under it.
+  // their own place, so every row's buttons line up. A staged step or a proposal opens under it. Once read, its
+  // edge is grey and it has no ✕.
   const item = (n: Need) => {
     const opened = open?.id === n.id ? open : null;
     return (
-      <div key={n.id} class="team-it">
+      <div key={n.id} class={n.read ? 'team-it team-it--read' : 'team-it'} data-notice={n.id}>
         <div class="team-it-first" onClick={() => click(n)}>
           <div class="team-lab">
             <b>{n.kind === 'staged' && !wide ? w('team.staged_title_short') : n.title}</b>
@@ -302,18 +313,17 @@ export function TeamScreen({ machine, project, weave, wide }: { machine: Machine
     );
   };
   const under = (at: Under) => (team?.asks ?? []).filter((n) => n.under?.at === at.at && n.under.i === at.i).map(item);
-  // How many, and Dismiss all, at the head of the section where the first of them sits.
-  const inTeam = (team?.asks ?? []).some((n) => n.under?.at !== 'work');
-  const count = team && team.asks.length > 0 && (
+  // Dismiss all, at the head of the section where the first card not read yet sits.
+  const inTeam = (team?.asks ?? []).some((n) => n.kind === 'card' && !n.read && n.under?.at !== 'work');
+  const count = team && team.dismissAll && (
     <span class="team-sec-acts">
-      <span class="team-count">{`■ ${needCount(team.asks.length)}`}</span>
-      {team.dismissAll && (
-        <Btn label={w('team.dismiss_all')} busy={busy === 'dismiss_all'} onClick={() => void doing('dismiss_all', () => m.weaveAct(project, 'dismiss_all', team.name))} />
-      )}
+      <Btn label={w('team.dismiss_all')} busy={busy === 'dismiss_all'} onClick={() => void doing('dismiss_all', () => m.weaveAct(project, 'dismiss_all', team.name))} />
     </span>
   );
   const draft = team?.draft === true;
-  const standing = team && (draft ? ['○ ', 'team.draft', 'team-standing--draft'] : team.standing === 'working' ? ['● ', 'team.working', 'good'] : team.standing === 'waits' ? ['■ ', 'team.waits', 'needs'] : ['○ ', 'team.stopped', 'dim']);
+  // What it waits for is in the bell and under its rows, not in its head.
+  const standing = team && (draft ? ['○ ', 'team.draft', 'team-standing--draft'] : team.standing === 'working' ? ['● ', 'team.working', 'good'] : team.standing === 'waits' ? null : ['○ ', 'team.stopped', 'dim']);
+  const standingSaid = standing && <span class={`team-standing ${standing[2]}`}>{standing[0]}{w(standing[1])}</span>;
   const stopStart = team && (team.running
     ? <Btn label={w('team.stop')} busy={busy === 'stop'} onClick={() => void verb('stop')} />
     : <Btn label={w('act.start')} busy={busy === 'start'} onClick={() => void verb('start')} />);
@@ -333,14 +343,13 @@ export function TeamScreen({ machine, project, weave, wide }: { machine: Machine
               <div key={x.item} class="team-wk">
                 <div class="team-wk-main">
                   <span class="team-wk-title">{x.title}</span>
-                  {!wide && <span class={`team-wk-status ${toneClass(x.tone)}`}>{x.status}</span>}
+                  {!wide && <span class={`team-wk-status ${toneClass(x.tone)}`}>{statusOf(x)}</span>}
                 </div>
                 {x.said && <span class="team-wk-said">{x.said}</span>}
                 {!wide && x.when && <span class="team-when">{x.when}</span>}
-                {x.eval && <span class="team-wk-act"><Btn label={w('act.eval')} go onClick={() => evalOf(x.item)} /></span>}
                 {wide && (
                   <span class="team-wk-end">
-                    <span class={`team-wk-status ${toneClass(x.tone)}`}>{x.status}</span>
+                    <span class={`team-wk-status ${toneClass(x.tone)}`}>{statusOf(x)}</span>
                     {x.when && <span class="team-when">{x.when}</span>}
                   </span>
                 )}
@@ -355,13 +364,13 @@ export function TeamScreen({ machine, project, weave, wide }: { machine: Machine
   if (wide) {
     return (
       <div class="team-page team-page--wide">
-        {team && standing && (
+        {team && (
           <div class="team-head">
             <div class="team-head-text">
               <h2>{team.title}</h2>
               <span class="team-sub">{team.does}</span>
             </div>
-            <span class={`team-standing ${standing[2]}`}>{standing[0]}{w(standing[1])}</span>
+            {standingSaid}
             {draft ? deleteBtn : null}
             {changeBtn}
             {!draft && settingsBtn}
@@ -380,11 +389,11 @@ export function TeamScreen({ machine, project, weave, wide }: { machine: Machine
         {team && changeBtn}
       </div>
       <div class="team-page">
-        {team && standing && (
+        {team && (
           <>
             <p class="team-sub team-sub--phone">{team.does}</p>
             <div class="team-top">
-              <span class={`team-standing ${standing[2]}`}>{standing[0]}{w(standing[1])}</span>
+              {standingSaid ?? <span class="team-standing" />}
               {draft ? deleteBtn : <>{settingsBtn}{stopStart}</>}
             </div>
           </>
@@ -397,7 +406,7 @@ export function TeamScreen({ machine, project, weave, wide }: { machine: Machine
 
 /** A team's Settings (20.11): whether its run's Eval starts on its own, and whether it learns from Seals.
  * A switch sends that one setting; the view the machine says next is the switches' state. */
-export function TeamSettings({ project, weave, wide }: { project: string; weave: string; wide: boolean }) {
+export function TeamSettings({ machine, project, weave, wide }: { machine: Machine; project: string; weave: string; wide: boolean }) {
   const view = viewOf(project, weave);
   const t = view ? teamOf(view, () => null, Date.now()) : null;
   const [said, setSaid] = useState<string | null>(null);
@@ -426,6 +435,7 @@ export function TeamSettings({ project, weave, wide }: { project: string; weave:
       <div class="appbar">
         {wide && <><Mark /><span class="spacer" /></>}
         <button class="back" type="button" onClick={back}>{`‹ ${title}`}</button>
+        {wide && <HeaderPills machine={machine} />}
         {!wide && <h1>{w('team.settings')}</h1>}
       </div>
       <div class="settings team-settings">

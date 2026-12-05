@@ -25,6 +25,8 @@ export interface Agent {
   turn: 'ready' | 'working' | 'waiting' | 'ended';
   running: boolean;
   since: number;
+  /** The person read its current wait. */
+  read?: boolean;
   /** The Eval it judges, for a judge the machine started. */
   judge?: string;
   /** While Weft opens its pane: the steps, since when, and whether its agent never took what Weft typed. */

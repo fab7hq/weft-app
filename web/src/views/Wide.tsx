@@ -203,7 +203,7 @@ export function Wide({ login, machine, agent, starting = null, view }: { login: 
           : view.name === 'round' ? <RoundDetails key={view.eval} machine={machine} project={view.project} eval={view.eval} wide />
           : view.name === 'seal' ? <SealDetails key={view.seal} machine={machine} project={view.project} seal={view.seal} wide />
           : view.name === 'session' ? <SessionDetails key={view.session} machine={machine} project={view.project} session={view.session} wide />
-          : view.name === 'team' ? <TeamScreen key={`${view.project} ${view.weave}`} machine={machine} project={view.project} weave={view.weave} wide />
+          : view.name === 'team' ? <TeamScreen key={`${view.project} ${view.weave}`} machine={machine} project={view.project} weave={view.weave} at={view.at} wide />
           : view.name === 'new_team' ? <NewTeamScreen key={`${view.project} ${view.weave ?? ''}`} machine={machine} project={view.project} weave={view.weave} wide />
           : starting !== null ? <StartPanel machine={machine} harness={starting} project={view.name === 'start' ? view.project : undefined} /> : agent ? <Agents machine={machine} open={agent} /> : <Woven machine={machine} />}
           {/* One message row, for the agent in front (D15.1); another agent in front gets its own box. */}

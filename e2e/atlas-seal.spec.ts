@@ -159,12 +159,18 @@ test('17.4 17.5: what the person meant offers each reading, and a long answer st
   const machine = await opened(page, context, MEANT);
   const dialog = page.getByRole('dialog', { name: 'Seal health endpoint' });
   const answers = dialog.getByRole('radiogroup', { name: 'What did you mean?' });
-  await expect(answers.getByRole('radio')).toHaveText([...MEANT[0].readings, 'Not sure']);
-  await expect(answers.getByRole('textbox', { name: 'Your own words' })).toBeVisible();
+  // 17.37: each reading, then Your own words… (it opens a field), then Not sure.
+  await expect(answers.getByRole('radio')).toHaveText([...MEANT[0].readings, 'Your own words…', 'Not sure']);
+  await expect(answers.getByRole('textbox')).toHaveCount(0);
+  await answers.getByRole('radio', { name: 'Your own words…' }).click();
+  await expect(answers.getByRole('textbox', { name: 'Your own words…' })).toBeFocused();
+  // A reading picked closes the field again.
   await answers.getByRole('radio', { name: MEANT[0].readings[1] }).click();
   await expect(answers.getByRole('radio', { name: MEANT[0].readings[1] })).toHaveAttribute('aria-checked', 'true');
+  await expect(answers.getByRole('textbox')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Next', exact: true }).click();
-  await dialog.getByRole('textbox', { name: 'Your own words' }).fill('cannot enforce the read-only files, focus on the final result only, and keep every later review the same way');
+  await answers.getByRole('radio', { name: 'Your own words…' }).click();
+  await dialog.getByRole('textbox', { name: 'Your own words…' }).fill('cannot enforce the read-only files, focus on the final result only, and keep every later review the same way');
   await dialog.getByRole('button', { name: 'Next', exact: true }).click();
 
   // The review: each answer beside its question (or below it, on a phone), never over it.

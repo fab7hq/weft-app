@@ -34,6 +34,11 @@ const RULED_QUESTIONS = [
     asked_before: { decision: 'sel_1/d2', seal: 'sel_1', date: '2026-11-03', answer: 'wanted', stale: true, changed: ['src/session.rs'] } },
   SEAL_QUESTIONS[4],
 ];
+/** 17.37, 17.38: the same five, the fifth with the two ways it can be read. */
+const MEANT_QUESTIONS = [
+  ...SEAL_QUESTIONS.slice(0, 4),
+  { ...SEAL_QUESTIONS[4], readings: ['A short message under the field, in red.', 'A banner across the top of the page.'] },
+];
 /** 9.15: the person's decisions in weft, newest first, one asked again. */
 const decision = (id: string, behaviour: string, answer: string, answer_words: string, tone: string, day: string, files: string[], stale_line: string | null = null) =>
   ({ id, behaviour, answer, answer_words, tone, day, files, stale: stale_line !== null, stale_line });
@@ -2039,6 +2044,38 @@ const SCREENS: Screen[] = [
       await next.click();
       await expect(dialog.locator('.seal-file')).toHaveText('src/session.rs');
       await pick('I wanted this');
+    },
+  })),
+  // 17.38: the fourth question, Still want it?, answered Later; 17.37: the fifth, What did you mean?, a reading picked.
+  ...([['M17.38', 4], ['D17.38', 4], ['M17.37', 5], ['D17.37', 5]] as const).map(([id, n]): Screen => ({
+    ids: [id],
+    sample: () => withTree((t) => (t[0].work.units[1].status = { state: 'evaluated', report: reportOf('found') })),
+    run: async (at) => {
+      at.machine.reads.units.ask_3 = health({ state: 'evaluated', report: reportOf('found') }, DRIFTED, null);
+      at.machine.reads.questions = { ask_3: MEANT_QUESTIONS };
+      if (at.wide) {
+        await workOpen(at, 'health endpoint');
+        await at.page.locator('.detail-acts').getByRole('button', { name: 'Seal', exact: true }).click();
+      } else {
+        await tree(at);
+        await item(at, 'health endpoint').click();
+        await at.page.locator('.tree-acts').getByRole('button', { name: 'Seal', exact: true }).click();
+      }
+      const dialog = at.page.getByRole('dialog', { name: 'Seal health endpoint' });
+      await expect(dialog).toBeVisible();
+      const next = dialog.getByRole('button', { name: 'Next', exact: true });
+      const pick = async (label: string) => {
+        await dialog.locator('.seal-label').waitFor();
+        await dialog.getByRole('radio', { name: label, exact: true }).click();
+      };
+      for (const answer of ['Not wanted', 'Not wanted', 'I wanted this']) {
+        await pick(answer);
+        await next.click();
+      }
+      await pick('Later');
+      if (n === 4) return;
+      await next.click();
+      await pick(MEANT_QUESTIONS[4].readings[0]);
     },
   })),
   ...(['M17.6', 'D17.6'] as const).map((id): Screen => ({ ids: [id], sample: judging, run: async (at) => {

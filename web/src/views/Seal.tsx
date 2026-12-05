@@ -53,8 +53,9 @@ export function SealDialog() {
   const [questions, setQuestions] = useState<Questions>('reading');
   // Try again reads the questions again.
   const [tries, setTries] = useState(0);
-  // The own-words field, and since when the question shown is shown.
+  // The own-words field, whether it is open, and since when the question shown is shown.
   const [words, setWords] = useState('');
+  const [open, setOpen] = useState(false);
   const shownAt = useRef(0);
   const close = () => {
     sealing.value = null;
@@ -74,7 +75,10 @@ export function SealDialog() {
     const q = A.shown(a);
     const g = a.given[a.at];
     // Words typed come back in the field; a reading picked stays picked, the field empty.
-    setWords(q && A.answersOf(q).includes('words') && !A.isReading(q, g) ? (g?.words ?? '') : '');
+    const back = q && A.answersOf(q).includes('words') && !A.isReading(q, g) ? (g?.words ?? '') : '';
+    setWords(back);
+    // The field is open with words in it, or with no reading to pick instead.
+    setOpen(!!q && A.answersOf(q).includes('words') && (back !== '' || A.readingsOf(q).length === 0));
     setQuestions(a);
   };
   // Its Eval's questions are read once, as it opens.
@@ -162,7 +166,7 @@ export function SealDialog() {
             <div style={{ width: `${(100 * Math.min(questions.at + 1, questions.questions.length)) / questions.questions.length}%` }} />
           </div>
           {q
-            ? <Asking a={questions} q={q} words={words} setWords={setWords} show={show} setQuestions={setQuestions} shownAt={shownAt.current} />
+            ? <Asking a={questions} q={q} words={words} setWords={setWords} open={open} setOpen={setOpen} show={show} setQuestions={setQuestions} shownAt={shownAt.current} />
             : <Review a={questions} show={show} disposition={disposition} reason={reason} pick={pick} setReason={setReason} warning={on.warning ?? null} seal={() => void seal()} />}
         </div>
       </div>
@@ -225,11 +229,13 @@ function Reasons({ disposition, reason, setReason }: { disposition: Disposition;
 }
 
 /** One question: where it comes from, the behaviour, why, what it asks, its answers; Back and Next. */
-function Asking({ a, q, words, setWords, show, setQuestions, shownAt }: {
-  a: A.Answering; q: A.Question; words: string; setWords: (w: string) => void;
+function Asking({ a, q, words, setWords, open, setOpen, show, setQuestions, shownAt }: {
+  a: A.Answering; q: A.Question; words: string; setWords: (w: string) => void; open: boolean; setOpen: (o: boolean) => void;
   show: (a: A.Answering) => void; setQuestions: (a: A.Answering) => void; shownAt: number;
 }) {
   const ms = () => Math.round(performance.now() - shownAt);
+  // Your own words… picked: its field opens and takes the keyboard.
+  const opening = useRef(false);
   const given = a.given[a.at];
   const takesWords = A.answersOf(q).includes('words');
   const typed = takesWords && words.trim() !== '';
@@ -243,6 +249,8 @@ function Asking({ a, q, words, setWords, show, setQuestions, shownAt }: {
     const next = A.answer(a, x, said, ms());
     if (!next) return;
     setWords('');
+    // A reading or Not sure picked closes the own-words field.
+    setOpen(false);
     setQuestions(next);
   };
   const next = () => {
@@ -273,11 +281,20 @@ function Asking({ a, q, words, setWords, show, setQuestions, shownAt }: {
             <i class="seal-dot" aria-hidden="true" /><span>{r}</span>{pickedReading(r) && <span class="seal-check">✓</span>}
           </button>
         ))}
-        {A.answersOf(q).map((x) => x === 'words'
+        {A.answersOf(q).map((x) => x === 'words' && !(open || typed)
+          ? (
+            // Your own words…: an answer like the others, until picked opens its field.
+            <button key={x} type="button" class="seal-answer" role="radio" aria-checked={false} style={tone(A.answerTone(x))} onClick={() => ((opening.current = true), setOpen(true))}>
+              <i class="seal-dot" aria-hidden="true" /><span>{w('seal.a.words')}</span>
+            </button>
+          )
+          : x === 'words'
           ? (
             <label key={x} class="seal-answer seal-answer--words" data-typed={typed || undefined} style={tone(A.answerTone(x))}>
               <i class="seal-dot" aria-hidden="true" />
-              <input type="text" value={words} placeholder={w('seal.a.words')} aria-label={w('seal.a.words')} onInput={(e) => setWords(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && next()} />
+              <input type="text" value={words} ref={(el) => {
+                if (el && opening.current) (opening.current = false), el.focus();
+              }} placeholder={w('seal.a.words')} aria-label={w('seal.a.words')} onInput={(e) => setWords(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && next()} />
             </label>
           )
           : (

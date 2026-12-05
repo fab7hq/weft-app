@@ -1,6 +1,6 @@
 // Settings (19.1–19.11), grouped by what the person wants to do: the open
-// machine's General, Eval, Rules and Agent apps, then this device and the
-// account. A desktop lists the sections beside the one shown; a phone lists
+// machine's General, Eval, Rules and Agent apps, then the account and its
+// detail. A desktop lists the sections beside the one shown; a phone lists
 // them, each opening its page. Advanced settings shows the expert controls in
 // place, and every page says so. And the desktop's ☰ menu (19.1): the
 // machines, Settings… and Sign out.
@@ -18,14 +18,6 @@ import * as store from '../store';
 import { KeepSessions, MachineName, RoleRow, Row, useSettings } from './MachineSettings';
 import { AppsSection, EvalNever, Head, RulesSection, appsNeeding, useRulesSummary, useSupported } from './RingFrameSettings';
 import { Coming, Saving } from './Wait';
-
-/** This device's name, as the machines show it. */
-function useName(): [string, (s: string) => void, () => void] {
-  const [name, setName] = useState('');
-  useEffect(() => void store.device().then((d) => setName(d.name)), []);
-  const keep = () => void store.device().then((d) => store.set('devices', 'this', { ...d, name: name.trim() || d.name }));
-  return [name, setName, keep];
-}
 
 /** Notifications from the open machine on this device: on or off, and why not when they cannot be. */
 function usePush(): [on: boolean, said: string | null, toggle: () => Promise<void>] {
@@ -222,6 +214,31 @@ function SwitchRow({ project, which, word, what, turbo = false }: { project: str
   );
 }
 
+/** Notify me: the machine tells you when an agent waits, here too. On, it
+ * turns the machine's notifications on and subscribes this device; why this
+ * device cannot be told shows under it (9.2, 9.3). Off, it turns both off. */
+function NotifyRow({ project }: { project: string }) {
+  const told = machineSwitch(m.settings.value[project], 'notify');
+  const [here, said, toggle] = usePush();
+  const on = told && here;
+  const flip = async () => {
+    if (told !== !on) await m.setSetting(project, 'machine', KEYS.notify, !on);
+    if (here === on) await toggle();
+  };
+  return (
+    <>
+      <label for="machine-notify" class="settings-row">
+        <span class="settings-text">
+          <span>{w('settings.notify')}</span>
+          <span class="settings-sub">{w('settings.notify_what')}</span>
+        </span>
+        <Switch id="machine-notify" on={on} toggle={() => void flip()} />
+      </label>
+      <PushSaid said={said} />
+    </>
+  );
+}
+
 /** General (19.2, 19.10): the machine's name, Start Weft at login, Notify me,
  * how long finished sessions stay, and Turbo. */
 function General({ project, machine }: { project: string; machine: api.Machine }) {
@@ -231,7 +248,7 @@ function General({ project, machine }: { project: string; machine: api.Machine }
       <div class="fab7-group settings-group">{named}</div>
       <MachineName project={project} listed={machine.name} />
       <SwitchRow project={project} which="login" word={w('settings.login')} what={fill('settings.login_what', { machine: named })} />
-      <SwitchRow project={project} which="notify" word={w('settings.notify')} what={w('settings.notify_what')} />
+      <NotifyRow project={project} />
       <KeepSessions project={project} />
       <div class="fab7-group settings-group">{w('settings.agents')}</div>
       <SwitchRow project={project} which="turbo" word={w('desktop.menu.turbo')} what={w('settings.turbo_what')} turbo />
@@ -298,44 +315,54 @@ function EvalSection({ project }: { project: string }) {
   );
 }
 
-/** This device & account (19.9): this device's name and its notifications, then the account's acts. */
-function You({ login, machine }: { login: string; machine: api.Machine | null }) {
-  const [name, setName, keep] = useName();
-  const [on, said, toggle] = usePush();
+/** One way of leaving, as a row: it asks first. */
+function LeaveRow({ how, word, cost = '', ask }: { how: Leave; word: string; cost?: string; ask: (how: Leave) => void }) {
+  return <button class={`settings-row settings-leave ${cost}`} type="button" onClick={() => ask(how)}>{w(word)}</button>;
+}
+
+/** Account (19.9): its detail, then signing out and forgetting this device. */
+function Account({ login }: { login: string }) {
   const [asking, setAsking] = useState<Leave | null>(null);
-  const leaving = (how: Leave, word: string, cost = '') => (
-    <button class={`settings-row settings-leave ${cost}`} type="button" onClick={() => setAsking(how)}>{w(word)}</button>
+  return (
+    <>
+      <span class="set-gap" aria-hidden="true" />
+      <button class="settings-row set-detail" type="button" onClick={() => go({ name: 'settings', machine: m.current.value?.id, section: 'detail' })}>
+        <span class="set-avatar" aria-hidden="true">{login.slice(0, 1)}</span>
+        <span class="settings-text">
+          <span>{w('web.settings.detail')}</span>
+          <span class="settings-sub">{fill('web.settings.detail_what', { login })}</span>
+        </span>
+        <span class="eval-more" aria-hidden="true">›</span>
+      </button>
+      <LeaveRow how="out" word="web.settings.sign_out" ask={setAsking} />
+      <LeaveRow how="forget" word="web.settings.forget" cost="leave--warn" ask={setAsking} />
+      {asking && <Leaving how={asking} login={login} onClose={() => setAsking(null)} />}
+    </>
+  );
+}
+
+/** Account detail (19.12): who you are, this device and your machines, then
+ * signing out everywhere, deleting the account, and Privacy. */
+function Detail({ login }: { login: string }) {
+  const [asking, setAsking] = useState<Leave | null>(null);
+  const [device, setDevice] = useState('');
+  useEffect(() => void store.device().then((d) => setDevice(d.name)), []);
+  const said = (word: string, value: string) => (
+    <div class="settings-row set-kv">
+      <span class="settings-text">{w(word)}</span>
+      <span class="set-said">{value}</span>
+    </div>
   );
   return (
     <>
-      <div class="fab7-group settings-group">{w('settings.device')}</div>
-      <div class="settings-row settings-row--setting settings-machine-name">
-        <label class="settings-text" for="device-name">
-          <span>{w('desktop.settings.name')}</span>
-          <span class="settings-sub">{w('settings.device_name_what')}</span>
-        </label>
-        <input id="device-name" class="settings-input" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} onBlur={keep} />
-      </div>
-      {machine && (
-        <label for="pushes" class="settings-row">
-          <span class="settings-text">
-            <span>{w('settings.device_notify')}</span>
-            <span class="settings-sub">{fill('settings.device_notify_what', { machine: machine.name })}</span>
-          </span>
-          <Switch id="pushes" on={on} toggle={() => void toggle()} />
-        </label>
-      )}
-      <PushSaid said={said} />
-      {/* The login as it is spelled, in an eyebrow that is otherwise upper case. */}
-      <div class="fab7-group settings-group">
-        {w('web.settings.account').split('{login}')[0]}
-        <span class="as-spelled">{login}</span>
-        {w('web.settings.account').split('{login}')[1] ?? ''}
-      </div>
-      {leaving('out', 'web.settings.sign_out')}
-      {leaving('everywhere', 'web.settings.sign_out_everywhere')}
-      {leaving('forget', 'web.settings.forget', 'leave--warn')}
-      {leaving('delete', 'web.settings.delete', 'leave--danger')}
+      <span class="set-gap" aria-hidden="true" />
+      {said('web.settings.signed_in_as', login)}
+      {said('web.settings.with', w('web.settings.github'))}
+      {said('web.settings.this_device', device)}
+      {said('web.settings.yours', m.mine.value.map((x) => x.name).join(', '))}
+      <div class="fab7-group settings-group">{w('web.settings.leave')}</div>
+      <LeaveRow how="everywhere" word="web.settings.sign_out_everywhere" ask={setAsking} />
+      <LeaveRow how="delete" word="web.settings.delete" cost="leave--danger" ask={setAsking} />
       {asking && <Leaving how={asking} login={login} onClose={() => setAsking(null)} />}
       <a class="set-privacy" href="/privacy">{w('web.settings.privacy')}</a>
     </>
@@ -345,7 +372,8 @@ function You({ login, machine }: { login: string; machine: api.Machine | null })
 /** One section's page: what the machine has said, else that it is coming. */
 function Shown({ section, login, machine, project, wide, practice }: { section: Section; login: string; machine: api.Machine | null; project: string | undefined; wide: boolean; practice?: string }) {
   const s = useSettings(project);
-  if (section === 'you') return <You login={login} machine={machine} />;
+  if (section === 'you') return <Account login={login} />;
+  if (section === 'detail') return <Detail login={login} />;
   if (!machine) return null;
   if (project === undefined) return null;
   if (section === 'rules') return <RulesSection project={project} wide={wide} practice={practice} openPractice={(c) => go({ name: 'settings', machine: machine.id, section: 'rules', practice: c })} />;
@@ -360,7 +388,7 @@ function AppsMark({ project }: { project: string }) {
   return n > 0 ? <span class="set-needs">{`■ ${n}`}</span> : null;
 }
 
-/** A phone's list (19.1, 19.11): each section with what it holds now, then this device & account. */
+/** A phone's list (19.1, 19.11): each section with what it holds now, then the account. */
 function PhoneList({ login, machine, project }: { login: string; machine: api.Machine | null; project: string | undefined }) {
   const named = machine ? machineName(m.settings.value[project ?? ''], machine.name) : '';
   const open = (section: Section) => go({ name: 'settings', machine: machine?.id, section });
@@ -374,7 +402,7 @@ function PhoneList({ login, machine, project }: { login: string; machine: api.Ma
         </>
       )}
       <div class="fab7-group settings-group">{w('word.you')}</div>
-      <ListRow word={w('settings.device_account')} said={login} onClick={() => open('you')} />
+      <ListRow word={w('settings.account')} said={login} onClick={() => open('you')} />
       <span class="spacer" />
       <AdvancedSwitch />
     </>
@@ -417,13 +445,15 @@ export function Settings({ login, wide, machine, section, practice }: { login: s
   const project = machine ? (m.tree.value[0]?.project ?? '') : undefined;
   const more = advanced.value;
   const at: Section | undefined = section ?? (wide ? (machine ? 'general' : 'you') : undefined);
-  const title = (sec: Section) => w(sec === 'you' ? 'settings.device_account' : SECTIONS.find(([x]) => x === sec)?.[1] ?? '');
+  const title = (sec: Section) => w(sec === 'you' ? 'settings.account' : sec === 'detail' ? 'web.settings.detail' : SECTIONS.find(([x]) => x === sec)?.[1] ?? '');
+  // Account detail opens from Account, and goes back to it.
+  const up = at === 'detail' ? w('settings.account') : practice ? w('settings.rules') : w('web.settings.title');
   if (!wide) {
     const page = at && (practice ? domainName(practice.replace(/^practices\//, '')) : title(at));
     return (
       <div class="app">
         <div class={`appbar${more ? ' appbar--advanced' : ''}`}>
-          <button class="back" type="button" onClick={back}>{`‹ ${at ? w(practice ? 'settings.rules' : 'web.settings.title') : w('web.settings.back')}`}</button>
+          <button class="back" type="button" onClick={back}>{`‹ ${at ? up : w('web.settings.back')}`}</button>
           <h1>{page || w('web.settings.title')}</h1>
           <span class="spacer" />
           <AdvancedMark />
@@ -435,8 +465,9 @@ export function Settings({ login, wide, machine, section, practice }: { login: s
       </div>
     );
   }
+  const shown = at === 'detail' ? 'you' : at;
   const item = (sec: Section, word: string) => (
-    <button key={sec} type="button" class={`set-item${sec === at ? ' set-item--on' : ''}`} aria-current={sec === at ? 'page' : undefined}
+    <button key={sec} type="button" class={`set-item${sec === shown ? ' set-item--on' : ''}`} aria-current={sec === shown ? 'page' : undefined}
       onClick={() => swap({ name: 'settings', machine: machine?.id, section: sec })}>
       <span>{w(word)}</span>
       {sec === 'apps' && project !== undefined && <AppsMark project={project} />}
@@ -455,11 +486,12 @@ export function Settings({ login, wide, machine, section, practice }: { login: s
           <MachinePicker machine={machine} section={at} />
           {machine && SECTIONS.map(([sec, word]) => item(sec, word))}
           <div class="fab7-group settings-group">{w('word.you')}</div>
-          {item('you', 'settings.device_account')}
+          {item('you', 'settings.account')}
           <span class="spacer" />
           <AdvancedSwitch />
         </nav>
         <div class="settings settings--machine set-col">
+          {at === 'detail' && <button class="set-up" type="button" onClick={back}>{`‹ ${up}`}</button>}
           <h2 class="set-title">{at && title(at)}</h2>
           <Saving />
           {at && <Shown section={at} login={login} machine={machine} project={project} wide practice={practice} />}

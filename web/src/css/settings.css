@@ -398,3 +398,13 @@ button.set-app { cursor: pointer; }
   .set-col .set-privacy { padding: 14px 0; }
   .set-col .settings-leave { align-self: stretch; width: 100%; padding: 12px 0; border-bottom: 1px solid var(--fab7-line); }
 }
+
+/* Account (19.9): its detail's row, with the login's first letter in a box;
+   Account detail (19.12): what is said beside each name, and the way back. */
+.set-gap { flex: none; height: 4px; }
+@media (min-width: 768px) { .set-gap { height: 14px; } }
+.set-detail { gap: 14px; }
+.set-avatar { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; box-sizing: border-box; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-panel); background: var(--fab7-surface); color: var(--fab7-accent); font-weight: 600; }
+.set-kv { cursor: default; }
+.set-kv .set-said { font-size: 15px; }
+.set-up { align-self: flex-start; margin: 0 0 6px; padding: 0; border: 0; background: none; color: var(--fab7-accent); font: 14px var(--font-sans); cursor: pointer; }

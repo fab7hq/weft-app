@@ -31,8 +31,8 @@ test('notifications on: the subscription goes to the machine; its push shows and
   await page.goto('/');
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('menu').getByRole('button', { name: 'Settings…' }).click();
-  await page.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name: 'This device & account' }).click();
-  await page.getByLabel(/Notifications on this device/).click();
+  await page.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name: 'General' }).click();
+  await page.getByLabel(/^Notify me/).click();
   await expect.poll(() => machine.of('push').length).toBe(1);
   expect(machine.of('push')[0]).toEqual({ type: 'push', subscription: { endpoint: 'https://push.example/sub/1', keys: { p256dh: 'BPk', auth: 'au' } } });
   await page.getByRole('button', { name: '‹ Back' }).click();

@@ -32,7 +32,7 @@ async function settings(page: Page, info: TestInfo, section?: RegExp) {
   else await page.locator('.set-list').getByRole('button', { name: section }).click();
 }
 
-test('19.1: a phone\'s Settings lists the machine\'s sections, each with what it holds, then this device & account', async ({ page, context }, info) => {
+test('19.1: a phone\'s Settings lists the machine\'s sections, each with what it holds, then the account', async ({ page, context }, info) => {
   test.skip(info.project.name !== 'iphone', 'the phone');
   const machine = await opened(page, context);
   await settings(page, info);
@@ -40,7 +40,7 @@ test('19.1: a phone\'s Settings lists the machine\'s sections, each with what it
   await expect(page.getByRole('combobox', { name: 'Machines' })).toHaveValue(/.+/);
   await expect(page.locator('.set-list .fab7-group')).toHaveText(['studio', 'You']);
   const rows = page.locator('.set-list-row');
-  await expect(rows).toHaveText([/^General/, /^EvalBalanced · /, /^Rules3 kinds of work/, /^Agent apps■ 1 needs an update/, /^This device & accountocto/]);
+  await expect(rows).toHaveText([/^General/, /^EvalBalanced · /, /^Rules3 kinds of work/, /^Agent apps■ 1 needs an update/, /^Accountocto/]);
   // An agent starts from a project's +, not from here.
   await expect(page.getByRole('button', { name: 'Start an agent', exact: true })).toHaveCount(0);
   // A row opens its page, and Back comes back.
@@ -98,7 +98,7 @@ test('19.1: ☰ at the top right opens the menu under it: the machines, Settings
   await menu.getByRole('button', { name: 'Settings…' }).click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   const list = page.getByRole('navigation', { name: 'Settings' });
-  await expect(list.getByRole('button')).toHaveText(['General', 'Eval', 'Rules', 'Agent apps■ 1', 'This device & account']);
+  await expect(list.getByRole('button')).toHaveText(['General', 'Eval', 'Rules', 'Agent apps■ 1', 'Account']);
   await expect(list.getByRole('button', { name: 'General' })).toHaveAttribute('aria-current', 'page');
   await page.getByRole('button', { name: '‹ Back' }).click();
   await page.getByRole('button', { name: 'Menu' }).click();
@@ -330,45 +330,77 @@ test('19.7: Agent apps says how each stands and what to do; never who sends', as
   await machine.close();
 });
 
-test('M9.1: Forget this device is a warning, deleting the account is dangerous', async ({ page, context }, info) => {
+test('19.9 19.12: Account opens its detail; Forget this device is a warning, deleting the account is dangerous', async ({ page, context }, info) => {
   const machine = await opened(page, context);
-  await settings(page, info, /^This device & account/);
+  await settings(page, info, /^Account/);
   const colour = (name: string) => page.getByRole('button', { name, exact: true }).evaluate((el) => getComputedStyle(el).color);
+  const rows = page.locator('.settings .settings-row');
+  await expect(rows).toHaveText([/^oAccount detailocto · signed in with GitHub›$/, 'Sign out', 'Forget this device']);
   expect(await colour('Sign out')).not.toBe(AMBER);
   expect(await colour('Forget this device')).toBe(AMBER);
+  await expect(page.getByLabel(/Notifications on this device/)).toHaveCount(0);
+  await page.getByRole('button', { name: /^Account detail/ }).click();
+  await expect(page.locator('.settings .settings-row')).toHaveText([/^Signed in asocto$/, /^WithGitHub$/, /^This device/, /^Your machinesstudio, laptop$/, 'Sign out everywhere', 'Delete my account']);
   expect(await colour('Delete my account')).toBe(RED);
-  await expect(page.getByLabel(/Notifications on this device/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Privacy' })).toBeVisible();
+  // Back is Account again.
+  await page.getByRole('button', { name: '‹ Account' }).click();
+  await expect(page.getByRole('button', { name: /^Account detail/ })).toBeVisible();
+  await machine.close();
+});
+
+test('19.2: Notify me turns the machine\'s notifications on and subscribes this device; why not shows under it', async ({ page, context }, info) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'standalone', { value: true });
+    Notification.requestPermission = async () => 'denied';
+  });
+  const machine = await opened(page, context);
+  machine.vapid = 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
+  await settings(page, info, /^General/);
+  const notify = page.getByLabel(/^Notify me/);
+  await expect(notify).not.toBeChecked();
+  await notify.click();
+  await expect(page.locator('.push-said')).toBeVisible();
+  await expect(notify).not.toBeChecked();
+  expect(machine.of('push')).toHaveLength(0);
   await machine.close();
 });
 
 test('M9.4 M9.5 M9.6: each act that leaves asks first, and Cancel, Esc or a press outside does nothing', async ({ page, context }, info) => {
   const machine = await opened(page, context);
-  await settings(page, info, /^This device & account/);
-  const asks: [string, string, string, string][] = [
+  await settings(page, info, /^Account/);
+  const account: [string, string, string, string][] = [
     ['Sign out', 'Sign out of Weft here?', 'You sign out on this device. It stays allowed on your machines, so signing in again opens them.', BLUE],
-    ['Sign out everywhere', 'Sign out everywhere?', 'Every phone and browser signed in as octo signs out. Each stays allowed on your machines.', BLUE],
     ['Forget this device', 'Forget this device?', 'This device drops its name, its tokens and its notifications.', AMBER],
+  ];
+  const detail: [string, string, string, string][] = [
+    ['Sign out everywhere', 'Sign out everywhere?', 'Every phone and browser signed in as octo signs out. Each stays allowed on your machines.', BLUE],
     ['Delete my account', 'Delete your account?', "Your account, its sign-ins and its machines leave Weft's service, on every device.", RED],
   ];
-  for (const [act, question, what, colour] of asks) {
-    await page.getByRole('button', { name: act, exact: true }).click();
-    const sure = page.getByRole('dialog', { name: question });
-    await expect(sure).toContainText(what);
-    await expect(sure.getByRole('button')).toHaveText(['Cancel', 'Proceed']);
-    expect(await sure.getByRole('button', { name: 'Proceed' }).evaluate((el) => getComputedStyle(el).color)).toBe(colour);
-    await sure.getByRole('button', { name: 'Cancel' }).click();
-    await expect(sure).toHaveCount(0);
-    await page.getByRole('button', { name: act, exact: true }).click();
-    await expect(sure).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(sure).toHaveCount(0);
-    await page.getByRole('button', { name: act, exact: true }).click();
-    await expect(sure).toBeVisible();
-    await page.mouse.click(5, 5);
-    await expect(sure).toHaveCount(0);
-  }
-  // Nothing left: still signed in, on Settings.
-  await expect(page.getByRole('heading', { name: desktop(info) ? 'Settings' : 'This device & account' })).toBeVisible();
+  const each = async (asks: [string, string, string, string][]) => {
+    for (const [act, question, what, colour] of asks) {
+      await page.getByRole('button', { name: act, exact: true }).click();
+      const sure = page.getByRole('dialog', { name: question });
+      await expect(sure).toContainText(what);
+      await expect(sure.getByRole('button')).toHaveText(['Cancel', 'Proceed']);
+      expect(await sure.getByRole('button', { name: 'Proceed' }).evaluate((el) => getComputedStyle(el).color)).toBe(colour);
+      await sure.getByRole('button', { name: 'Cancel' }).click();
+      await expect(sure).toHaveCount(0);
+      await page.getByRole('button', { name: act, exact: true }).click();
+      await expect(sure).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(sure).toHaveCount(0);
+      await page.getByRole('button', { name: act, exact: true }).click();
+      await expect(sure).toBeVisible();
+      await page.mouse.click(5, 5);
+      await expect(sure).toHaveCount(0);
+    }
+  };
+  await each(account);
+  await page.getByRole('button', { name: /^Account detail/ }).click();
+  await each(detail);
+  // Nothing left: still signed in, on Account detail.
+  await expect(page.getByRole('heading', { name: 'Account detail' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('link', { name: 'Sign in with GitHub' })).toHaveCount(0);
   await machine.close();

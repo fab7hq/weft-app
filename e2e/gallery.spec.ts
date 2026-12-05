@@ -1342,8 +1342,9 @@ const SCREENS: Screen[] = [
     },
   })),
 
-  // 09 · Settings: a project's own (9.12–9.15), starting an agent (9.7), and this device's
-  // notifications and leaving (9.2–9.6), now in Settings › This device & account.
+  // 09 · Settings: a project's own (9.12–9.15), starting an agent (9.7), why this device
+  // cannot be notified (9.2, 9.3, under General's Notify me), and leaving (9.4–9.6, in
+  // Settings › Account and its detail).
   { ids: ['M9.12', 'D9.12'], run: async (at) => {
     await settingsOpen(at);
     await at.page.getByRole('button', { name: "weft's settings" }).first().click();
@@ -1372,8 +1373,8 @@ const SCREENS: Screen[] = [
   { ids: ['M9.2'], run: async (at) => {
     at.machine.vapid = 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
     await settingsOpen(at);
-    await settingsAt(at, 'This device & account');
-    await at.page.getByLabel(/Notifications on this device/).click();
+    await settingsAt(at, 'General');
+    await at.page.getByLabel(/^Notify me/).click();
     await expect(at.page.getByText('Add Weft to your Home Screen first')).toBeVisible();
   } },
   { ids: ['M9.3', 'D9.3'], run: async (at) => {
@@ -1384,8 +1385,8 @@ const SCREENS: Screen[] = [
       Notification.requestPermission = async () => 'denied';
     });
     await settingsOpen(at);
-    await settingsAt(at, 'This device & account');
-    await at.page.getByLabel(/Notifications on this device/).click();
+    await settingsAt(at, 'General');
+    await at.page.getByLabel(/^Notify me/).click();
     await expect(at.page.getByText('Notifications are turned off for Weft in this browser.')).toBeVisible();
   } },
   ...([['M9.4', 'Delete my account'], ['M9.5', 'Sign out'], ['M9.6', 'Forget this device'], ['D9.4', 'Delete my account']] as const).map(([id, act]) => ({
@@ -1393,7 +1394,8 @@ const SCREENS: Screen[] = [
     run: async (at: At) => {
       await settingsOpen(at, at.wide ? [] : [{ name: 'laptop' }]);
       await kept(at, at.wide ? { name: 'Mac · Chrome' } : { push: true });
-      await settingsAt(at, 'This device & account');
+      await settingsAt(at, 'Account');
+      if (act === 'Delete my account') await at.page.getByRole('button', { name: /^Account detail/ }).click();
       await button(at, act).click();
       await expect(at.page.getByRole('dialog')).toBeVisible();
     },
@@ -1439,8 +1441,13 @@ const SCREENS: Screen[] = [
   })),
   { ids: ['M19.9', 'D19.9'], run: async (at) => {
     await settingsOpen(at, at.wide ? [] : [{ name: 'laptop' }]);
-    await kept(at, { name: 'Mac · Chrome', push: true });
-    await settingsAt(at, 'This device & account');
+    await settingsAt(at, 'Account');
+  } },
+  { ids: ['M19.12', 'D19.12'], run: async (at) => {
+    await settingsOpen(at, [{ name: 'clef' }]);
+    await kept(at, { name: at.wide ? 'Mac · Chrome' : 'iPhone' });
+    await settingsAt(at, 'Account');
+    await at.page.getByRole('button', { name: /^Account detail/ }).click();
   } },
   { ids: ['M19.10', 'D19.10'], run: async (at) => {
     at.machine.settings = { ...at.machine.settings, effective: { ...(at.machine.settings.effective as object), keep_days: 10 } };

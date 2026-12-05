@@ -34,7 +34,7 @@ export type View =
   | { name: 'file'; machine: string; agent: string; ref: Ref };
 
 /** Settings' sections, by what the person wants to do. */
-export type Section = 'general' | 'eval' | 'rules' | 'apps' | 'you';
+export type Section = 'general' | 'eval' | 'rules' | 'apps' | 'you' | 'detail';
 
 export const stack = signal<View[]>([]);
 

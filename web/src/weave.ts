@@ -93,6 +93,15 @@ export interface TeamRow {
   missing: boolean;
 }
 
+/** One running pane of a step's agent: two copies of an agent are two. `item` is the work of the newest step typed
+ * into it. */
+export interface AgentPane {
+  agent: string;
+  pane: number;
+  item: string;
+  state: { said: string; tone: Tone };
+}
+
 /** A line between two rows, by their index; `back` is findings going back to an earlier one. */
 export interface Edge {
   from: number;
@@ -136,6 +145,8 @@ export interface Team {
   edges: Edge[];
   /** How many lanes its steps take side by side. */
   lanes: number;
+  /** Each pane the lead's agents work in, under the lead in the tree. */
+  panes: AgentPane[];
   work: Work[];
   /** In a test round, what the lead decided last. */
   decided: string | null;
@@ -456,6 +467,14 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     rows,
     edges,
     lanes: Math.max(1, num(laid.lanes) ?? 1),
+    panes: list(laid.panes).flatMap((p): AgentPane[] => {
+      const pane = num(p.pane);
+      const mark = s(p.mark);
+      // A pane that needs the person says why in its agent's words: stopped twice, no news, or waiting.
+      const needs = () => (mark === 'stopped_twice' ? w('team.stopped_twice_state') : mark === 'silent' ? fill('team.no_news', { n: silent }) : w('team.waits'));
+      const state = stateOf(mark === 'working' || mark === 'reported' || mark === 'idle' ? mark : 'needs_you', needs);
+      return pane === null || state === null ? [] : [{ agent: s(p.agent), pane, item: s(p.item), state }];
+    }),
     work: work.map(({ at: _, ...x }) => x),
     decided,
     settings,

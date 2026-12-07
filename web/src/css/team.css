@@ -8,17 +8,18 @@
 .team-dot { flex: none; font: 11px var(--font-mono); }
 .team-dot.dim { color: var(--fab7-faint); }
 .tree-row--team .tree-more { min-height: 0; }
-/* A team's agent in a pane, under its team: a click opens the pane. */
-.tree-row--team-agent { height: 30px; padding-left: 52px; font-size: 12.5px; }
-.tree-row--team-agent .tree-name { flex: 1; min-width: 0; font-size: 12.5px; }
-.tree-row--team-agent .team-dot { font-size: 10px; }
+/* Under its team, the lead, and under the lead each pane its agents work in (card 20.13): two lines, the work it is
+   on, then its agent and where it stands. A click opens the pane. */
+.tree-row--team-agent { height: auto; min-height: 52px; align-items: flex-start; padding: 8px 16px 8px 52px; gap: 8px; }
+.tree-row--team-pane { padding-left: 72px; }
+.tree-row--team-agent .agent-dot { line-height: 18px; }
+.tree-row--team-agent .agent-title { font-size: 12.5px; }
 .tree-row--team .tree-aside { margin-left: auto; color: var(--fab7-faint); }
 .tree-row--team .tree-aside.needs { color: var(--fab7-amber-text); }
 .tree-row--team .tree-aside.good { color: var(--fab7-teal); }
 /* In a phone's list of agents. */
 .agents-sheet .tree-row--team { height: 36px; gap: 8px; cursor: pointer; }
-.agents-sheet .tree-row--team-agent { height: 40px; font-size: 13px; }
-.agents-sheet .tree-row--team-agent .tree-name { font-size: 13px; }
+.agents-sheet .tree-row--team-agent .agent-title { font-size: 13.5px; }
 .agents-sheet .tree-row--team[aria-current="true"] .tree-name { font-weight: 600; }
 
 /* A page: a phone's scrolls under its bar; a desktop's fills the pane beside the tree. */

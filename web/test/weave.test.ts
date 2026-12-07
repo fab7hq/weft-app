@@ -371,6 +371,21 @@ describe("the rows' lines", () => {
 describe("a team's panes", () => {
   const all = { studio: [delivery(), { weave: 'notes', agents: [{ name: 'writer', panes: [7] }] }] };
 
+  it('lists each pane the lead’s agents work in, two copies of one agent both, in their own words', () => {
+    const view = delivery();
+    view.rows.panes = [
+      { agent: 'builder', pane: 2, item: 'ask_1', mark: 'silent' },
+      { agent: 'builder', pane: 3, item: 'ask_3', mark: 'working' },
+      { agent: 'reviewer', pane: 4, item: 'ask_2', mark: 'reported' },
+    ];
+    expect(teamAt(view).panes.map((p) => [p.agent, p.pane, p.item, p.state.said, p.state.tone])).toEqual([
+      ['builder', 2, 'ask_1', '■ no news for 10 min', 'amber'],
+      ['builder', 3, 'ask_3', '● working', 'teal'],
+      ['reviewer', 4, 'ask_2', '✓ reported', 'plain'],
+    ]);
+    expect(teamAt(delivery()).panes, 'none told: none').toEqual([]);
+  });
+
   it('names a team agent’s pane `<team> · <agent>`, by any of its panes, and no other pane', () => {
     expect(teamOfPane(all.studio, 2)).toEqual({ weave: 'delivery', agent: 'builder', rank: 1 });
     expect(teamOfPane(all.studio, 1)).toEqual({ weave: 'delivery', agent: 'lead', rank: 0 });

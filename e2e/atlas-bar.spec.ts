@@ -49,7 +49,7 @@ test('M10.1 D10.1: a unit of work that cannot be judged says why, and nothing is
 
 // What Weft reads of a harness's setup may be wrong: it warns in the act's dialog and never stops the act.
 for (const [why, warning] of [
-  [{ key: 'why.not_set_up', harness: 'codex' }, 'codex is not set up for RingFrame. Set it up on studio from ☰ › Updates…'],
+  [{ key: 'why.not_set_up', harness: 'codex' }, 'codex is not set up for RingFrame. Set it up on studio, in Settings › Agent apps.'],
   [{ key: 'why.cannot_ask', harness: 'codex' }, 'Weft could not ask codex whether it is set up.'],
 ] as const) {
   test(`M7.1 D7.1: ${why.key} on a unit of work still Evals and Seals, and its dialogs say it`, async ({ page, context }) => {

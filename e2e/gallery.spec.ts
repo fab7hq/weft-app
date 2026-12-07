@@ -1349,7 +1349,7 @@ const SCREENS: Screen[] = [
     // On the phone the Ask sheet says it, and asks anyway; on a desktop the agent beside the tree does.
     if (!at.wide) {
       await at.page.locator('.tree-acts').getByRole('button', { name: 'Ask', exact: true }).click();
-      await expect(at.page.getByText('claude is not set up for RingFrame. Set it up on studio from ☰ › Updates…')).toBeVisible();
+      await expect(at.page.getByText('claude is not set up for RingFrame. Set it up on studio, in Settings › Agent apps.')).toBeVisible();
     }
   } },
 
@@ -2178,7 +2178,7 @@ const SCREENS: Screen[] = [
       await sheet(at).getByRole('textbox').fill(UNKNOWN);
       await expect(sheet(at).locator('.ask-hint')).toHaveText(id.endsWith('refused')
         ? 'This agent may not take an Ask: codex has no RingFrame plugin.'
-        : 'codex is not set up for RingFrame. Set it up on studio from ☰ › Updates…');
+        : 'codex is not set up for RingFrame. Set it up on studio, in Settings › Agent apps.');
     },
   })),
   ...(['M17.24-eval', 'D17.24-eval', 'M17.24-seal', 'D17.24-seal'] as const).map((id): Screen => ({ ids: [id],
@@ -2195,7 +2195,7 @@ const SCREENS: Screen[] = [
       else await tree(at);
       await item(at, 'health endpoint').click();
       await at.page.locator('.tree-acts').getByRole('button', { name: id.endsWith('eval') ? 'Eval' : 'Seal', exact: true }).click();
-      await expect(at.page.getByRole('dialog', { name }).locator('.ask-hint')).toHaveText('codex is not set up for RingFrame. Set it up on studio from ☰ › Updates…');
+      await expect(at.page.getByRole('dialog', { name }).locator('.ask-hint')).toHaveText('codex is not set up for RingFrame. Set it up on studio, in Settings › Agent apps.');
     },
   })),
   // 20 · Teams. Every team card is as tall as its card.

@@ -316,7 +316,7 @@ test('M2.3 D2.3: a harness not set up says where to fix it', async ({ page, cont
   const machine = await opened(page, context, { agents: [], tree: empty({ key: 'why.not_set_up', harness: 'claude' }) }, page.getByText('claude is not set up for RingFrame.'));
   await expect(page.getByText('claude is not set up for RingFrame.')).toBeVisible();
   await expect(page.getByText('Your agent runs here either way. Nothing is written down until it is set up.')).toBeVisible();
-  await expect(page.getByText('Set it up on studio from ☰ › Updates…')).toBeVisible();
+  await expect(page.getByText('Set it up on studio, in Settings › Agent apps.')).toBeVisible();
   await machine.close();
 });
 
@@ -374,7 +374,7 @@ test('M7.1 D7.1: a harness not set up is marked ⚠ on its sessions; Ask on one 
   await bar(page, 'Ask').click();
   // The reading may be wrong: it warns in the sheet, and the Ask still goes.
   const sheet = page.getByRole('dialog', { name: 'What do you want done?' });
-  await expect(sheet.locator('.ask-hint')).toHaveText('claude is not set up for RingFrame. Set it up on studio from ☰ › Updates…');
+  await expect(sheet.locator('.ask-hint')).toHaveText('claude is not set up for RingFrame. Set it up on studio, in Settings › Agent apps.');
   await expect(said(page)).toHaveCount(0);
   await sheet.getByLabel('What do you want done?').fill('add /health');
   await sheet.getByRole('button', { name: 'Ask', exact: true }).click();

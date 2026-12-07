@@ -323,7 +323,7 @@ test('19.7: Agent apps says how each stands and what to do; never who sends', as
   const apps = page.locator('.set-app');
   await expect(apps).toHaveCount(4);
   await expect(apps.filter({ hasText: 'Claude Code' }).locator('.set-chip')).toHaveText('Needs an update');
-  await expect(apps.filter({ hasText: 'Claude Code' })).toContainText('Update it on studio, in Updates.');
+  await expect(apps.filter({ hasText: 'Claude Code' })).toContainText('Update it on studio.');
   await expect(apps.filter({ hasText: 'Codex' }).locator('.set-chip')).toHaveText('Not installed');
   await expect(apps.filter({ hasText: 'Antigravity' }).locator('.set-chip')).toHaveText('Ready');
   await expect(page.getByText(/you send|Weft sends/)).toHaveCount(0);

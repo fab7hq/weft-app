@@ -42,7 +42,7 @@ describe('what Weft reads of a harness\'s setup', () => {
 
   it('says where to set a harness up, and that Weft could not ask another', async () => {
     const { sentence } = await import('../src/bar');
-    expect(sentence(notSetUp, 'studio')).toBe('claude is not set up for RingFrame. Set it up on studio from ☰ › Updates…');
+    expect(sentence(notSetUp, 'studio')).toBe('claude is not set up for RingFrame. Set it up on studio, in Settings › Agent apps.');
     expect(sentence(cannotAsk, 'studio')).toBe('Weft could not ask codex whether it is set up.');
     expect(sentence({ key: 'why.closed', title: 'fix login' }, 'studio')).toBe('fix login is closed. Follow up asks again.');
   });
@@ -60,7 +60,7 @@ describe('what Weft reads of a harness\'s setup', () => {
 
   it('in the Ask sheet is one line: Weft\'s own reading first, else why the machine would not draft it', async () => {
     const { askWarning } = await import('../src/bar');
-    expect(askWarning(notSetUp, 'claude has no RingFrame plugin.', 'studio')).toBe('claude is not set up for RingFrame. Set it up on studio from ☰ › Updates…');
+    expect(askWarning(notSetUp, 'claude has no RingFrame plugin.', 'studio')).toBe('claude is not set up for RingFrame. Set it up on studio, in Settings › Agent apps.');
     expect(askWarning(null, 'claude has no RingFrame plugin.', 'studio')).toBe('This agent may not take an Ask: claude has no RingFrame plugin.');
     expect(askWarning(null, 'no route here', 'studio')).toBe('This agent may not take an Ask: no route here.');
     expect(askWarning(null, null, 'studio')).toBeNull();

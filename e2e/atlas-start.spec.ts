@@ -51,7 +51,7 @@ test('M9.1 D9.1: neither Settings nor the menu starts an agent; Cancel on the st
 test('M9.7 D9.7: with no harness to start, the sentence says why', async ({ page, context }) => {
   const machine = await opened(page, context, []);
   await page.getByRole('button', { name: 'Start an agent in weft' }).click();
-  await expect(page.getByRole('status')).toHaveText('No harness is set up for RingFrame yet. Updates… in ☰ on studio sets one up.');
+  await expect(page.getByRole('status')).toHaveText('No harness is set up for RingFrame yet. Settings › Agent apps on studio sets one up.');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   expect(machine.of('start')).toHaveLength(0);
   await machine.close();

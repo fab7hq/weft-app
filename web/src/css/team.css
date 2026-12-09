@@ -61,23 +61,17 @@
 .team-box { border-top: 1px solid var(--fab7-line); }
 .team-page--wide .team-box { border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); }
 
-/* What needs you, under the row, trigger or work it is about: the lines that go on past it in its margin, an amber
- * edge, what it is over when and about, then its main action and ✕, each in its own place so every row's buttons
+/* What needs you, a leaf of the work it is about (or at the top of WORK): an amber edge while not read, its label
+ * indented, what it is over when and about, then its main action and ✕, each in its own place so every row's buttons
  * line up. On a phone its time sits at the left of its buttons. A staged step or a proposal opens under it. */
 .team-under { display: flex; border-bottom: 1px solid var(--fab7-line); }
 .team-under:last-child { border-bottom: 0; }
-.team-under-gut { flex: none; position: relative; width: var(--gut); }
-.team-rows--phone .team-under-gut { width: max(16px, calc(var(--gut) - 8px)); }
-.team-under-line { position: absolute; top: 0; bottom: 0; width: 1.5px; background: var(--fab7-faint); }
-.team-under-line--back { background: repeating-linear-gradient(to bottom, var(--fab7-faint) 0 3px, transparent 3px 6px); }
 .team-under-items { flex: 1; min-width: 0; }
-.team-under--work { margin-left: 16px; border-top: 0; }
-.team-page--wide .team-under--work { margin-left: 24px; }
-.team-it { display: flex; flex-direction: column; gap: 10px; padding: 10px 16px 10px 12px; border-left: 2px solid var(--fab7-amber); border-bottom: 1px solid var(--fab7-line); background: var(--fab7-panel); }
+.team-it { display: flex; flex-direction: column; gap: 10px; padding: 10px 16px 10px 60px; border-bottom: 1px solid var(--fab7-line); background: var(--fab7-panel); box-shadow: inset 2px 0 0 var(--fab7-amber); }
 .team-it:last-child { border-bottom: 0; }
-/* Read: it no longer counts; its edge is the line's. */
-.team-it--read { border-left-color: var(--fab7-line); }
-.team-page--wide .team-it { padding: 8px 14px 8px 12px; }
+/* Read: it no longer counts, and has no edge. */
+.team-it--read { box-shadow: none; }
+.team-page--wide .team-it { padding: 8px 14px 8px 64px; }
 .team-it-first { display: grid; grid-template-columns: minmax(0, 1fr) 88px 36px; align-items: center; column-gap: 8px; row-gap: 8px; cursor: pointer; }
 .team-it-first > .team-lab { grid-column: 1 / -1; }
 .team-page--wide .team-it-first { grid-template-columns: minmax(0, 1fr) 96px 32px; }
@@ -150,6 +144,8 @@
 .team-page--wide .team-wk-said { grid-column: 1; grid-row: 2; }
 .team-page--wide .team-wk-end { grid-column: 2; grid-row: 1 / 3; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .team-wk-status.accent, .making-file-said.accent { color: var(--fab7-accent); }
+/* A work pending until a set time. */
+.team-wk-status.pending, .team-dot.pending { color: var(--fab7-orange); }
 
 /* The pane that makes or changes a team (20.5, 20.6, 20.9): on a desktop, the agent and the team beside it. */
 .making { flex: 1; min-height: 0; display: flex; gap: 16px; padding: 16px 20px; background: var(--fab7-canvas); }

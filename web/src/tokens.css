@@ -31,6 +31,7 @@
   --fab7-amber: #d29922;         /* Decision Amber — Seal / Attention border */
   --fab7-amber-text: #edbb5b;    /* High-legibility amber text & NEEDS YOU ■ */
   --fab7-amber-bg: #2a2011;      /* Amber tag / waiting strip fill */
+  --fab7-orange: #f0883e;        /* Pending ◆ — work waiting on its own until a set time */
   --fab7-danger: #f85149;        /* Failed tool step ✗ / Error */
   --fab7-danger-bg: #2d1216;
 

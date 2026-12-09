@@ -66,7 +66,7 @@ export function noticesOf(
         out.push({
           kind: 'team', key: `team ${project} ${n.id}`, project, weave: t.name, id: n.id,
           where: [t.title, n.who].filter(Boolean).join(' · '),
-          title: n.kind === 'staged' ? w('team.staged_title_short') : n.title,
+          title: n.bell,
           at: n.at, when: noticeTime(n.at, now, offset), read: n.read,
         });
       }

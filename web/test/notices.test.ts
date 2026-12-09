@@ -15,7 +15,8 @@ const at = (day: number, h: number, m = 0) => Date.UTC(2026, 10, day, h, m);
 const agent = (id: string, project: string, harness: string, turn: string, since: number, more: Record<string, unknown> = {}) =>
   ({ agent: id, project, harness, turn, running: true, since, ...more });
 
-/** game research: a round ready for Eval, an older one read; delivery: a staged step, a lead gone, an app asking, a proposal. */
+/** game research: a round ready for Eval, an older one read; delivery: a staged step, a failed step, a lead gone, an app
+ * asking, a proposal. */
 function weaves(): Record<string, Record<string, any>[]> {
   const row = (kind: string, agent: string | null) => ({ kind, agent, lane: 0, after: [] });
   return {
@@ -34,9 +35,10 @@ function weaves(): Record<string, Record<string, any>[]> {
         weave: 'delivery', running: true, team: {},
         agents: [{ name: 'lead', role: 'lead', panes: [11] }, { name: 'builder', panes: [12] }, { name: 'reviewer', panes: [14] }],
         rows: { rows: [row('lead', 'lead'), row('step', 'builder'), row('step', 'reviewer')], edges: [], lanes: 1 },
-        items: {},
+        items: { ask_d: { state: 'working', at: at(30, 9), steps: [{ ask: 'ask_d', agent: 'reviewer', pane: 14, cause: 'API error 529' }] } },
         staged: [{ id: 'd/st-1', agent: 'builder', text: 'A plan\n1.', at: at(30, 11, 40) }],
         cards: [
+          { id: 'd/c-5', kind: 'failed', item: 'ask_d', step: 'ask_d', pane: 14, why: 'exited', at: at(30, 11, 35) },
           { id: 'd/c-3', kind: 'lead_gone', at: at(30, 11, 22) },
           { id: 'd/c-9', kind: 'asks_you', agent: 'reviewer', pane: 14, at: at(30, 11, 31) },
           { id: 'd/c-8', kind: 'proposal', diff: '+x', at: at(30, 11, 50) },
@@ -63,6 +65,7 @@ describe('the bell', () => {
     expect(list.map((n) => [n.where, n.title, n.when, n.read])).toEqual([
       ['weft · claude · fix login', 'Waits for your input', '11:44', false],
       ['delivery · builder', 'Next step waits for your yes', '11:40', false],
+      ['delivery · reviewer', 'Its step failed: the team is held', '11:35', false],
       ['delivery · reviewer', 'Waits for your input', '11:31', false],
       ['delivery · lead', 'Stopped and could not restart', '11:22', false],
       ['game research · Round · Nov 29', 'Ready for Eval', 'Yesterday 18:02', false],

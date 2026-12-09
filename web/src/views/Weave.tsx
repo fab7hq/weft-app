@@ -9,7 +9,7 @@ import type { Machine } from '../api';
 import * as m from '../machine';
 import { back, go, here } from '../nav';
 import { show } from '../panes';
-import { type Geometry, type Need, PAGE, PANEL, PHONE, type Team, type Tone, type Under, type View, agentOfPane, crossingOf, linesOf, teamOf, teamRow, titleOf } from '../weave';
+import { type Geometry, type Need, PAGE, PANEL, PHONE, type Team, type Tone, type View, agentOfPane, linesOf, teamOf, teamRow, titleOf } from '../weave';
 import { fill, w } from '../words';
 import { evalWork } from './Bar';
 import { HeaderPills } from './Status';
@@ -27,7 +27,7 @@ export function useTeam(project: string, weave: string): Team | null {
   return view ? teamOf(view, itemTitle(project), Date.now()) : null;
 }
 
-export const toneClass = (t: Tone) => (t === 'teal' ? 'good' : t === 'amber' ? 'needs' : t === 'muted' ? 'dim' : t === 'faint' ? 'faint' : t === 'accent' ? 'accent' : '');
+export const toneClass = (t: Tone) => (t === 'teal' ? 'good' : t === 'amber' ? 'needs' : t === 'muted' ? 'dim' : t === 'faint' ? 'faint' : t === 'accent' ? 'accent' : t === 'orange' ? 'pending' : '');
 
 /** Open an agent's pane: beside the tree on a desktop, its own page on a phone. */
 function openAgent(machine: string, project: string, pane: number | null, wide: boolean): void {
@@ -119,7 +119,7 @@ export type Layout = 'page' | 'panel' | 'phone';
 const GEOMETRY: Record<Layout, Geometry> = { page: PAGE, panel: PANEL, phone: PHONE };
 
 /** Row `at`'s part of the left margin, a row high: a line for each edge, then a dot for each step, a square for Eval
- * and Seal; nothing for the lead. Each row draws its own part, so what sits under a row leaves the lines whole. */
+ * and Seal; nothing for the lead. Each row draws its own part. */
 function Lines({ team, g, at, sketch }: { team: Team; g: Geometry; at: number; sketch: boolean }) {
   const { paths, width } = linesOf(team.rows, team.edges, team.lanes, g);
   const x = (lane: number) => g.x0 + g.dx * lane;
@@ -136,27 +136,12 @@ function Lines({ team, g, at, sketch }: { team: Team; g: Geometry; at: number; s
   );
 }
 
-/** The team's rows, and under them what starts it. A row with a live pane opens it. On a team's page, what needs the
- * person sits under the row or the trigger it is about (`under`), the lines going on beside it. A team still being
- * made draws its lines dashed (`sketch`). */
-export function TeamRows({ team, layout, opener, under, sketch = false }: { team: Team; layout: Layout; opener?: (pane: number) => (() => void) | null; under?: (at: Under) => preact.ComponentChildren; sketch?: boolean }) {
+/** The team's rows, and under them what starts it: to watch, no button. A row with a live pane opens it. A team still
+ * being made draws its lines dashed (`sketch`). */
+export function TeamRows({ team, layout, opener, sketch = false }: { team: Team; layout: Layout; opener?: (pane: number) => (() => void) | null; sketch?: boolean }) {
   const g = GEOMETRY[layout];
   const { width } = linesOf(team.rows, team.edges, team.lanes, g);
   const page = layout === 'page';
-  // What sits under row `i`, the lines that go on past it in its margin.
-  const below = (at: Under) => {
-    const items = under?.(at);
-    if (!items || (Array.isArray(items) && items.length === 0)) return null;
-    const lines = at.at === 'line' ? crossingOf(team.rows, team.edges, team.lanes, g, at.i) : [];
-    return (
-      <div key={`under ${at.at} ${at.i}`} class="team-under">
-        <span class="team-under-gut" aria-hidden="true">
-          {lines.map((l, k) => <span key={k} class={l.dashed ? 'team-under-line team-under-line--back' : 'team-under-line'} style={{ left: `${l.x - 0.75}px` }} />)}
-        </span>
-        <div class="team-under-items">{items}</div>
-      </div>
-    );
-  };
   return (
     <div class={`team-rows team-rows--${layout}`} style={{ '--gut': `${width}px` }}>
       <div class="team-rows-body">
@@ -169,21 +154,21 @@ export function TeamRows({ team, layout, opener, under, sketch = false }: { team
           const app = <span class={`team-row-app${r.changed ? ' accent' : ''}`}>{r.note ? `${r.app} · ${r.note}` : r.app}</span>;
           const state = <span class={`team-row-state ${r.state ? toneClass(r.state.tone) : ''}`}>{r.state?.said ?? ''}</span>;
           return page ? (
-            [<div key={i} class={`team-row team-row--${r.kind}`}>
+            <div key={i} class={`team-row team-row--${r.kind}`}>
               <span class="team-row-gut"><Lines team={team} g={g} at={i} sketch={sketch} /></span>
               {name}
               {app}
               {state}
-            </div>, below({ at: 'line', i })]
+            </div>
           ) : (
-            [<div key={i} class={`team-row team-row--${r.kind}`}>
+            <div key={i} class={`team-row team-row--${r.kind}`}>
               <span class="team-row-gut"><Lines team={team} g={g} at={i} sketch={sketch} /></span>
               <span class="team-row-text">
                 {name}
                 {app}
               </span>
               {state}
-            </div>, below({ at: 'line', i })]
+            </div>
           );
         })}
       </div>
@@ -194,7 +179,6 @@ export function TeamRows({ team, layout, opener, under, sketch = false }: { team
           ))}
         </div>
       )}
-      {team.starts.map((_, i) => below({ at: 'start', i }))}
     </div>
   );
 }
@@ -221,7 +205,7 @@ function Btn({ label, go: primary = false, busy = false, onClick }: { label: str
 const statusOf = (x: { status: string; tone: Tone }) => (x.tone === 'amber' ? `■ ${x.status}` : x.status);
 
 const ACT: Record<NonNullable<Need['act']>, [string, boolean]> = {
-  send: ['act.send', true], eval: ['act.eval', true], restart: ['team.restart', true], accept: ['team.accept', true], open: ['team.open', false],
+  send: ['act.send', true], eval: ['act.eval', true], restart: ['team.restart', true], accept: ['team.accept', true], open: ['team.open', false], resume: ['team.resume', true],
 };
 
 /** The team's screen, scrolled to the notice `at` names when one does. */
@@ -273,6 +257,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
       case 'send': return void send(n);
       case 'accept': return void card(n, 'accept');
       case 'restart': return void verb('start');
+      case 'resume': return void doing(`${n.id} resume`, () => m.weaveAct(project, 'resume', weave));
       case 'open': return openAgent(machine.id, project, n.pane, wide);
       case 'eval': return n.item ? evalOf(n.item) : undefined;
     }
@@ -283,9 +268,9 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
     if (n.pane !== null && n.act === 'open') return openAgent(machine.id, project, n.pane, wide);
     openWork(n.item);
   };
-  // What needs the person, under what it is about: what it is, then when and about; its main action and ✕ each in
-  // their own place, so every row's buttons line up. A staged step or a proposal opens under it. Once read, its
-  // edge is grey and it has no ✕.
+  // What needs the person, a leaf of the work it is about: what it is, then when and about; its main action and ✕ each
+  // in their own place, so every row's buttons line up. A staged step or a proposal opens under it. Once read, it has
+  // no amber edge and no ✕.
   const item = (n: Need) => {
     const opened = open?.id === n.id ? open : null;
     return (
@@ -320,17 +305,24 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
       </div>
     );
   };
-  const under = (at: Under) => (team?.asks ?? []).filter((n) => n.under?.at === at.at && n.under.i === at.i).map(item);
-  // Dismiss all, at the head of the section where the first card not read yet sits.
-  const inTeam = (team?.asks ?? []).some((n) => n.kind === 'card' && !n.read && n.under?.at !== 'work');
+  // The leaves of work `i`; null: those of no work, at the top of WORK.
+  const leaves = (i: number | null) => {
+    const its = (team?.asks ?? []).filter((n) => n.under === i);
+    return its.length > 0 && <div key={`${i} leaves`} class="team-under"><div class="team-under-items">{its.map(item)}</div></div>;
+  };
+  // Dismiss all, at the head of WORK.
   const count = team && team.dismissAll && (
     <span class="team-sec-acts">
       <Btn label={w('team.dismiss_all')} busy={busy === 'dismiss_all'} onClick={() => void doing('dismiss_all', () => m.weaveAct(project, 'dismiss_all', team.name))} />
     </span>
   );
   const draft = team?.draft === true;
-  // What it waits for is in the bell and under its rows, not in its head.
-  const standing = team && (draft ? ['○ ', 'team.draft', 'team-standing--draft'] : team.standing === 'working' ? ['● ', 'team.working', 'good'] : team.standing === 'waits' ? null : ['○ ', 'team.stopped', 'dim']);
+  // What it waits for is in the bell and in WORK, not in its head.
+  const standing = team && (draft ? ['○ ', 'team.draft', 'team-standing--draft']
+    : team.standing === 'working' ? ['● ', 'team.working', 'good']
+    : team.standing === 'held' ? ['■ ', 'team.held', 'needs']
+    : team.standing === 'stopping' ? ['◌ ', 'team.stopping', 'dim']
+    : team.standing === 'waits' ? null : ['○ ', 'team.stopped', 'dim']);
   const standingSaid = standing && <span class={`team-standing ${standing[2]}`}>{standing[0]}{w(standing[1])}</span>;
   const stopStart = team && (team.running
     ? <Btn label={w('team.stop')} busy={busy === 'stop'} onClick={() => void verb('stop')} />
@@ -341,12 +333,13 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   const body = team && (
     <>
       {said && <p class="team-said" role="alert">{said}</p>}
-      <Sec label={w('team.team_label')}>{!draft && inTeam && count}</Sec>
-      <TeamRows team={team} layout={wide ? 'page' : 'phone'} opener={openerOf(machine.id, project, wide)} under={draft ? undefined : under} />
-      {!draft && team.work.length > 0 && (
+      <Sec label={w('team.team_label')} />
+      <TeamRows team={team} layout={wide ? 'page' : 'phone'} opener={openerOf(machine.id, project, wide)} />
+      {!draft && (team.work.length > 0 || team.asks.some((n) => n.under === null)) && (
         <>
-          <Sec label={w('team.work_label')}>{!inTeam && count}</Sec>
+          <Sec label={w('team.work_label')}>{count}</Sec>
           <div class="team-box team-work">
+            {leaves(null)}
             {team.work.map((x, i) => [
               <div key={x.item} class="team-wk">
                 <div class="team-wk-main">
@@ -362,7 +355,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
                   </span>
                 )}
               </div>,
-              under({ at: 'work', i }).length > 0 && <div key={`${x.item} under`} class="team-under team-under--work"><div class="team-under-items">{under({ at: 'work', i })}</div></div>,
+              leaves(i),
             ])}
           </div>
         </>

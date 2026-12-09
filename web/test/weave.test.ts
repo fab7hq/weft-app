@@ -133,7 +133,7 @@ describe('a team', () => {
     expect(team.starts[0]).toMatchObject({ failed: true, text: '■ watches tools/board: failed' });
     // A step that may not have reached its agent says so on its row, before the agent's own state.
     // A row whose agent two unread are about says how many.
-    expect(team.rows.map((r) => r.state?.said)).toEqual(['● working', '■ 2 need you', '○ not asked yet', '■ waits for you', '■ 1 waits', '○ after the Eval']);
+    expect(team.rows.map((r) => r.state?.said)).toEqual(['● deciding', '■ 2 need you', '○ not asked yet', '■ waits for you', '■ 1 waits', '○ after the Eval']);
     view.rows.rows[0].mark = 'needs_you';
     view.rows.rows[1].mark = 'needs_you';
     view.cards = view.cards.filter((c: View) => c.id !== 'delivery/c-6');
@@ -243,8 +243,8 @@ describe('a team', () => {
       { id: 'delivery/c-13', kind: 'coach_failed', text: 'agents/lead.md does not read', at: at(30, 11, 40) },
     ];
     expect(teamAt(view).asks.map((n) => [n.title, n.about, n.act, n.dismiss, n.who, n.under])).toEqual([
-      ['Coach the team on its own', '', 'coach', true, 'mentor', null],
-      ['Coach', 'agents/lead.md does not read', 'coach', true, 'mentor', null],
+      ['Two changes undone: the coach no longer changes the team on its own', '', 'coach', true, 'mentor', null],
+      ["The coach's change did not read, twice", 'agents/lead.md does not read', 'coach', true, 'mentor', null],
     ]);
     expect(needsYou(view)).toBe(2);
   });
@@ -423,7 +423,7 @@ describe("a team's rows", () => {
     view.rows.rows[0] = { ...view.rows.rows[0], items: ['ask_3', 'ask_1'] };
     const rows = teamAt(view).rows;
     expect(rows.map((r) => [r.name, r.state?.said, r.state?.phone, r.on])).toEqual([
-      ['lead', '● working', undefined, 'Retention job, Missing PROD stop'],
+      ['lead', '● deciding', undefined, 'Retention job, Missing PROD stop'],
       ['builder', '● 2 working', '● 2', 'Missing PROD stop, Retention job'],
       ['reviewer', '◌ queued', undefined, 'Retention job · after builder'],
       ['promoter', '■ waits for you', undefined, ''],
@@ -435,14 +435,31 @@ describe("a team's rows", () => {
     expect(teamAt(view).rows[4].state?.said).toBe('○ after the run');
   });
 
+  it('says how long a row has been at work, and a run with one step at work', () => {
+    const view = delivery();
+    view.items.ask_1.steps = [{ ask: 'ask_1', agent: 'builder', pane: 2, state: 'delivered', sent_at: NOW - 12 * MIN }];
+    view.items.ask_3.steps = [
+      { ask: 'ask_9', agent: 'builder', pane: 3, state: 'reported', sent_at: NOW - 5 * HOUR, reported_at: NOW - 4 * HOUR },
+      { ask: 'ask_3', agent: 'builder', pane: 3, state: 'delivered', sent_at: NOW - 4 * MIN },
+    ];
+    const team = teamAt(view);
+    // The longest at work.
+    expect(team.rows[1].on).toBe('Missing PROD stop, Retention job · 12m');
+    expect(team.work[0].status).toBe('● working · 4m');
+    view.items.ask_3.steps[1].sent_at = NOW - 3 * HOUR;
+    expect(teamAt(view).work[0].status).toBe('● working · 3h');
+    view.items.ask_3.steps[1].sent_at = NOW - 50 * HOUR;
+    expect(teamAt(view).work[0].status).toBe('● working · 2d');
+  });
+
   it('says the coach after Seal, joined to it by a dashed line: its last change, and what it is doing', () => {
     const view = delivery();
-    view.agents.push({ name: 'coach', role: 'coach', state: 'idle', panes: [7], execution: { title: 'Claude Code' } });
+    view.agents.push({ name: 'coach', role: 'coach', state: 'idle', panes: [7], execution: { title: 'Claude Code', effort: 'high' } });
     view.rows.rows.push(row('coach', 'coach', { app: 'Claude Code', pane: 7 }));
     view.coach = { pane: 7, round: false, changes: [{ commit: 'a1', line: 'x', at: at(28, 10) }, { commit: 'b2', line: 'y', at: at(29, 10) }] };
     view.cards = view.cards.filter((c: View) => c.kind !== 'proposal');
     const team = teamAt(view);
-    expect(team.rows.at(-1)).toMatchObject({ kind: 'coach', name: 'coach', app: 'Claude Code', on: 'last change Yesterday 10:00', state: { said: '○ idle' }, dot: 'ring', pane: 7 });
+    expect(team.rows.at(-1)).toMatchObject({ kind: 'coach', name: 'coach', app: 'Claude Code · effort high', on: 'last change Yesterday 10:00', state: { said: '○ idle' }, dot: 'ring', pane: 7 });
     expect(team.edges.at(-1)).toEqual({ from: 5, to: 6, back: false, dashed: true });
     view.coach.round = true;
     expect(teamAt(view).rows.at(-1)?.state?.said).toBe('● coaching');
@@ -528,7 +545,7 @@ describe("a team's panes", () => {
 describe("the coach's screen", () => {
   function coached(): Record<string, any> {
     const view = delivery();
-    view.agents.push({ name: 'coach', role: 'coach', state: 'idle', panes: [7], execution: { title: 'Claude Code' } });
+    view.agents.push({ name: 'coach', role: 'coach', state: 'idle', panes: [7], execution: { title: 'Claude Code', effort: 'high' } });
     view.rows.rows.push(row('coach', 'coach', { app: 'Claude Code', pane: 7 }));
     view.coach = {
       pane: 7, round: false, at: at(28, 10), reads_from: 0,
@@ -553,7 +570,7 @@ describe("the coach's screen", () => {
 
   it('says what went wrong since its last round, the largest first, and the defects only Weft can fix', () => {
     const c = coachAt(coached());
-    expect([c.name, c.about, c.pane, c.since]).toEqual(['coach', 'coach · Claude Code · learns from what went wrong and your Seals', 7, 'WHAT WENT WRONG · SINCE Nov 28 10:00']);
+    expect([c.name, c.about, c.pane, c.since]).toEqual(['coach', 'coach · Claude Code · effort high · learns from what went wrong and your Seals', 7, 'WHAT WENT WRONG · SINCE Nov 28 10:00']);
     // Named by its newest case: its words, else its run's title.
     expect(c.wrong).toEqual([
       { title: 'critic sent back', about: 'a price with no source', count: 3, item: 'ask_1' },
@@ -590,7 +607,7 @@ describe('to review', () => {
   const report = (faults: number) => ({ faults, cannot_settle: 0, declared: 0, against_decisions: 0 });
   function waiting(): Record<string, any> {
     const view = delivery();
-    view.items.ask_5 = { state: 'ready', said: 'Two features worth copying.', at: at(27, 9), steps: [
+    view.items.ask_5 = { state: 'ready', said: 'Two features worth copying.', at: at(27, 9), ready_at: at(27, 17, 45), steps: [
       { ask: 'ask_5', agent: 'scout', state: 'reported', reported_at: at(27, 12) },
       { ask: 'ask_6', agent: 'analyst', state: 'reported', reported_at: at(27, 17, 40) },
       { ask: 'ask_7', agent: 'analyst', state: 'superseded' },
@@ -603,10 +620,12 @@ describe('to review', () => {
     const found: Record<string, ReturnType<typeof report>> = { ask_5: report(0), ask_2: report(1) };
     const runs = reviewsOf(waiting(), (i) => (i === 'ask_5' ? 'Round · Nov 27' : titles(i)), (i) => found[i] ?? null, NOW, 0);
     expect(runs.map((r) => [r.title, r.when, r.found, r.clean])).toEqual([
-      ['Round · Nov 27', 'Nov 27 17:40', { said: 'nothing found', tone: 'teal' }, true],
+      ['Round · Nov 27', 'Nov 27 17:45', { said: 'nothing found', tone: 'teal' }, true],
       ['Fill check skip', 'Yesterday 09:00', { said: '1 found', tone: 'amber' }, false],
     ]);
-    expect([runs[0].steps, runs[0].said, runs[0].by]).toEqual(['2 steps · scout, analyst ×2 · ready 17:40', 'Two features worth copying.', 'lead · 17:40']);
+    expect([runs[0].steps, runs[0].said, runs[0].by]).toEqual(['2 steps · scout, analyst ×2 · ready 17:45', 'Two features worth copying.', 'lead · 17:45']);
+    // A run of one step.
+    expect(runs[1].steps).toBe('1 step · reviewer · ready 09:00');
     // No Eval yet: nothing to seal at once.
     const none = reviewsOf(waiting(), titles, () => null, NOW, 0);
     expect(none.map((r) => [r.found, r.clean])).toEqual([[null, false], [null, false]]);

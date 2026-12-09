@@ -257,6 +257,10 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
     if (why) setSaid(why);
     return why;
   };
+  // Coach starts the coach's round, then opens its screen; a card about the coach only opens it.
+  const coachRound = async () => {
+    if (!(await doing('coach', () => m.weaveAct(project, 'coach', weave)))) coach();
+  };
   const verb = (v: 'start' | 'stop' | 'delete') => doing(v, async () => {
     const r = await m.weaveVerb(project, { verb: v, name: weave });
     return 'why' in r ? r.why : null;
@@ -336,7 +340,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
     ? <Btn label={w('team.stop')} busy={busy === 'stop'} onClick={() => void verb('stop')} />
     : <Btn label={w('act.start')} busy={busy === 'start'} onClick={() => void verb('start')} />);
   // A draft is changed by the pane that makes it; a team, with its coach.
-  const changeBtn = draft ? <Btn label={w('team.change')} onClick={change} /> : <Btn label={w('team.coach')} onClick={coach} />;
+  const changeBtn = draft ? <Btn label={w('team.change')} onClick={change} /> : <Btn label={w('team.coach')} busy={busy === 'coach'} onClick={() => void coachRound()} />;
   const settingsBtn = <Btn label={w('team.settings')} onClick={settings} />;
   const deleteBtn = <Btn label={w('team.delete')} busy={busy === 'delete'} onClick={() => void remove()} />;
   const body = team && (

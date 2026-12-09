@@ -64,13 +64,13 @@ describe('the bell', () => {
     ];
     const list = noticesOf(agents, weaves(), (a) => (a === 'w-0' ? 'fix login' : null), () => (item) => TITLES[item] ?? null, NOW, 0);
     expect(list.map((n) => [n.where, n.title, n.when, n.read])).toEqual([
-      ['game research · coach', 'Coach the team on its own', '11:50', false],
+      ['game research · coach', 'Two changes undone: the coach no longer changes the team on its own', '11:50', false],
       ['weft · claude · fix login', 'Waits for your input', '11:44', false],
       ['delivery · builder', 'Next step waits for your yes', '11:40', false],
       ['delivery · reviewer', 'Its step failed: the team is held', '11:35', false],
       ['delivery · reviewer', 'Waits for your input', '11:31', false],
       ['delivery · lead', 'Stopped and could not restart', '11:22', false],
-      ['game research · coach', 'Coach', 'Nov 28 17:40', true],
+      ['game research · coach', "The coach's change did not read, twice", 'Nov 28 17:40', true],
       ['fab7 · codex', 'Waits for your input', 'Nov 27 16:10', true],
     ]);
     // What a click acts on: the agent, or the team's notice by its id.

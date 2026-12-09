@@ -1,8 +1,8 @@
 // The team's coach (card 20.6): its pane, where the person asks it for any
 // change to the team; beside it on a desktop, under it on a phone, what went
 // wrong since its last round, the change it proposes with Drop, Test and Save, and
-// every change it made with Undo. Opening the screen starts its round.
-import { useEffect, useState } from 'preact/hooks';
+// every change it made with Undo.
+import { useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import * as m from '../machine';
 import { back, go } from '../nav';
@@ -17,11 +17,6 @@ export function CoachScreen({ machine, project, weave, wide }: { machine: Machin
   const c = view ? coachOf(view, itemTitle(project), Date.now()) : null;
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const connected = m.link.value === 'connected';
-  // Opening the screen starts a round; why it could not is said here.
-  useEffect(() => {
-    if (connected) void m.weaveAct(project, 'coach', weave).then(setSaid);
-  }, [project, weave, connected]);
   const doing = async (key: string, act: string, id: string) => {
     setBusy(key);
     setSaid(null);

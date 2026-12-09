@@ -606,8 +606,9 @@ function gameView(): Record<string, any> {
     teamAgent('listener', 'Claude Code', 'working', [5]),
     teamAgent('designer', 'Claude Code', 'idle', []),
     teamAgent('critic', 'Codex', 'idle', []),
-    { ...teamAgent('coach', 'Claude Code', 'idle', []), role: 'coach' },
+    { ...teamAgent('coach', 'Claude Code', 'idle', []), role: 'coach', execution: { ...teamAgent('coach', 'Claude Code', 'idle', []).execution, effort: 'high' } },
   ];
+  const ago = (minutes: number) => Date.now() - minutes * 60_000;
   const done = (agent: string, copies = 1) => ({ agent, mark: 'done', copies });
   const working = (agent: string, copies = 1) => ({ agent, mark: 'working', copies });
   return {
@@ -637,10 +638,10 @@ function gameView(): Record<string, any> {
     },
     // Oldest first: WORK lists the newest first.
     items: {
-      ask_g2: { from: 'every', state: 'ready', said: 'ready, critic found nothing to send back', at: today(9, 0, 1), steps: [{ ask: 'ask_g2', agent: 'critic', pane: 6, state: 'reported', why: null, reply: null }] },
+      ask_g2: { from: 'every', state: 'ready', said: 'ready, critic found nothing to send back', at: today(9, 0, 1), ready_at: today(18, 2, 1), steps: [{ ask: 'ask_g2', agent: 'critic', pane: 6, state: 'reported', why: null, reply: null }] },
       ask_g4: { from: 'at', state: 'working', said: 'the patch is announced, not live; scout checks again at 15:00', at: today(8, 10), steps: [{ ask: 'ask_g4', agent: 'scout', pane: 2, state: 'reported', why: null, reply: null }] },
-      ask_g1: { from: 'every', state: 'working', said: 'three rivals shipped, one analyst each; pricer and listener alongside', at: today(9), steps: [{ ask: 'ask_g5', agent: 'analyst', pane: 3, state: 'delivered', why: null, reply: null }] },
-      ask_g3: { from: 'person', state: 'working', said: "scout finds the three rivals' current passes, then pricer compares", at: today(12, 40), steps: [{ ask: 'ask_g3', agent: 'scout', pane: 2, state: 'delivered', why: null, reply: null }] },
+      ask_g1: { from: 'every', state: 'working', said: 'three rivals shipped, one analyst each; pricer and listener alongside', at: today(9), steps: [{ ask: 'ask_g5', agent: 'analyst', pane: 3, state: 'delivered', sent_at: ago(12), why: null, reply: null }, { ask: 'ask_g6', agent: 'listener', pane: 5, state: 'delivered', sent_at: ago(8), why: null, reply: null }] },
+      ask_g3: { from: 'person', state: 'working', said: "scout finds the three rivals' current passes, then pricer compares", at: today(12, 40), steps: [{ ask: 'ask_g3', agent: 'scout', pane: 2, state: 'delivered', sent_at: ago(4), why: null, reply: null }] },
     },
     // Newest first, as the machine says them.
     work: [
@@ -826,7 +827,7 @@ const reviewSample = () => {
   const s = withTeams(() => {
     const v = gameView();
     const ready = (id: string, back: number, said: string) => {
-      v.items[id] = { from: 'every', state: 'ready', said, at: today(9, 0, back), steps: [{ ask: id, agent: 'critic', pane: 6, state: 'reported', reported_at: today(17, 40 + back, back), why: null, reply: null }] };
+      v.items[id] = { from: 'every', state: 'ready', said, at: today(9, 0, back), ready_at: today(17, 40 + back, back), steps: [{ ask: id, agent: 'critic', pane: 6, state: 'reported', reported_at: today(17, 40 + back, back), why: null, reply: null }] };
       v.work.push({ item: id, state: 'review', at_work: 0, needs: 0, stage: v.work[3].stage, next: null, wake: null });
     };
     ready('ask_g0', 2, 'Two features worth copying: a season-pass preview and a weekly free item. Prices compared for three rivals.');

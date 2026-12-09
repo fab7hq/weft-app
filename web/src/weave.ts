@@ -714,6 +714,30 @@ export function reviewsOf(view: View, title: (item: string) => string | null, re
   });
 }
 
+/** What a run changed in one repo: its lines added and removed, its files, and each file; a part that is zero is
+ * said as nothing. */
+export interface RepoChanges {
+  repo: string;
+  added: string;
+  removed: string;
+  files: string;
+  list: { path: string; added: string; removed: string }[];
+}
+
+/** A run's changes as the machine reads them (`read changes`), each repo that has files, the workspace's first. */
+export function changesOf(read: unknown): RepoChanges[] {
+  const plus = (n: unknown) => ((num(n) ?? 0) > 0 ? `+${num(n)}` : '');
+  const minus = (n: unknown) => ((num(n) ?? 0) > 0 ? `−${num(n)}` : '');
+  return list((read as View | null)?.repos).filter((r) => list(r?.files).length > 0).map((r) => {
+    const files = list(r.files);
+    return {
+      repo: s(r.repo), added: plus(r.total_added), removed: minus(r.total_removed),
+      files: files.length === 1 ? w('reads.one_file') : fill('reads.files', { n: String(files.length) }),
+      list: files.map((f) => ({ path: s(f?.path), added: plus(f?.added), removed: minus(f?.removed) })),
+    };
+  });
+}
+
 /** How a team's rows are drawn: where lane 0 is, a lane's width, a row's height, how far a fork or join bends, and
  * the left margin's least width. */
 export interface Geometry {

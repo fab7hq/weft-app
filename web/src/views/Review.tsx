@@ -9,7 +9,7 @@ import type { EvalDetail } from '../evalview';
 import * as m from '../machine';
 import { back, go, swap } from '../nav';
 import { questionsRead, sealMessage } from '../seal';
-import { type Review, reviewsOf, titleOf } from '../weave';
+import { type Review, changesOf, reviewsOf, titleOf } from '../weave';
 import { fill, w } from '../words';
 import { act } from './Asked';
 import { evalWork, sealWork } from './Bar';
@@ -42,6 +42,41 @@ function EvalFound({ machine, project, eval: id }: { machine: string; project: s
       </span>
       <button type="button" class="review-link" onClick={() => go({ name: 'eval', machine, project, eval: id })}>{w('team.eval_view')}</button>
     </div>
+  );
+}
+
+/** CHANGES: what the run changed in each repo, the workspace's first; nothing while it is read, nor for a repo with
+ * no files. */
+function ChangesPart({ project, unit }: { project: string; unit: string }) {
+  const repos = changesOf(useRead<unknown>({ project, unit }, 'changes').got);
+  if (repos.length === 0) return null;
+  const lines = (added: string, removed: string) => (
+    <>
+      {added && <span class="good">{added}</span>}
+      {added && removed && ' '}
+      {removed && <span class="needs">{removed}</span>}
+    </>
+  );
+  return (
+    <>
+      <div class="review-label">{w('team.changes')}</div>
+      <div class="review-box review-changes">
+        {repos.map((r) => (
+          <div key={r.repo} class="review-repo">
+            <span class="review-file">
+              <b>{r.repo}</b>
+              <span class="review-lines">{lines(r.added, r.removed)}{` · ${r.files}`}</span>
+            </span>
+            {r.list.map((f) => (
+              <span key={f.path} class="review-file">
+                <span class="review-path">{f.path}</span>
+                <span class="review-lines">{lines(f.added, f.removed)}</span>
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -110,6 +145,7 @@ export function ReviewScreen({ machine, project, weave, unit, wide }: { machine:
           <span class="review-by">{r.by}</span>
         </span>
       </div>
+      <ChangesPart key={`${r.item} changes`} project={project} unit={r.item} />
       <EvalPart key={r.item} machine={machine.id} project={project} unit={r.item} />
     </>
   );

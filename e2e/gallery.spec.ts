@@ -2272,11 +2272,16 @@ const SCREENS: Screen[] = [
     await tall(at, at.wide ? 754 : 760);
     at.machine.onRead = (m) => (m.what === 'work' ? { type: 'ok', req: m.req, work: { steps: m.unit === 'ask_g0' ? [{ step: 'eval', eval: 'evl_28' }] : [] } }
       : m.what === 'eval' ? { type: 'ok', req: m.req, eval: { eval: 'evl_28', n: 1, judging: false, report: { faults: 1, cannot_settle: 0, declared: 0, against_decisions: 0 }, judged_by: null, at: today(18, 10, 2), headline: null, items: [{ key: 'a', kind: 'look', text: "a rival's price has no source" }, ...['b', 'c', 'd', 'e'].map((key) => ({ key, kind: 'settled', text: key }))], questions: 0, checks: [], asks: [], sealed: null, seal: null } }
+      : m.what === 'changes' && m.unit === 'ask_g0' ? { type: 'ok', req: m.req, changes: { repos: [{ repo: 'game-notes', total_added: 142, total_removed: 8, files: [
+        { path: 'features/2026-11-28.md', status: 'added', added: 96, removed: 0 },
+        { path: 'prices/rivals.csv', status: 'modified', added: 38, removed: 8 },
+        { path: 'sources.md', status: 'modified', added: 8, removed: 0 },
+      ] }] } }
       : null);
     await teamOpen(at, 'game research');
     await button(at, 'Review').click();
     await at.page.getByRole('button', { name: /Round · Nov 28/ }).click();
-    await expect(at.page.getByText('read', { exact: false }).last()).toBeVisible();
+    await expect(at.page.getByText('prices/rivals.csv')).toBeVisible();
   } })),
   ...(['M20.9', 'D20.9'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [deliveryView()]), run: async (at) => {
     await tall(at, at.wide ? 800 : 803);

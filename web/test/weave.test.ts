@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   PAGE, PANEL, type Team, type View, agentOfPane, byTeam, coachOf, linesOf, makeVerb, makingOf, needsYou, paneOfAgent, roundOf, summaryOf, teamOf, teamOfAgent, teamOfPane, teamPaneName,
-  reviewsOf, teamRow, teamWork, teamsAsking, withWeave,
+  changesOf, reviewsOf, teamRow, teamWork, teamsAsking, withWeave,
 } from '../src/weave';
 import { use } from '../src/words';
 
@@ -629,6 +629,31 @@ describe('to review', () => {
     // No Eval yet: nothing to seal at once.
     const none = reviewsOf(waiting(), titles, () => null, NOW, 0);
     expect(none.map((r) => [r.found, r.clean])).toEqual([[null, false], [null, false]]);
+  });
+});
+
+describe("a run's changes", () => {
+  it('says each repo with files, the workspace first: its lines added and removed and its files, then each file', () => {
+    const repos = changesOf({ repos: [
+      { repo: 'game-notes', total_added: 142, total_removed: 8, files: [
+        { path: 'features/2026-11-28.md', status: 'added', added: 96, removed: 0 },
+        { path: 'prices/rivals.csv', status: 'modified', added: 38, removed: 8 },
+        { path: 'old.md', status: 'deleted', added: 0, removed: 0 },
+      ] },
+      { repo: 'site', total_added: 0, total_removed: 0, files: [] },
+      { repo: 'tools', total_added: 0, total_removed: 3, files: [{ path: 'a.sh', status: 'modified', added: 0, removed: 3 }] },
+    ] });
+    expect(repos).toEqual([
+      { repo: 'game-notes', added: '+142', removed: '−8', files: '3 files', list: [
+        { path: 'features/2026-11-28.md', added: '+96', removed: '' },
+        { path: 'prices/rivals.csv', added: '+38', removed: '−8' },
+        { path: 'old.md', added: '', removed: '' },
+      ] },
+      { repo: 'tools', added: '', removed: '−3', files: '1 file', list: [{ path: 'a.sh', added: '', removed: '−3' }] },
+    ]);
+    // Nothing read yet, or nothing changed.
+    expect(changesOf(null)).toEqual([]);
+    expect(changesOf({ repos: 'x' })).toEqual([]);
   });
 });
 

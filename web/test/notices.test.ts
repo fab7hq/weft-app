@@ -64,7 +64,7 @@ describe('the bell', () => {
     ];
     const list = noticesOf(agents, weaves(), (a) => (a === 'w-0' ? 'fix login' : null), () => (item) => TITLES[item] ?? null, NOW, 0);
     expect(list.map((n) => [n.where, n.title, n.when, n.read])).toEqual([
-      ['game research · coach', 'Two changes undone: the coach no longer changes the team on its own', '11:50', false],
+      ['game research · coach', 'Two changes undone: it no longer coaches on its own', '11:50', false],
       ['weft · claude · fix login', 'Waits for your input', '11:44', false],
       ['delivery · builder', 'Next step waits for your yes', '11:40', false],
       ['delivery · reviewer', 'Its step failed: the team is held', '11:35', false],

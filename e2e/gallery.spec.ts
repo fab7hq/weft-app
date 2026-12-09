@@ -735,6 +735,30 @@ function healingView(): Record<string, any> {
   ];
   return v;
 }
+/** 20.7: game research held: one analyst's step failed, listener's agent app asks, Battle-pass prices held behind
+ * them, the patch notes pending, a round waiting for review; delivery stopping. */
+function heldView(): Record<string, any> {
+  const v = gameView();
+  v.held = true;
+  v.agents[0].state = 'idle';
+  v.agents[1].state = 'idle';
+  v.rows.rows[0] = { ...v.rows.rows[0], mark: null, items: [] };
+  v.rows.rows[1] = { ...v.rows.rows[1], mark: 'idle', at_work: 0, items: [] };
+  v.rows.rows[2] = { ...v.rows.rows[2], mark: 'needs_you', at_work: 0 };
+  v.rows.rows[5] = { ...v.rows.rows[5], queued: [{ item: 'ask_g1', why: 'held', after: [] }] };
+  v.items.ask_g1.steps = [
+    { ask: 'ask_g5', agent: 'analyst', pane: 3, state: 'failed', cause: 'API error 529, overloaded', sent_at: today(12, 19), why: null, reply: null },
+    { ask: 'ask_g6', agent: 'listener', pane: 5, state: 'delivered', sent_at: today(12, 26), why: null, reply: null },
+  ];
+  v.items.ask_g3.steps[0].state = 'reported';
+  v.work[0] = { ...v.work[0], state: 'held', at_work: 0, stage: [[{ agent: 'scout', mark: 'done', copies: 1 }]], next: { agent: 'pricer', after: [], why: 'held' } };
+  v.work[1] = { ...v.work[1], state: 'held', at_work: 0, needs: 2, stage: [[{ agent: 'scout', mark: 'done', copies: 1 }], [{ agent: 'analyst', mark: 'done', copies: 2 }, { agent: 'analyst', mark: 'failed', copies: 1 }, { agent: 'pricer', mark: 'done', copies: 1 }, { agent: 'listener', mark: 'working', copies: 1 }]], next: { agent: 'designer', after: [], why: 'held' } };
+  v.cards = [
+    { id: 'game-research/c-11', kind: 'asks_you', agent: 'listener', item: 'ask_g1', pane: 5, text: 'Allow it to fetch the store pages?', at: today(12, 34) },
+    { id: 'game-research/c-10', kind: 'failed', item: 'ask_g1', step: 'ask_g5', pane: 3, why: 'exited', at: today(12, 31) },
+  ];
+  return v;
+}
 const RESEARCH_VIEW = { weave: 'research', running: false, team: { does: 'Answers from sources', on: [] }, agents: [], rows: { rows: [], edges: [], lanes: 1 }, items: {}, staged: [], cards: [], files: [], problems: [], making: null };
 /** 20.8: one agent, no lead, its decisions in WORK; its Eval runs on its own. */
 function notesView(): Record<string, any> {
@@ -2288,9 +2312,12 @@ const SCREENS: Screen[] = [
     await makeTeamAt(at, 'round');
   } })),
   ...(['M20.10', 'D20.10'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [deliveryView(), draftView()]), run: (at) => teamOpen(at, 'game research') })),
-  ...(['M20.7', 'D20.7'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [healingView(), RESEARCH_VIEW]), run: async (at) => {
-    await tall(at, at.wide ? 960 : 1460);
-    await teamOpen(at, 'delivery');
+  ...(['M20.7', 'D20.7'] as const).map((id): Screen => ({ ids: [id], sample: () => {
+    const s = withTeams(() => [heldView(), { ...deliveryView(), stopping: true }], GAME_UNITS)();
+    return { ...s, agents: s.agents.map((a) => ({ ...a, read: true })) };
+  }, run: async (at) => {
+    await tall(at, at.wide ? 1080 : 1460);
+    await teamOpen(at, 'game research');
   } })),
   ...(['M20.12', 'D20.12'] as const).map((id): Screen => ({ ids: [id], sample: noticesSample, run: async (at) => {
     await tall(at, at.wide ? 640 : 720);

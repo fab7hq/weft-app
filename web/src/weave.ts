@@ -191,6 +191,12 @@ export function when(every: string): string {
   }
 }
 
+/** Its day alone, as the coach's screen says when: `Today`, `Yesterday`, `Nov 28`. */
+function dayOf(at: number, now: number, offset: number): string {
+  const said = dayTime(at, now, offset);
+  return said.slice(0, said.lastIndexOf(' ')) || said;
+}
+
 /** How long since `from`, short: `4m`, `3h`, `2d`. */
 function lasted(from: number, now: number): string {
   const m = Math.max(0, Math.floor((now - from) / 60_000));
@@ -297,7 +303,7 @@ function coachState(view: View): 'proposing' | 'coaching' | null {
 
 /** A run's stage line, and a phone's, from the machine's groups: each step with its mark and its copies, then what
  * comes next, its Eval waiting, or what it waits on its own for. */
-function stageOf(groups: View[][], next: View | null, review: boolean, wake: string): [Seg[][], Seg[][]] {
+function stageOf(groups: View[][], next: View | null, review: boolean, wake: string, held = false): [Seg[][], Seg[][]] {
   const entry = (e: View): Seg & { done: number } => {
     const copies = num(e.copies) ?? 1;
     const [mark, tone]: [string, Tone] = e.mark === 'working' ? ['●', 'teal'] : e.mark === 'failed' ? ['■', 'amber'] : ['✓', 'muted'];
@@ -306,7 +312,7 @@ function stageOf(groups: View[][], next: View | null, review: boolean, wake: str
   const sent = groups.map((g) => list(g).map(entry));
   const after = next ? list(next.after).map(s) : [];
   const tail = (phone: boolean): Seg[][] =>
-    next ? [[{ text: `${s(next.agent)} ◌${after.length ? (phone ? '' : ` ${fill('team.after_agent', { agent: after.join(', ') })}`) : ` ${w('team.next')}`}`, tone: 'muted' }]]
+    next ? [[{ text: `${s(next.agent)} ◌${held ? ` ${w('team.held')}` : after.length ? (phone ? '' : ` ${fill('team.after_agent', { agent: after.join(', ') })}`) : ` ${w('team.next')}`}`, tone: 'muted' }]]
     : review ? [[{ text: `${w('act.eval')} ■`, tone: 'amber' }]]
     : wake ? [[{ text: wake, tone: 'muted' }]]
     : [];
@@ -436,8 +442,11 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
   // The rows, as the machine laid them out.
   const agents = list(view.agents);
   const unproven = cards.filter((c) => c.kind === 'unproven' || c.kind === 'not_the_ask').map(agentOf);
+  const failed = cards.filter((c) => c.kind === 'failed').map(agentOf);
   // A needing agent's own state, as its row says it.
   const needWord = (agent: string) => () => {
+    const n = failed.filter((a) => a === agent).length;
+    if (n > 0) return fill('team.n_failed', { n: String(n) });
     if (unproven.includes(agent)) return w('team.may_not_have');
     switch (agents.find((a) => a.name === agent)?.state) {
       case 'stopped_twice':
@@ -483,7 +492,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
       // The coach takes no steps: it changes the team, after the Seal.
       const last = list(view.coach?.changes).map((c) => num(c.at) ?? 0).sort((a, b) => b - a)[0];
       const state: TeamRow['state'] = coach ? { said: `● ${w(`team.${coach}`)}`, tone: 'teal' } : running ? stateOf(r.mark === 'needs_you' ? r.mark : 'idle', needWord(agent)) : null;
-      return { ...base, name: agent, app: withEffort(view, agent, app), note: '', on: last ? fill('team.coach_last', { when: time(last) }) : '', state, dot: coach ? 'working' : 'ring', faint: base.missing };
+      return { ...base, name: agent, app: withEffort(view, agent, app), note: '', on: last ? fill('team.coach_last', { when: dayOf(last, now, offset) }) : '', state, dot: coach ? 'working' : 'ring', faint: base.missing };
     }
     const atWork = num(r.at_work) ?? 0;
     const queued = list(r.queued);
@@ -495,11 +504,9 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const waits = queued[0];
     if (kind === 'lead') {
       const note = decided ? fill('team.decided', { said: decided }) : w(hasSteps ? 'team.hands_out' : 'team.picks');
-      // Its dot only once it has a state: a draft's lead has none.
-      const dot: Dot = r.mark === 'working' || r.mark === 'reported' || r.mark === 'needs_you' ? r.mark : state ? 'ring' : null;
-      // While it works, it decides what comes next.
-      const said: TeamRow['state'] = r.mark === 'working' ? { said: `● ${w('team.deciding')}`, tone: 'teal' } : state;
-      return { ...base, name: agent, app, note, on: titles(r.items), state: said, dot, faint: base.missing };
+      // While it works, it decides what comes next; between, it is idle while its team runs. It takes no steps: no dot.
+      const said: TeamRow['state'] = r.mark === 'working' ? { said: `● ${w('team.deciding')}`, tone: 'teal' } : state ?? (ends ? stateOf('idle', needWord(agent)) : null);
+      return { ...base, name: agent, app, note, on: titles(r.items), state: said, dot: null, faint: base.missing };
     }
     // At work: how long, the longest; queued: on what, after whom.
     const since = state?.tone === 'teal' ? atWorkSince(list(r.items).map((id) => view.items?.[s(id)]), agent) : null;
@@ -548,7 +555,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
       : fill('team.agent_said', { agent: one ?? (last ? s(last.agent) : ''), said: decidedOf });
     const learned = s(i.learned).trim() ? fill('team.learned', { what: s(i.learned).trim() }) : null;
     const wakeText = wake !== null ? s(list(view.wakes).find((k) => k?.item === id && k.at === wake)?.text) : '';
-    const [stage, phone] = stageOf(list(x.stage), x.next ?? null, x.state === 'review', wakeText);
+    const [stage, phone] = stageOf(list(x.stage), x.next ?? null, x.state === 'review', wakeText, x.state === 'held' || x.next?.why === 'held');
     return {
       item: id, title: titleOfItem(id), status, tone, stage, phone,
       said: [said, learned].filter(Boolean).join(' · ') || null, when: time(i.at), review: x.state === 'review',
@@ -638,7 +645,7 @@ export function coachOf(view: View, title: (item: string) => string | null, now:
   const c: View = view.coach ?? {};
   const row = list(view.rows?.rows).find((r) => r.kind === 'coach') ?? {};
   const name = s(row.agent) || s(list(view.agents).find((a) => a.role === 'coach')?.name) || 'coach';
-  const time = (at: unknown) => (num(at) ? dayTime(num(at)!, now, offset) : '');
+  const time = (at: unknown) => (num(at) ? dayOf(num(at)!, now, offset) : '');
   const since = num(c.round === true ? c.reads_from : c.at) ?? 0;
   const wrong: Wrong[] = list(view.went_wrong).map((g) => {
     const newest = [...list(g.cases)].sort((a, b) => (num(b.at) ?? 0) - (num(a.at) ?? 0))[0] ?? {};
@@ -650,7 +657,7 @@ export function coachOf(view: View, title: (item: string) => string | null, now:
       item,
     };
   });
-  const issues: Wrong[] = list(c.issues).map((x) => ({ title: fill('team.weft_issue', { text: s(x.text) }), about: time(x.at), count: null, item: null }));
+  const issues: Wrong[] = list(c.issues).map((x) => ({ title: fill('team.weft_issue', { text: s(x.text) }), about: num(x.at) ? dayTime(num(x.at)!, now, offset) : '', count: null, item: null }));
   const card = list(view.cards).find((x) => x?.kind === 'proposal');
   const changes: Change[] = [...list(c.changes)].sort((a, b) => (num(b.at) ?? 0) - (num(a.at) ?? 0)).map((x) => {
     const before: Record<string, number> = x.before ?? {};
@@ -666,7 +673,7 @@ export function coachOf(view: View, title: (item: string) => string | null, now:
     about: [name, withEffort(view, name, s(row.app)), w('team.coach_about')].filter(Boolean).join(' · '),
     pane: num(c.pane) ?? num(row.pane),
     state: coachState(view),
-    since: since > 0 ? fill('team.went_wrong_since', { when: time(since) }) : w('team.went_wrong'),
+    since: since > 0 ? fill('team.went_wrong_since', { when: time(since).toUpperCase() }) : w('team.went_wrong'),
     wrong: [...wrong, ...issues],
     proposal: card ? { id: s(card.id), line: s(card.line), files: list(card.files).map(s), testing: card.testing === true } : null,
     changes,

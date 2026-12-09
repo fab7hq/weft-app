@@ -243,7 +243,7 @@ describe('a team', () => {
       { id: 'delivery/c-13', kind: 'coach_failed', text: 'agents/lead.md does not read', at: at(30, 11, 40) },
     ];
     expect(teamAt(view).asks.map((n) => [n.title, n.about, n.act, n.dismiss, n.who, n.under])).toEqual([
-      ['Two changes undone: the coach no longer changes the team on its own', '', 'coach', true, 'mentor', null],
+      ['Two changes undone: it no longer coaches on its own', '', 'coach', true, 'mentor', null],
       ["The coach's change did not read, twice", 'agents/lead.md does not read', 'coach', true, 'mentor', null],
     ]);
     expect(needsYou(view)).toBe(2);
@@ -281,6 +281,13 @@ describe('a team', () => {
     ]);
     // Two that need you, and one run waiting for review.
     expect(teamRow(view)).toMatchObject({ shape: '■', tone: 'amber', said: '■ 3' });
+    // The agent whose step failed says so in its row; what a held work does next waits, held.
+    view.rows.rows[1].mark = 'needs_you';
+    expect(teamAt(view).rows[1].state?.said).toBe('■ 1 failed');
+    expect(teamAt(view).work[0].stage.at(-1)).toEqual([{ text: 'reviewer ◌ held', tone: 'muted' }]);
+    // Between its turns, the lead of a running team is idle, with no dot.
+    view.rows.rows[0].mark = null;
+    expect([teamAt(view).rows[0].state?.said, teamAt(view).rows[0].dot]).toEqual(['○ idle', null]);
   });
 
   it('says a work waits for a wake: pending until its soonest, unless something needs you', () => {
@@ -377,7 +384,7 @@ describe("a team's rows", () => {
   it('says each row as the machine laid it out: its app line, its note and its state', () => {
     const team = teamAt(delivery());
     expect(team.rows.map((r) => [r.kind, r.name, r.app, r.note, r.dot, r.pane])).toEqual([
-      ['lead', 'lead', 'Claude Code', 'hands out each step', 'working', 1],
+      ['lead', 'lead', 'Claude Code', 'hands out each step', null, 1],
       ['step', 'builder', 'Claude Code', '', 'working', 3],
       ['step', 'reviewer', 'Codex', 'findings back to builder', 'ring', null],
       ['step', 'promoter', 'Claude Code', '', 'needs_you', null],
@@ -459,7 +466,7 @@ describe("a team's rows", () => {
     view.coach = { pane: 7, round: false, changes: [{ commit: 'a1', line: 'x', at: at(28, 10) }, { commit: 'b2', line: 'y', at: at(29, 10) }] };
     view.cards = view.cards.filter((c: View) => c.kind !== 'proposal');
     const team = teamAt(view);
-    expect(team.rows.at(-1)).toMatchObject({ kind: 'coach', name: 'coach', app: 'Claude Code · effort high', on: 'last change Yesterday 10:00', state: { said: '○ idle' }, dot: 'ring', pane: 7 });
+    expect(team.rows.at(-1)).toMatchObject({ kind: 'coach', name: 'coach', app: 'Claude Code · effort high', on: 'last change Yesterday', state: { said: '○ idle' }, dot: 'ring', pane: 7 });
     expect(team.edges.at(-1)).toEqual({ from: 5, to: 6, back: false, dashed: true });
     view.coach.round = true;
     expect(teamAt(view).rows.at(-1)?.state?.said).toBe('● coaching');
@@ -570,7 +577,7 @@ describe("the coach's screen", () => {
 
   it('says what went wrong since its last round, the largest first, and the defects only Weft can fix', () => {
     const c = coachAt(coached());
-    expect([c.name, c.about, c.pane, c.since]).toEqual(['coach', 'coach · Claude Code · effort high · learns from what went wrong and your Seals', 7, 'WHAT WENT WRONG · SINCE Nov 28 10:00']);
+    expect([c.name, c.about, c.pane, c.since]).toEqual(['coach', 'coach · Claude Code · effort high · learns from what went wrong and your Seals', 7, 'WHAT WENT WRONG · SINCE NOV 28']);
     // Named by its newest case: its words, else its run's title.
     expect(c.wrong).toEqual([
       { title: 'critic sent back', about: 'a price with no source', count: 3, item: 'ask_1' },
@@ -592,9 +599,9 @@ describe("the coach's screen", () => {
     tested.cards.find((x: View) => x.kind === 'proposal').testing = true;
     expect(coachAt(tested).proposal?.testing).toBe(true);
     expect(c.changes).toEqual([
-      { commit: 'c3', line: 'analyst reads the patch notes first', about: 'Nov 28 10:00 · stalls since: 4 → 1', undone: false },
-      { commit: 'c2', line: 'critic checks one rival at a time', about: 'Nov 25 10:00 · send-backs since: 5 → 2', undone: false },
-      { commit: 'c1', line: 'listener reads Discord too', about: 'Nov 22 10:00 · undone Nov 24 10:00', undone: true },
+      { commit: 'c3', line: 'analyst reads the patch notes first', about: 'Nov 28 · stalls since: 4 → 1', undone: false },
+      { commit: 'c2', line: 'critic checks one rival at a time', about: 'Nov 25 · send-backs since: 5 → 2', undone: false },
+      { commit: 'c1', line: 'listener reads Discord too', about: 'Nov 22 · undone Nov 24', undone: true },
     ]);
     const none = coached();
     none.cards = [];

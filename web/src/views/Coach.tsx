@@ -1,6 +1,6 @@
 // The team's coach (card 20.6): its pane, where the person asks it for any
 // change to the team; beside it on a desktop, under it on a phone, what went
-// wrong since its last round, the change it proposes with Drop and Save, and
+// wrong since its last round, the change it proposes with Drop, Test and Save, and
 // every change it made with Undo. Opening the screen starts its round.
 import { useEffect, useState } from 'preact/hooks';
 import type { Machine } from '../api';
@@ -32,8 +32,8 @@ export function CoachScreen({ machine, project, weave, wide }: { machine: Machin
   const agent = c?.pane != null ? agentOfPane(m.agents.value, project, c.pane) : null;
   const title = titleOf(weave);
   const state = c?.state && <span class="team-standing good">{`● ${w(`team.${c.state}`)}`}</span>;
-  const btn = (key: string, label: string, act: string, id: string, primary = false) => (
-    <button type="button" class={primary ? 'team-btn team-btn--go' : 'team-btn'} aria-busy={busy === key || undefined} onClick={() => void doing(key, act, id)}>{label}</button>
+  const btn = (key: string, label: string, act: string, id: string, primary = false, off = false) => (
+    <button type="button" class={`${primary ? 'team-btn team-btn--go' : 'team-btn'}${off ? ' team-btn--off' : ''}`} aria-busy={busy === key || undefined} onClick={() => !off && void doing(key, act, id)}>{label}</button>
   );
   const side = c && (
     <div class="coach-side">
@@ -56,6 +56,7 @@ export function CoachScreen({ machine, project, weave, wide }: { machine: Machin
             {c.proposal.files.length > 0 && <span class="coach-files">{c.proposal.files.join(' · ')}</span>}
             <div class="coach-acts">
               {btn('drop', w('team.drop'), 'drop_proposal', c.proposal.id)}
+              {btn('test', w(c.proposal.testing ? 'team.testing_button' : 'team.test'), 'test_proposal', c.proposal.id, false, c.proposal.testing)}
               {btn('save', w('team.save'), 'accept', c.proposal.id, true)}
             </div>
           </div>

@@ -599,7 +599,8 @@ export interface CoachScreen {
   since: string;
   wrong: Wrong[];
   /** The change waiting for Save, in the team's words, and the files it touches. */
-  proposal: { id: string; line: string; files: string[] } | null;
+  /** Its change, `testing` while a test round of it runs. */
+  proposal: { id: string; line: string; files: string[]; testing: boolean } | null;
   /** Newest first. */
   changes: Change[];
 }
@@ -640,7 +641,7 @@ export function coachOf(view: View, title: (item: string) => string | null, now:
     state: coachState(view),
     since: since > 0 ? fill('team.went_wrong_since', { when: time(since) }) : w('team.went_wrong'),
     wrong: [...wrong, ...issues],
-    proposal: card ? { id: s(card.id), line: s(card.line), files: list(card.files).map(s) } : null,
+    proposal: card ? { id: s(card.id), line: s(card.line), files: list(card.files).map(s), testing: card.testing === true } : null,
     changes,
   };
 }

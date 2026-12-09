@@ -568,8 +568,12 @@ describe("the coach's screen", () => {
 
   it('says its proposed change, and every change newest first with what it did since; an undone one says so', () => {
     const c = coachAt(coached());
-    expect(c.proposal).toEqual({ id: 'delivery/c-8', line: 'builder runs the tests before it hands back', files: ['agents/builder.md'] });
+    expect(c.proposal).toEqual({ id: 'delivery/c-8', line: 'builder runs the tests before it hands back', files: ['agents/builder.md'], testing: false });
     expect(c.state).toBe('proposing');
+    // While its test round runs.
+    const tested = coached();
+    tested.cards.find((x: View) => x.kind === 'proposal').testing = true;
+    expect(coachAt(tested).proposal?.testing).toBe(true);
     expect(c.changes).toEqual([
       { commit: 'c3', line: 'analyst reads the patch notes first', about: 'Nov 28 10:00 · stalls since: 4 → 1', undone: false },
       { commit: 'c2', line: 'critic checks one rival at a time', about: 'Nov 25 10:00 · send-backs since: 5 → 2', undone: false },

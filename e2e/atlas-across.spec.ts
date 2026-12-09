@@ -49,6 +49,24 @@ test.describe('desktop', () => {
     await expect(names(page)).toHaveText(['■weft · claude', '●weft · codex', '●weft · codex']);
     await machine.close();
   });
+
+  test('a tab\'s right click opens a browser\'s tab menu: close it, the others, or those to its right', async ({ page, context }) => {
+    const machine = await opened(page, context);
+    const menu = page.getByRole('menu');
+    await names(page).nth(1).click({ button: 'right' });
+    await expect(menu.getByRole('menuitem')).toHaveText(['Close tab', 'Close other tabs', 'Close tabs to the right']);
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await names(page).nth(1).click({ button: 'right' });
+    await menu.getByRole('menuitem', { name: 'Close tabs to the right' }).click();
+    await expect(menu).toHaveCount(0);
+    await expect(names(page)).toHaveText(['■weft · claude', '●weft · codex']);
+    await names(page).nth(1).click({ button: 'right' });
+    await expect(menu.getByRole('menuitem')).toHaveText(['Close tab', 'Close other tabs']);
+    await menu.getByRole('menuitem', { name: 'Close other tabs' }).click();
+    await expect(names(page)).toHaveText(['●weft · codex']);
+    await machine.close();
+  });
 });
 
 test.describe('phone', () => {

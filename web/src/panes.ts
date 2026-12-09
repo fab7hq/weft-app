@@ -118,6 +118,14 @@ export function hideTab(machine: string, agent: string): void {
   if (v?.name === 'agent' && v.agent === agent) swap({ name: 'tree', machine });
 }
 
+/** Hide several tabs at once, as a tab's menu does: each runs on. */
+export function hideTabs(machine: string, agents: string[]): void {
+  if (agents.length === 0) return;
+  change(machine, (l) => agents.reduce(L.hide, l));
+  const v = here();
+  if (v?.name === 'agent' && agents.includes(v.agent)) swap({ name: 'tree', machine });
+}
+
 /** Open an agent, in the pane that holds it. */
 export function show(machine: string, agent: string): void {
   const v = here();

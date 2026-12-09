@@ -10,6 +10,7 @@ import * as m from '../machine';
 import { back, go, here, swap, type View } from '../nav';
 import { type Notice, noticesOf } from '../notices';
 import { w } from '../words';
+import { selectAgent } from './Tree';
 import { itemTitle } from './Weave';
 
 /** A tablet or a desktop: Notifications open under the bell. */
@@ -93,6 +94,8 @@ function openNotice(machine: string, n: Notice, wide: boolean): void {
   const same = n.kind === 'team' && v?.name === 'team' && v.project === n.project && v.weave === n.weave;
   if (!wide || same) swap(to);
   else go(to);
+  // Its row selected, even when it was already in front.
+  if (n.kind === 'agent') selectAgent(n.agent);
 }
 
 /** Mark everything read, saying why it could not be. */

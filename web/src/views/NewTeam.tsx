@@ -1,5 +1,5 @@
-// New team and Change (cards 20.4–20.6): pick the agent that makes the team,
-// or changes it, with the person; it opens in its own pane with the weave
+// New team and Change of a draft (cards 20.4, 20.5): pick the agent that makes
+// the team, or changes it, with the person; it opens in its own pane with the weave
 // skill, as Start an agent opens one. Beside that pane (a desktop) or under
 // it (a phone): the team's rows as its folder now reads, or its test round
 // live, the files changed, and Test and Save once the team reads.
@@ -163,7 +163,7 @@ function MakingTeam({ machine, project, making, wide }: { machine: string; proje
   );
 }
 
-/** Beside the pane, on a desktop (20.5, 20.6, 20.9). */
+/** Beside the pane, on a desktop (20.5, 20.9). */
 export function MakingSide({ machine, project, making }: { machine: string; project: string; making: Making }) {
   return (
     <aside class="making-side team-page--wide" aria-label={w('team.team_label')}>
@@ -173,7 +173,7 @@ export function MakingSide({ machine, project, making }: { machine: string; proj
   );
 }
 
-/** Under the pane, on a phone (20.5, 20.6, 20.9): the team in one line, or its test round, opened by a tap; then Test and Save. */
+/** Under the pane, on a phone (20.5, 20.9): the team in one line, or its test round, opened by a tap; then Test and Save. */
 export function MakingUnder({ machine, project, making }: { machine: string; project: string; making: Making }) {
   const [open, setOpen] = useState(false);
   const team = making.view ? teamOf(making.view, itemTitle(project), Date.now()) : null;

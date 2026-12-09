@@ -27,6 +27,8 @@ import { FileSheet } from './views/FileSheet';
 import { TeamScreen, TeamSettings } from './views/Weave';
 import { NoticesPage } from './views/Notices';
 import { NewTeamScreen } from './views/NewTeam';
+import { CoachScreen } from './views/Coach';
+import { ReviewScreen } from './views/Review';
 
 /** What the app knows about who is here and their machines. */
 type Account =
@@ -223,6 +225,8 @@ export function App() {
     case 'eval':
     case 'start':
     case 'team':
+    case 'coach':
+    case 'review':
     case 'new_team': {
       const m = a.machines.find((x) => x.id === view.machine);
       if (!m) return <Machines list={a.machines} wide={wide.value} onRemoved={removed} />;
@@ -242,6 +246,8 @@ export function App() {
         : view.name === 'agent' ? <Agent machine={m} agent={view.agent} />
         : view.name === 'team' ? <TeamScreen key={`${view.project} ${view.weave}`} machine={m} project={view.project} weave={view.weave} at={view.at} wide={false} />
         : view.name === 'new_team' ? <NewTeamScreen key={`${view.project} ${view.weave ?? ''}`} machine={m} project={view.project} weave={view.weave} wide={false} />
+        : view.name === 'coach' ? <CoachScreen key={`${view.project} ${view.weave}`} machine={m} project={view.project} weave={view.weave} wide={false} />
+        : view.name === 'review' ? <ReviewScreen key={`${view.project} ${view.weave}`} machine={m} project={view.project} weave={view.weave} unit={view.unit} wide={false} />
         : <TreePage machine={m} />;
       return (
         <>

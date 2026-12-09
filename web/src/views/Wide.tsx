@@ -25,6 +25,8 @@ import { LayoutMenu, TabName, Tabs, dropped, tabTitle } from './Tabs';
 import { ViewSwitch } from './Conversation';
 import { TeamScreen } from './Weave';
 import { NewTeamScreen } from './NewTeam';
+import { CoachScreen } from './Coach';
+import { ReviewScreen } from './Review';
 
 /** Whether the list of agents and works is shown (D15.1) or hidden (D15.7): kept per browser. */
 const LIST = 'weft.list';
@@ -191,7 +193,8 @@ export function Wide({ login, machine, agent, starting = null, view }: { login: 
       </div>
       <Strips machine={machine} />
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
-        {(listShown.value || agent === null) && (
+        {/* To review takes the list's place. */}
+        {(listShown.value || agent === null) && view.name !== 'review' && (
           <nav aria-label="Work" class="tree-side">
             <TreeList machine={machine} wide onAgent={(a) => show(machine.id, a)} />
           </nav>
@@ -205,14 +208,16 @@ export function Wide({ login, machine, agent, starting = null, view }: { login: 
           : view.name === 'session' ? <SessionDetails key={view.session} machine={machine} project={view.project} session={view.session} wide />
           : view.name === 'team' ? <TeamScreen key={`${view.project} ${view.weave}`} machine={machine} project={view.project} weave={view.weave} at={view.at} wide />
           : view.name === 'new_team' ? <NewTeamScreen key={`${view.project} ${view.weave ?? ''}`} machine={machine} project={view.project} weave={view.weave} wide />
+          : view.name === 'coach' ? <CoachScreen key={`${view.project} ${view.weave}`} machine={machine} project={view.project} weave={view.weave} wide />
+          : view.name === 'review' ? <ReviewScreen key={`${view.project} ${view.weave}`} machine={machine} project={view.project} weave={view.weave} unit={view.unit} wide />
           : starting !== null ? <StartPanel machine={machine} harness={starting} project={view.name === 'start' ? view.project : undefined} /> : agent ? <Agents machine={machine} open={agent} /> : <Woven machine={machine} />}
           {/* One message row, for the agent in front (D15.1); another agent in front gets its own box. */}
           {inFront && m.agents.value.some((x) => x.agent === inFront && x.running) && <MessageRow key={inFront} agent={inFront} wide />}
           <AskDock />
         </main>
       </div>
-      {/* A team's page has no Ask · Eval · Seal bar: Eval and Seal are never one agent's. */}
-      {view.name !== 'team' && <TreeBar machine={machine} wide />}
+      {/* A team's pages have no Ask · Eval · Seal bar: Eval and Seal are never one agent's. */}
+      {view.name !== 'team' && view.name !== 'coach' && view.name !== 'review' && <TreeBar machine={machine} wide />}
     </div>
   );
 }

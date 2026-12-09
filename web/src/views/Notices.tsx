@@ -1,7 +1,8 @@
 // The bell, at the header's right: grey while nothing is unread, amber with how
 // many while anything is. A click opens Notifications: under the bell on a
 // desktop, filling a phone as Settings do. A row marks it read and goes to
-// it: an agent to its pane, a team's notice to its team, at the notice.
+// it: an agent to its pane, a team's notice to its team, at the notice, or
+// its coach's to the coach's screen.
 import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import type { Machine } from '../api';
@@ -86,6 +87,7 @@ function openNotice(machine: string, n: Notice, wide: boolean): void {
   if (!n.read) void (n.kind === 'agent' ? m.noticeRead(n.agent) : m.weaveAct(n.project, 'dismiss', n.id));
   const to: View = n.kind === 'agent'
     ? { name: 'agent', machine, agent: n.agent }
+    : n.coach ? { name: 'coach', machine, project: n.project, weave: n.weave }
     : { name: 'team', machine, project: n.project, weave: n.weave, at: n.id };
   const v = here();
   const same = n.kind === 'team' && v?.name === 'team' && v.project === n.project && v.weave === n.weave;

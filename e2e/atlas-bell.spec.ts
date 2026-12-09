@@ -13,22 +13,26 @@ const row = (kind: string, agent: string | null, more: Record<string, unknown> =
   ({ kind, agent, app: null, mark: null, pane: null, lane: 0, for_each: null, back: null, after: [], changed: false, missing: false, auto: false, ...more });
 const unit = (id: string, title: string): WorkRow => ({ unit: id, title, harness: 'claude', status: { state: 'asked' }, asks: 1, open: 1, eval: null, seal: null });
 
-/** game research with two rounds ready for your Eval: the newer one's notice unread, the older one's read. */
+/** game research with two rounds at work, an agent of each stopped twice: the newer one's notice unread, the older one's read. */
 function game(): Record<string, any> {
   const now = Date.now();
   return {
     weave: 'game-research', running: true, trial: false, files: [], problems: [], folder: '.fab7/weaves/game-research',
-    team: { does: 'Looks at what rival games ship', on: [], auto_eval: false, learn: true },
+    team: { does: 'Looks at what rival games ship', on: [], auto_eval: false, auto_coach: false },
     agents: [{ name: 'lead', role: 'lead', state: 'working', panes: [], file: 'agents/lead.md', execution: { title: 'Claude Code' } }],
     rows: { rows: [row('lead', 'lead', { app: 'Claude Code', mark: 'working' }), row('eval', null), row('seal', null)], edges: [{ from: 1, to: 2, back: false }], lanes: 1 },
     items: {
-      ask_g1: { from: 'every', state: 'ready', said: 'ready, nothing sent back', at: now - 2 * DAY, steps: [] },
-      ask_g2: { from: 'every', state: 'ready', said: 'ready, critic found nothing', at: now - DAY, steps: [] },
+      ask_g1: { from: 'every', state: 'working', said: null, at: now - 2 * DAY, steps: [{ ask: 'ask_g1', agent: 'scout', pane: 5, state: 'delivered' }] },
+      ask_g2: { from: 'every', state: 'working', said: null, at: now - DAY, steps: [{ ask: 'ask_g2', agent: 'critic', pane: 6, state: 'delivered' }] },
     },
+    work: [
+      { item: 'ask_g2', state: 'working', at_work: 1, needs: 1, stage: [], next: null, wake: null },
+      { item: 'ask_g1', state: 'working', at_work: 1, needs: 0, stage: [], next: null, wake: null },
+    ],
     staged: [], queued: [], triggers: [], making: null,
     cards: [
-      { id: 'game-research/c-2', kind: 'ready', item: 'ask_g2', text: '', at: now - DAY + 3_600_000 },
-      { id: 'game-research/c-1', kind: 'ready', item: 'ask_g1', text: '', at: now - 2 * DAY + 3_600_000, read: true },
+      { id: 'game-research/c-2', kind: 'exited', item: 'ask_g2', pane: 6, text: '', at: now - DAY + 3_600_000 },
+      { id: 'game-research/c-1', kind: 'exited', item: 'ask_g1', pane: 5, text: '', at: now - 2 * DAY + 3_600_000, read: true },
     ],
   };
 }
@@ -89,8 +93,8 @@ test('Notifications: under the bell on a desktop, the whole screen on a phone; t
   }
   expect(await read(page)).toEqual([
     ['■', 'weft · claude · fix login', 'Waits for your input'],
-    ['■', 'game research · Round · Nov 29', 'Ready for Eval'],
-    ['○', 'game research · Round · Nov 28', 'Ready for Eval'],
+    ['■', 'game research · critic', 'Stopped twice'],
+    ['○', 'game research · scout', 'Stopped twice'],
   ]);
   await expect(rows(page).nth(2)).toHaveClass(/notice--read/);
   // Esc on a desktop, Back on a phone, closes them.
@@ -118,14 +122,14 @@ test('a row marks it read and goes to it: an agent to its pane, a team notice to
   await toBell(page, '‹ weft');
 
   await bell(page).click();
-  await rows(page).filter({ hasText: 'Round · Nov 29' }).click();
+  await rows(page).filter({ hasText: 'game research · critic' }).click();
   await expect.poll(() => acts(machine, 'weave.dismiss')).toEqual([expect.objectContaining({ project: 'weft', id: 'game-research/c-2' })]);
   await expect(page.locator('[data-notice="game-research/c-2"]')).toBeInViewport();
   await expect(page.getByText('Looks at what rival games ship')).toBeVisible();
   // A read one goes to its place and sends nothing.
   await toBell(page, '‹ weft');
   await bell(page).click();
-  await rows(page).filter({ hasText: 'Round · Nov 28' }).click();
+  await rows(page).filter({ hasText: 'game research · scout' }).click();
   await expect(page.locator('[data-notice="game-research/c-1"]')).toBeInViewport();
   await page.waitForTimeout(200);
   expect(acts(machine, 'weave.dismiss')).toHaveLength(1);
@@ -153,7 +157,7 @@ test('Mark all as read reads every open project; the bell goes grey and every ro
   await machine.close();
 });
 
-test("the team's view: a read notice keeps its button and has no ✕, its edge grey; ✕ marks one read; no counts in the page", async ({ page, context }) => {
+test("the team's view: a read notice keeps its button and has no ✕, its edge grey; ✕ marks one read", async ({ page, context }) => {
   const machine = await opened(page, context);
   machine.onAct = (m) => {
     if (m.act === 'weave.dismiss') {
@@ -163,37 +167,31 @@ test("the team's view: a read notice keeps its button and has no ✕, its edge g
     }
     return [{ type: 'ok', req: m.req }];
   };
-  // The tree's WORK rows: amber ■ for the one that needs you, a faint ○ for the one whose notices are read.
+  // The tree's WORK rows: amber ■ for the one that needs you, ● for the one whose notices are read.
   const mark = (title: string) => page.getByRole('treeitem', { name: title, exact: true }).locator('.team-dot');
   await expect(mark('Round · Nov 29')).toHaveText('■');
-  await expect(mark('Round · Nov 28')).toHaveText('○');
-  await expect(mark('Round · Nov 28')).toHaveClass(/faint/);
+  await expect(mark('Round · Nov 28')).toHaveText('●');
   await page.getByRole('treeitem', { name: 'game research', exact: true }).click();
   const unread = page.locator('[data-notice="game-research/c-2"]');
   const old = page.locator('[data-notice="game-research/c-1"]');
-  await expect(unread.getByRole('button', { name: 'Eval', exact: true })).toBeVisible();
+  await expect(unread.getByRole('button', { name: 'Open', exact: true })).toBeVisible();
   await expect(unread.getByRole('button', { name: 'Dismiss' })).toBeVisible();
   await expect(old).toHaveClass(/team-it--read/);
-  await expect(old.getByRole('button', { name: 'Eval', exact: true })).toBeVisible();
+  await expect(old.getByRole('button', { name: 'Open', exact: true })).toBeVisible();
   await expect(old.getByRole('button', { name: 'Dismiss' })).toHaveCount(0);
-  expect(await old.evaluate((e) => getComputedStyle(e).borderLeftColor)).toBe('rgb(37, 53, 80)');
-  // No row carries a button of its own; the work whose notices are all read waits muted, without ■.
+  expect(await old.evaluate((e) => getComputedStyle(e).boxShadow)).toBe('none');
+  // No run waits for review, so no row carries a button; the work whose notices are all read is at work, without ■.
   await expect(page.locator('.team-wk').getByRole('button')).toHaveCount(0);
   const status = (title: string) => page.locator('.team-wk', { hasText: title }).locator('.team-wk-status').first();
-  await expect(status('Round · Nov 29')).toHaveText('■ waits for Eval');
-  await expect(status('Round · Nov 28')).toHaveText('waits for Eval');
-  await expect(status('Round · Nov 28')).toHaveClass(/dim/);
-  // No counts in the page, and no "waits for you" in its head.
-  await expect(page.locator('.team-page').getByText(/need(s)? you/)).toHaveCount(0);
+  await expect(status('Round · Nov 29')).toHaveText('■ needs you');
+  await expect(status('Round · Nov 28')).toHaveText('● working');
   await expect(page.locator('.team-page').getByText('waits for you')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Dismiss all' })).toBeVisible();
 
   await unread.getByRole('button', { name: 'Dismiss' }).click();
   await expect.poll(() => acts(machine, 'weave.dismiss')).toEqual([expect.objectContaining({ project: 'weft', id: 'game-research/c-2' })]);
   await expect(unread).toHaveClass(/team-it--read/);
-  await expect(unread.getByRole('button', { name: 'Eval', exact: true })).toBeVisible();
+  await expect(unread.getByRole('button', { name: 'Open', exact: true })).toBeVisible();
   await expect(unread.getByRole('button', { name: 'Dismiss' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Dismiss all' })).toHaveCount(0);
   await toBell(page, '‹ weft');
   await expect(bell(page)).toHaveAccessibleName('Notifications 1');
   await machine.close();

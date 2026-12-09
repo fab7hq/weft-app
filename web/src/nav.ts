@@ -28,9 +28,13 @@ export type View =
   | { name: 'team'; machine: string; project: string; weave: string; at?: string }
   /** A phone's Notifications, the bell's list. */
   | { name: 'notices'; machine: string }
-  /** A team's Settings: its Eval on its own, and learning from Seals. */
+  /** A team's Settings: its Eval on its own, and its coach on its own. */
   | { name: 'team_settings'; machine: string; project: string; weave: string }
-  /** New team in a project, or Change a team: the agent that makes it with the person. */
+  /** A team's coach: its pane, what went wrong, its proposed change, every change. */
+  | { name: 'coach'; machine: string; project: string; weave: string }
+  /** A team's runs waiting for review, `unit` the one open. */
+  | { name: 'review'; machine: string; project: string; weave: string; unit?: string }
+  /** New team in a project, or Change a draft: the agent that makes it with the person. */
   | { name: 'new_team'; machine: string; project: string; weave?: string }
   /** A file an agent pointed at, over the view it was opened from. */
   | { name: 'file'; machine: string; agent: string; ref: Ref };

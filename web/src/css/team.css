@@ -1,4 +1,4 @@
-/* Teams (cards 20.1, 20.4–20.11): a team's screen and its Settings, the panel of the pane that makes or changes one, and TEAMS in the tree. */
+/* Teams (cards 20.1, 20.4–20.14): a team's screen and its Settings, the panel of the pane that makes or changes one, its coach, To review, and TEAMS in the tree. */
 
 /* TEAMS in the tree. */
 .tree-row--team { height: 36px; padding: 0 16px 0 32px; font-size: 13px; }
@@ -28,7 +28,7 @@
 .team-title { flex: 1; font-size: 17px !important; }
 .appbar .team-btn { flex: none; }
 
-/* The head: what the team does, its state, Change and Stop. */
+/* The head: what the team does, its state, Coach and Stop. */
 .team-head { display: flex; align-items: center; gap: 12px; padding-bottom: 4px; }
 .team-head h2 { margin: 0; font-size: 18px; font-weight: 600; white-space: nowrap; }
 .team-head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -44,8 +44,6 @@
 /* An eyebrow over a section. */
 .team-sec { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px 8px; font: 600 11px var(--font-mono); letter-spacing: 0.08em; color: var(--fab7-faint); }
 .team-page--wide .team-sec { padding: 16px 0 8px; }
-/* Dismiss all, at the head of the section where the first card not read yet sits. */
-.team-sec-acts { display: flex; align-items: center; gap: 10px; letter-spacing: 0; }
 
 /* Buttons: in a row, and in a foot. */
 .team-btn { flex: none; padding: 8px 14px; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); color: var(--fab7-text); font: 600 14px var(--font-sans); white-space: nowrap; cursor: pointer; }
@@ -94,7 +92,7 @@
 .team-field--open { field-sizing: content; min-height: 2lh; }
 
 /* The team's rows: the lines and dots in the left margin, drawn from the machine's edges; on a desktop's page one line
- * each (name, app line, state), beside a pane and on a phone two (name over app line, state at the right). */
+ * each (name, app line, state, what it is on), beside a pane and on a phone two (name over app line, state at the right). */
 .team-rows { margin: 0 16px; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); }
 .team-page--wide .team-rows, .making-side .team-rows, .making-sheet .team-rows { margin: 0; }
 .team-rows-body { position: relative; }
@@ -110,7 +108,8 @@
 .team-dot--changed { stroke: var(--fab7-accent); }
 .team-row { display: grid; align-items: center; border-bottom: 1px solid var(--fab7-line); }
 .team-row:last-child { border-bottom: 0; }
-.team-rows--page .team-row { grid-template-columns: var(--gut) 150px 220px minmax(0, 1fr); height: 40px; padding-right: 14px; font-size: 13px; }
+.team-rows--page .team-row { grid-template-columns: var(--gut) 150px 290px 150px minmax(0, 1fr); height: 40px; padding-right: 14px; font-size: 13px; }
+.team-row-on { font: 11px var(--font-mono); color: var(--fab7-muted); }
 .team-rows--panel .team-row { grid-template-columns: var(--gut) minmax(0, 1fr) auto; column-gap: 8px; height: 52px; padding-right: 12px; }
 .team-rows--phone .team-row { grid-template-columns: var(--gut) minmax(0, 1fr) auto; column-gap: 8px; height: 56px; padding-right: 12px; }
 .team-row > span, .team-row-name, .team-row-app { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -132,22 +131,30 @@
 .team-rows-foot .needs { color: var(--fab7-amber-text); }
 .team-rows-foot .accent { color: var(--fab7-accent); }
 
-/* WORK: what it is and how it stands, then what was decided of it and what the team learned, and when it started. */
+/* WORK: what it is and how it stands, its stage, then what was decided of it and what the team learned, and when it
+ * started. A run waiting for review has an amber edge and Review. */
 .team-wk { display: flex; flex-direction: column; gap: 3px; padding: 10px 16px; border-bottom: 1px solid var(--fab7-line); font-size: 15px; }
+.team-wk--review { box-shadow: inset 2px 0 0 var(--fab7-amber); }
+.team-wk-stage { min-width: 0; font: 11.5px var(--font-mono); color: var(--fab7-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team-wk-stage b { font-weight: 400; color: var(--fab7-faint); }
+.team-wk-foot { display: flex; align-items: center; gap: 10px; }
+.team-wk-foot .team-when { flex: 1; }
 .team-wk-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .team-wk-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .team-wk-said { font-size: 13px; color: var(--fab7-muted); }
 .team-wk-status { flex: none; font: 12px var(--font-mono); }
-.team-page--wide .team-wk { display: grid; grid-template-columns: 1fr 120px; column-gap: 12px; row-gap: 3px; padding: 9px 14px; font-size: 14px; }
+.team-page--wide .team-wk { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 3px; padding: 8px 14px; font-size: 14px; }
 .team-page--wide .team-wk:last-child { border-bottom: 0; }
 .team-page--wide .team-wk-main { grid-column: 1; grid-row: 1; }
-.team-page--wide .team-wk-said { grid-column: 1; grid-row: 2; }
-.team-page--wide .team-wk-end { grid-column: 2; grid-row: 1 / 3; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.team-page--wide .team-wk-stage { grid-column: 1; grid-row: 2; }
+.team-page--wide .team-wk-said { grid-column: 1; grid-row: 3; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team-page--wide .team-wk-end { grid-column: 2; grid-row: 1 / 4; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.team-wk-acts { display: flex; align-items: center; gap: 10px; margin-top: auto; margin-bottom: auto; }
 .team-wk-status.accent, .making-file-said.accent { color: var(--fab7-accent); }
 /* A work pending until a set time. */
 .team-wk-status.pending, .team-dot.pending { color: var(--fab7-orange); }
 
-/* The pane that makes or changes a team (20.5, 20.6, 20.9): on a desktop, the agent and the team beside it. */
+/* The pane that makes or changes a team (20.5, 20.9): on a desktop, the agent and the team beside it. */
 .making { flex: 1; min-height: 0; display: flex; gap: 16px; padding: 16px 20px; background: var(--fab7-canvas); }
 .making-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-void); overflow: hidden; }
 .making-side { flex: none; width: 340px; display: flex; flex-direction: column; gap: 8px; padding: 0; overflow-y: auto; }
@@ -194,3 +201,74 @@
   .team-settings .settings-row { padding: 12px 0; border-top: 0; background: none; }
   .team-settings .settings-text > span:first-child { font-size: 15px; }
 }
+
+/* The coach (20.6): its pane, and beside it on a desktop, under it on a phone, what went wrong, its proposed change and
+ * every change. */
+.coach { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: 16px; }
+.coach--wide { overflow: hidden; gap: 12px; padding: 16px 20px; }
+.coach-back { padding: 0; border: 0; background: none; color: var(--fab7-accent); font: inherit; font-weight: 400; cursor: pointer; }
+.coach-about { margin: 0; padding: 10px 16px 0; font: 11.5px var(--font-mono); color: var(--fab7-muted); }
+.coach--wide .coach-about { padding: 0; font-size: 12px; }
+.coach-cols { flex: 1; min-height: 0; display: flex; gap: 16px; }
+.coach-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.coach:not(.coach--wide) .coach-pane { flex: none; height: 300px; margin: 12px 16px 0; }
+.coach-side { display: flex; flex-direction: column; }
+.coach--wide .coach-side { flex: none; width: 400px; gap: 8px; overflow-y: auto; }
+.coach--wide .coach-side .team-sec { padding: 4px 0 0; }
+.coach:not(.coach--wide) .coach-side .team-sec { padding: 18px 16px 8px; }
+.coach-side .team-said { margin: 0; }
+.coach-box { border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); overflow: hidden; }
+.coach:not(.coach--wide) .coach-box { margin: 0 16px; }
+.coach-ln { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 0; border-bottom: 1px solid var(--fab7-line); background: none; color: var(--fab7-text); font: 14px var(--font-sans); text-align: left; }
+.coach--wide .coach-ln { padding: 7px 12px; font-size: 13px; }
+.coach-ln:last-child { border-bottom: 0; }
+button.coach-ln { cursor: pointer; }
+.coach-ln--big { background: var(--fab7-panel); box-shadow: inset 2px 0 0 var(--fab7-accent); }
+.coach-text { flex: 1; min-width: 0; }
+.coach-text.dim { color: var(--fab7-muted); }
+.coach-text small { display: block; margin-top: 1px; font: 11px var(--font-mono); color: var(--fab7-muted); }
+.coach-n { flex: none; font: 12px var(--font-mono); color: var(--fab7-muted); }
+.coach-change { display: flex; flex-direction: column; gap: 8px; padding: 12px; font-size: 14px; }
+.coach--wide .coach-change { gap: 6px; padding: 10px 12px; font-size: 13px; }
+.coach-files { font: 11.5px var(--font-mono); color: var(--fab7-accent); }
+.coach-acts { display: flex; gap: 8px; }
+.coach-acts .team-btn { flex: 1; }
+.coach--wide .coach-acts { justify-content: flex-end; }
+.coach--wide .coach-acts .team-btn { flex: none; }
+.coach--wide .team-btn { height: 26px; padding: 0 10px; font-size: 12px; }
+
+/* To review (20.14): on a desktop the runs in the list's place and the one open beside them; on a phone, opened in
+ * place, and Seal the ones with nothing found at the foot. */
+.review { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.review--wide { flex-direction: row; overflow: hidden; }
+.review-list { flex: none; width: 340px; border-right: 1px solid var(--fab7-line); overflow-y: auto; }
+.review-head { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--fab7-line); }
+.review-head .coach-back { font-size: 13px; }
+.review-n { margin-left: auto; font: 11px var(--font-mono); }
+.appbar .review-n { font-size: 12px; }
+.review-row { width: 100%; display: flex; flex-direction: column; gap: 3px; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--fab7-line); background: none; color: var(--fab7-text); font: 15px var(--font-sans); text-align: left; cursor: pointer; }
+.review--wide .review-row { gap: 2px; padding: 7px 16px 7px 32px; font-size: 13px; }
+.review-row--on { background: var(--fab7-selected); box-shadow: inset 3px 0 0 var(--fab7-accent); }
+.review-row-title { display: flex; gap: 6px; align-items: baseline; }
+.review-row-title b { font-weight: 600; }
+.review-when { margin-left: auto; font: 11px var(--font-mono); color: var(--fab7-faint); white-space: nowrap; }
+.review-row-said { font: 11.5px var(--font-mono); color: var(--fab7-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.review--wide .review-row-said { font-size: 11px; }
+.review-open { background: var(--fab7-panel); border-bottom: 1px solid var(--fab7-line); }
+.review-open .review-row { border-bottom: 0; }
+.review-parts { display: flex; flex-direction: column; padding-bottom: 12px; }
+.review-run { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.review-run-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; column-gap: 10px; align-items: baseline; padding: 16px 20px 12px; border-bottom: 1px solid var(--fab7-line); }
+.review-run-title { font-size: 18px; font-weight: 600; }
+.review-steps { grid-column: 1 / -1; font-size: 12px; color: var(--fab7-muted); }
+.review-label { padding: 12px 16px 4px; font: 600 11px var(--font-mono); color: var(--fab7-faint); }
+.review--wide .review-label { padding: 16px 20px 4px; }
+.review-box { display: flex; gap: 12px; align-items: flex-start; margin: 0 16px; padding: 10px 12px; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); font-size: 14px; }
+.review--wide .review-box { margin: 0 20px; padding: 12px 16px; }
+.review-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.review-by { font-size: 12.5px; color: var(--fab7-muted); }
+.review-link { flex: none; padding: 0; border: 0; background: none; color: var(--fab7-accent); font: 13px var(--font-sans); cursor: pointer; }
+.review-seal { margin: 12px 16px 0; height: 44px; font-size: 15px; }
+.review-acts { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px 20px; border-top: 1px solid var(--fab7-line); }
+.review-acts .review-seal { margin: 0; }
+.review-acts .team-btn { height: 36px; padding: 0 18px; font-size: 14px; }

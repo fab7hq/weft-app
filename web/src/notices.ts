@@ -1,6 +1,6 @@
 // What the bell lists: each agent that waits for its person, and each staged
-// step and card a team puts in front of them (a proposal and an agent app
-// that asks left out: that app's agent is listed where it waits), the unread
+// step and card a team puts in front of them (an agent app that asks left
+// out: that app's agent is listed where it waits), the unread
 // first, each newest first. Read or not is the machine's word.
 import { clock, dayTime } from './bar';
 import { type View, teamOf, teamOfAgent, teamPaneName, titleOf } from './weave';
@@ -31,7 +31,7 @@ interface Base {
 }
 
 /** An agent's wait, or a team's staged step or card, by its id. */
-export type Notice = (Base & { kind: 'agent'; agent: string }) | (Base & { kind: 'team'; weave: string; id: string });
+export type Notice = (Base & { kind: 'agent'; agent: string }) | (Base & { kind: 'team'; weave: string; id: string; coach: boolean });
 
 /** A time as the list says it: the time alone today. `offset` is the distance from UTC. */
 export function noticeTime(at: number, now: number, offset: number): string {
@@ -62,9 +62,9 @@ export function noticesOf(
       if (view.trial === true) continue;
       const t = teamOf(view, item(project), now, offset);
       for (const n of t.asks) {
-        if (n.type === 'proposal' || n.type === 'asks_you') continue;
+        if (n.type === 'asks_you') continue;
         out.push({
-          kind: 'team', key: `team ${project} ${n.id}`, project, weave: t.name, id: n.id,
+          kind: 'team', key: `team ${project} ${n.id}`, project, weave: t.name, id: n.id, coach: n.act === 'coach',
           where: [t.title, n.who].filter(Boolean).join(' · '),
           title: n.bell,
           at: n.at, when: noticeTime(n.at, now, offset), read: n.read,

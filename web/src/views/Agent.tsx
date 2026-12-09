@@ -73,7 +73,7 @@ export function Agent({ machine, agent, embedded = false, current = true, onPick
   // The key bar is only under Terminal (M12.1).
   const keys = typing || (!wide && !talk && Boolean(a?.running));
   const unset = a?.running && notSetUp(a);
-  // A pane that makes or changes a team: the team beside it on a desktop, under it on a phone (20.5, 20.6).
+  // A pane that makes or changes a team: the team beside it on a desktop, under it on a phone (20.5).
   const making = a?.running ? makingOfAgent(agent) : null;
   const content = talk ? (
     // Conversation, of a running agent or one that has ended alike.

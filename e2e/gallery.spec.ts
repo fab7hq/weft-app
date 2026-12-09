@@ -566,7 +566,7 @@ const judging = () => {
 const unitRow = (unit: string, title: string, state: 'asked' | 'asking' = 'asked'): WorkRow =>
   ({ unit, title, harness: 'claude', status: { state }, asks: 1, eval: null, seal: null });
 const TEAM_UNITS = [unitRow('ask_t1', 'Missing PROD stop'), unitRow('ask_t2', 'Fill check skip'), unitRow('ask_t3', 'Retention job'), unitRow('ask_t4', 'Cache warmup')];
-const GAME_UNITS = [unitRow('ask_g1', 'Round · Nov 30'), unitRow('ask_g2', 'Round · Nov 29'), unitRow('ask_g0', 'Round · Nov 28')];
+const GAME_UNITS = [unitRow('ask_g3', 'Battle-pass prices'), unitRow('ask_g1', 'Round · Nov 30'), unitRow('ask_g4', 'Patch notes digest'), unitRow('ask_g2', 'Round · Nov 29'), unitRow('ask_g0', 'Round · Nov 28')];
 const NOTES_UNITS = [unitRow('ask_n1', 'Notes for #412'), unitRow('ask_n2', 'Notes for #409')];
 const teamAgent = (name: string, title: string, state: string, panes: number[], more: Record<string, unknown> = {}) => ({
   name, role: null, state, panes, file: `agents/${name}.md`, does: '',
@@ -595,56 +595,68 @@ const teamRow = (kind: string, agent: string | null, more: Record<string, unknow
 const runEnd = (eval_ = false) => [teamRow('eval', null, { auto: eval_ }), teamRow('seal', null)];
 const line = (from: number, to: number, back = false) => ({ from, to, back });
 /** 20.1: game research at work — scout, then an analyst for each rival, a pricer and a listener side by side, a
- * designer who waits for the three, a critic whose findings go back to it; a round ready for your Eval. */
+ * designer who waits for the three, a critic whose findings go back to it, and its coach; four runs at once, one of
+ * them ready for your review. */
 function gameView(): Record<string, any> {
   const agents = [
     { ...teamAgent('lead', 'Claude Code', 'working', [1]), role: 'lead' },
-    teamAgent('scout', 'Codex', 'idle', [2]),
+    teamAgent('scout', 'Codex', 'working', [2]),
     teamAgent('analyst', 'Antigravity', 'working', [3]),
     teamAgent('pricer', 'Grok Build', 'idle', [4]),
     teamAgent('listener', 'Claude Code', 'working', [5]),
     teamAgent('designer', 'Claude Code', 'idle', []),
     teamAgent('critic', 'Codex', 'idle', []),
+    { ...teamAgent('coach', 'Claude Code', 'idle', []), role: 'coach' },
   ];
+  const done = (agent: string, copies = 1) => ({ agent, mark: 'done', copies });
+  const working = (agent: string, copies = 1) => ({ agent, mark: 'working', copies });
   return {
     weave: 'game-research', running: true, trial: false, folder: '.fab7/weaves/game-research', problems: [], files: [],
     team: {
       does: 'Looks at what rival games ship each day and proposes features for ours', you_decide: 'within_limits', starts_work: true,
-      on: [{ every: '1d', say: 'Do the day’s round.', next: nextAt(9) }],
+      on: [{ every: '1d', say: 'Do the day’s round.', next: nextAt(9) }, { at: '15:00', zone: 'Europe/Paris', days: ['mon', 'tue', 'wed', 'thu', 'fri'], say: 'Check the patch notes.' }],
       steps: [{ agent: 'scout' }, { agent: 'analyst', after: ['scout'], for_each: 'rival' }, { agent: 'pricer', after: ['scout'] }, { agent: 'listener', after: ['scout'] }, { agent: 'designer', after: ['analyst', 'pricer', 'listener'] }, { agent: 'critic', after: ['designer'], back: 'designer' }],
-      auto_eval: false, learn: true,
+      auto_eval: false, auto_coach: false,
     },
     agents,
     rows: {
       rows: [
-        teamRow('lead', 'lead', { app: 'Claude Code', mark: 'working', pane: 1 }),
-        teamRow('step', 'scout', { app: 'Codex', mark: 'reported', pane: 2 }),
-        teamRow('step', 'analyst', { app: 'Antigravity', mark: 'working', pane: 3, for_each: 'rival', after: ['scout'] }),
-        teamRow('step', 'pricer', { app: 'Grok Build', mark: 'reported', pane: 4, lane: 1, after: ['scout'] }),
-        teamRow('step', 'listener', { app: 'Claude Code', mark: 'working', pane: 5, lane: 2, after: ['scout'] }),
-        teamRow('step', 'designer', { app: 'Claude Code', mark: 'not_asked', after: ['analyst', 'pricer', 'listener'] }),
-        teamRow('step', 'critic', { app: 'Codex', mark: 'not_asked', after: ['designer'], back: 'designer' }),
-        ...runEnd(),
+        teamRow('lead', 'lead', { app: 'Claude Code', mark: 'working', pane: 1, items: ['ask_g3'] }),
+        teamRow('step', 'scout', { app: 'Codex', mark: 'working', pane: 2, at_work: 1, items: ['ask_g3'] }),
+        teamRow('step', 'analyst', { app: 'Antigravity', mark: 'working', pane: 3, for_each: 'rival', after: ['scout'], at_work: 3, items: ['ask_g1'] }),
+        teamRow('step', 'pricer', { app: 'Grok Build', mark: 'idle', pane: 4, lane: 1, after: ['scout'] }),
+        teamRow('step', 'listener', { app: 'Claude Code', mark: 'working', pane: 5, lane: 2, after: ['scout'], at_work: 1, items: ['ask_g1'] }),
+        teamRow('step', 'designer', { app: 'Claude Code', after: ['analyst', 'pricer', 'listener'], queued: [{ item: 'ask_g1', why: 'after', after: ['analyst'] }] }),
+        teamRow('step', 'critic', { app: 'Codex', mark: 'idle', after: ['designer'], back: 'designer' }),
+        teamRow('eval', null, { waiting: 1, items: ['ask_g2'] }),
+        teamRow('seal', null),
+        teamRow('coach', 'coach', { app: 'Claude Code', mark: 'idle' }),
       ],
       edges: [line(1, 2), line(1, 3), line(1, 4), line(2, 5), line(3, 5), line(4, 5), line(5, 6), line(6, 5, true), line(6, 7), line(7, 8)],
       lanes: 3,
     },
     // Oldest first: WORK lists the newest first.
     items: {
-      ask_g0: { from: 'every', state: 'ready', said: 'ready, critic sent the designer back once', at: today(9, 0, 2), steps: [{ ask: 'ask_g0', agent: 'critic', pane: 6, state: 'reported', why: null, reply: null }] },
-      ask_g2: { from: 'every', state: 'ready', said: 'ready, critic found nothing to send back', learned: 'pricer cites the store page', at: today(9, 0, 1), steps: [{ ask: 'ask_g2', agent: 'critic', pane: 6, state: 'reported', why: null, reply: null }] },
-      ask_g1: { from: 'every', state: 'working', said: 'three rivals shipped, one analyst each; pricer and listener alongside', at: today(9), steps: [{ ask: 'ask_g3', agent: 'analyst', pane: 3, state: 'delivered', why: null, reply: null }] },
+      ask_g2: { from: 'every', state: 'ready', said: 'ready, critic found nothing to send back', at: today(9, 0, 1), steps: [{ ask: 'ask_g2', agent: 'critic', pane: 6, state: 'reported', why: null, reply: null }] },
+      ask_g4: { from: 'at', state: 'working', said: 'the patch is announced, not live; scout checks again at 15:00', at: today(8, 10), steps: [{ ask: 'ask_g4', agent: 'scout', pane: 2, state: 'reported', why: null, reply: null }] },
+      ask_g1: { from: 'every', state: 'working', said: 'three rivals shipped, one analyst each; pricer and listener alongside', at: today(9), steps: [{ ask: 'ask_g5', agent: 'analyst', pane: 3, state: 'delivered', why: null, reply: null }] },
+      ask_g3: { from: 'person', state: 'working', said: "scout finds the three rivals' current passes, then pricer compares", at: today(12, 40), steps: [{ ask: 'ask_g3', agent: 'scout', pane: 2, state: 'delivered', why: null, reply: null }] },
     },
-    staged: [], queued: [], triggers: [],
-    // The older round's notice read: it stays, with its Eval, and counts no more.
-    cards: [
-      { id: 'game-research/c-1', kind: 'ready', item: 'ask_g2', text: '', at: today(18, 2, 1) },
-      { id: 'game-research/c-0', kind: 'ready', item: 'ask_g0', text: '', at: today(17, 40, 2), read: true },
+    // Newest first, as the machine says them.
+    work: [
+      { item: 'ask_g3', state: 'working', at_work: 1, needs: 0, stage: [[working('scout')]], next: { agent: 'pricer', after: [], why: null }, wake: null },
+      { item: 'ask_g1', state: 'working', at_work: 4, needs: 0, stage: [[done('scout')], [working('analyst', 3), done('pricer'), working('listener')]], next: { agent: 'designer', after: ['analyst'], why: 'after' }, wake: null },
+      { item: 'ask_g4', state: 'pending', at_work: 0, needs: 0, stage: [[done('scout')]], next: null, wake: today(15) },
+      { item: 'ask_g2', state: 'review', at_work: 0, needs: 0, stage: [[done('scout')], [done('analyst', 3), done('pricer'), done('listener')], [done('designer')], [done('critic')]], next: null, wake: null },
     ],
+    wakes: [{ item: 'ask_g4', at: today(15), text: "waits for the store's 15:00 update" }],
+    coach: { pane: null, round: false, at: today(10, 0, 2), reads_from: 0, issues: [], changes: [{ commit: 'c3', line: 'analyst reads the patch notes first', at: today(10, 0, 2), undone: false, before: { stall: 4 }, after: { stall: 1 } }] },
+    went_wrong: [],
+    staged: [], queued: [], triggers: [], cards: [],
     making: null,
   };
 }
-/** game research as cards 20.5, 20.6, 20.9 and 20.10 draw it: a lead, a researcher, and a checker whose findings go
+/** game research as cards 20.5, 20.9 and 20.10 draw it: a lead, a researcher, and a checker whose findings go
  * back to the researcher. `marks`: the lead's, the researcher's and the checker's. */
 function smallGame(marks: (string | null)[] = [null, null, null], more: Record<string, unknown>[] = [{}, {}, {}]): Record<string, any> {
   return {
@@ -762,7 +774,9 @@ function noticesSample() {
     const v = healingView();
     v.agents[2].panes = [14];
     for (const c of v.cards) if (c.kind !== 'lead_gone') c.read = true;
-    return [gameView(), v];
+    const game = gameView();
+    game.cards = [{ id: 'game-research/c-4', kind: 'coach_off', at: today(11, 50) }];
+    return [game, v];
   }, GAME_UNITS)();
   const codex = s.agents.find((a) => a.harness === 'codex' && a.turn === 'ended')!;
   Object.assign(codex, { turn: 'waiting', read: true, since: today(16, 10, 3) });
@@ -775,6 +789,54 @@ const withTeams = (weaves: () => Record<string, unknown>[], units: WorkRow[] = T
   const harnesses = ['claude', 'codex', 'grok', 'agy'].map((harness) => ({ project: 'weft', harness, title: harness }));
   return { ...s, harnesses: [...harnesses, ...s.harnesses.filter((h) => h.project !== 'weft')], weaves: { weft: weaves() } };
 };
+/** The coach's pane, and what its harness shows: it proposes one change. */
+const COACH = 'c4f1e2d3a4b5-8';
+const COACHING = {
+  wide: ["› Read all the team's work since your last round (Nov 28) and propose one change.", '', '6 runs since Nov 28. The largest group of what went wrong: critic sent', 'pricer back 3 times, each for a price with no source.', '', 'I propose: pricer cites the store page for every price', '(agents/pricer.md). Save applies it; the team picks it up at its next step.'],
+  phone: ["› Read all the team's work since your last", '  round (Nov 28) and propose one change.', '', '6 runs since Nov 28. The largest group:', 'critic sent pricer back 3 times, each for', 'a price with no source.', '', 'I propose: pricer cites the store page for', 'every price. Save applies it.'],
+};
+/** 20.6: game research's coach proposing, after what went wrong since its last round, with its earlier changes. */
+const coachSample = () => {
+  const s = withTeams(() => {
+    const v = gameView();
+    v.agents[7].panes = [8];
+    v.rows.rows[9].pane = 8;
+    v.coach = {
+      pane: 8, round: true, at: today(10, 0, 2), reads_from: today(10, 0, 2), issues: [],
+      changes: [
+        { commit: 'c1', line: 'listener reads Discord too', at: today(10, 0, 8), undone: true, undone_at: today(10, 0, 6), before: {}, after: { stall: 2 } },
+        { commit: 'c2', line: 'critic checks one rival at a time', at: today(10, 0, 5), undone: false, before: { send_back: 5 }, after: { send_back: 2 } },
+        { commit: 'c3', line: 'analyst reads the patch notes first', at: today(10, 0, 2), undone: false, before: { stall: 4 }, after: { stall: 1 } },
+      ],
+    };
+    v.went_wrong = [
+      { kind: 'send_back', count: 3, cases: [{ item: 'ask_g1', agent: 'critic', step: 'ask_g6', text: 'a price with no source', at: today(10) }] },
+      { kind: 'stall', count: 1, cases: [{ item: 'ask_g1', agent: 'analyst', step: null, text: null, at: today(9, 40) }] },
+      { kind: 'typed', count: 1, cases: [{ item: 'ask_g3', agent: 'scout', step: null, text: null, at: today(12, 50) }] },
+    ];
+    v.cards = [{ id: 'game-research/c-9', kind: 'proposal', line: 'pricer cites the store page for every price', files: ['agents/pricer.md', 'team.md'], diff: '', at: today(12, 55) }];
+    return [v, deliveryView()];
+  }, GAME_UNITS)();
+  s.agents.push({ agent: COACH, project: 'weft', harness: 'claude', title: 'Claude Code', turn: 'working', running: true, since: today(12, 50) });
+  return { ...s, agents: s.agents.map((a) => ({ ...a, read: true })) };
+};
+/** 20.14: four rounds waiting for review, two whose Eval found nothing, one that found one thing, one with no Eval yet. */
+const reviewSample = () => {
+  const evaluated = (unit: string, title: string, faults: number): WorkRow => ({ ...unitRow(unit, title), status: { state: 'evaluated', report: { faults, cannot_settle: 0, declared: 0, against_decisions: 0 } } });
+  const s = withTeams(() => {
+    const v = gameView();
+    const ready = (id: string, back: number, said: string) => {
+      v.items[id] = { from: 'every', state: 'ready', said, at: today(9, 0, back), steps: [{ ask: id, agent: 'critic', pane: 6, state: 'reported', reported_at: today(17, 40 + back, back), why: null, reply: null }] };
+      v.work.push({ item: id, state: 'review', at_work: 0, needs: 0, stage: v.work[3].stage, next: null, wake: null });
+    };
+    ready('ask_g0', 2, 'Two features worth copying: a season-pass preview and a weekly free item. Prices compared for three rivals.');
+    ready('ask_g8', 3, 'One feature worth copying.');
+    ready('ask_g7', 4, 'Nothing new shipped.');
+    v.rows.rows[7] = { ...v.rows.rows[7], waiting: 4, items: ['ask_g7', 'ask_g8', 'ask_g0', 'ask_g2'] };
+    return [v, deliveryView()];
+  }, [...GAME_UNITS.filter((u) => u.unit !== 'ask_g0'), evaluated('ask_g0', 'Round · Nov 28', 1), evaluated('ask_g8', 'Round · Nov 27', 0), evaluated('ask_g7', 'Round · Nov 26', 0)])();
+  return { ...s, agents: s.agents.map((a) => ({ ...a, read: true })) };
+};
 /** A team's screen: on a desktop its row in TEAMS beside the tree, on a phone its own page. */
 async function teamOpen(at: At, name: string) {
   await tree(at);
@@ -786,24 +848,19 @@ const tall = (at: At, height: number) => at.page.setViewportSize({ width: at.wid
 
 /** The pane the weave skill runs in, and what its harness shows: one question at a time. */
 const MAKER = 'c4f1e2d3a4b5-9';
-const CHANGER = 'c4f1e2d3a4b5-10';
 const INTERVIEW = {
   wide: ['› Use the skill weave.', '', "I'll set the team up with you, one question at a time. What", 'should it do?', '', '› Every day, look at what other games in our genre ship and', '  propose features for ours.', '', 'Got it: a daily round of research, with proposals at the end.', 'Sources first.', '', BLUE('Where should it look each day?'), '  1. Store pages and patch notes of named rivals', BLUE('› 2. Store pages, patch notes, and community threads'), '  3. Something else'],
   phone: ['› Use the skill weave.', '', "I'll set the team up with you, one", 'question at a time. What should it do?', '', '› Every day, look at what other games in', '  our genre ship and propose features', '  for ours.', '', 'Got it: a daily round of research, with', 'proposals at the end. Sources first.', '', BLUE('Where should it look each day?'), '  1. Store pages and patch notes of', '     named rivals', BLUE('› 2. Store pages, patch notes, and'), BLUE('     community threads'), '  3. Something else'],
-};
-const CHANGING = {
-  wide: ['› Use the skill weave to change the team game research.', '', 'game research looks at what rival games ship each day and', 'proposes features for ours: a lead, a researcher and a checker,', 'every day at 09:00. What should change?', '', '› Also read Steam reviews, and start the round at 08:00.', '', 'Done. The researcher now reads Steam reviews too, and the round', 'starts at 08:00. The team reads. Press Test to run a round with', 'the change, or Save to keep it.'],
-  phone: ['› Use the skill weave to change the team', '  game research.', '', 'game research looks at what rival games', 'ship each day and proposes features for', 'ours: a lead, a researcher and a', 'checker, every day at 09:00. What should', 'change?', '', '› Also read Steam reviews, and start the', '  round at 08:00.', '', 'Done. The researcher now reads Steam', 'reviews too, and the round starts at', '08:00. The team reads. Press Test to run', 'a round with the change, or Save to keep', 'it.'],
 };
 /** The pane making the team once Test started a round of it. */
 const TESTING = {
   wide: ['The team reads. Press Test beside this pane to run one round, or', 'Save to keep it.', '', '› Weft: you pressed Test. A round of game-research started with', '  "Do the day’s round." Read it with weft weave status', '  game-research.', '', 'Watching the round. The lead sent the research step first; the', 'checker follows once the report is written.'],
   phone: ['The team reads. Press Test to run one', 'round, or Save to keep it.', '', '› Weft: you pressed Test. A round of', '  game-research started with "Do the', '  day’s round." Read it with weft weave', '  status game-research.', '', 'Watching the round. The lead sent the', 'research step first; the checker follows', 'once the report is written.'],
 };
-/** New team (20.4) or Change (on `change`): pick claude; at 20.5 and 20.6 Start opens its pane, and the
- * machine names it in the team's view as the weave skill writes the folder; at 20.9 a test round of it runs. */
-async function makeTeamAt(at: At, step: 'pick' | 'pane' | 'round', change?: string) {
-  const [agent, first, lines] = change ? [CHANGER, 'Also read Steam reviews, and start the round at 08:00.', CHANGING] : [MAKER, 'Every day, look at what other games in our genre ship and propose features for ours.', INTERVIEW];
+/** New team (20.4): pick claude; at 20.5 Start opens its pane, and the machine names it in the team's view as the
+ * weave skill writes the folder; at 20.9 a test round of it runs. */
+async function makeTeamAt(at: At, step: 'pick' | 'pane' | 'round') {
+  const [agent, first, lines] = [MAKER, 'Every day, look at what other games in our genre ship and propose features for ours.', INTERVIEW];
   const pane = Number(agent.split('-')[1]);
   at.machine.onWeave = (m) => {
     const verb = m.verb as Record<string, unknown>;
@@ -814,32 +871,22 @@ async function makeTeamAt(at: At, step: 'pick' | 'pane' | 'round', change?: stri
     at.machine.tree![0].agents.rows.unshift({ ...sessionOf(a, first), at: Date.now() });
     at.machine.send({ type: 'agents', agents: at.machine.agents });
     at.machine.send({ type: 'tree', tree: at.machine.tree });
-    const view = change
-      ? smallGame([null, null, null], [{}, { changed: true }, {}])
-      : (() => {
-        const v = { ...draftView(), agents: draftView().agents.slice(0, 2) };
-        v.rows.rows[2] = { ...v.rows.rows[2], app: null, missing: true, back: null };
-        v.rows.edges = [line(1, 2), line(2, 3), line(3, 4)];
-        return v;
-      })();
-    view.making = change
-      ? { pane, kind: 'change', files: { 'team.md': 'changed', 'agents/researcher.md': 'changed' }, ready: true, testing: false }
-      : { pane, kind: 'new', files: { 'team.md': 'new', 'agents/lead.md': 'new', 'agents/researcher.md': 'new' }, ready: false, testing: false };
+    const view: Record<string, any> = { ...draftView(), agents: draftView().agents.slice(0, 2) };
+    view.rows.rows[2] = { ...view.rows.rows[2], app: null, missing: true, back: null };
+    view.rows.edges = [line(1, 2), line(2, 3), line(3, 4)];
+    view.making = { pane, kind: 'new', files: { 'team.md': 'new', 'agents/lead.md': 'new', 'agents/researcher.md': 'new' }, ready: false, testing: false };
     setTimeout(() => at.machine.weaveChanged('weft', view), 50);
-    return [{ type: 'ok', req: m.req, answer: { pane, change: change ?? null } }];
+    return [{ type: 'ok', req: m.req, answer: { pane, change: null } }];
   };
   // Drawn with the DOM: a phone's WebGL screen of a pane opened this late stays blank in the headless browser.
   await drawWithDom(at.page);
   await tree(at);
-  if (change) {
-    await item(at, 'game research').click();
-    await button(at, 'Change').click();
-  } else await item(at, '+ New team').click();
+  await item(at, '+ New team').click();
   await expect(at.page.getByRole('radio', { name: 'claude' })).toBeVisible();
   if (step === 'pick') return;
   await at.page.locator(at.wide ? '.start-bar' : '.tree-bar').getByRole('button', { name: 'Start', exact: true }).click();
   await expect(at.page.locator(at.wide ? '.making-side' : '.making-row')).toBeVisible();
-  await expect(at.page.locator(at.wide ? '.making-file' : '.making-row-line').first()).toContainText(change ? (at.wide ? 'team.md' : 'researcher') : (at.wide ? 'team.md' : 'lead'));
+  await expect(at.page.locator(at.wide ? '.making-file' : '.making-row-line').first()).toContainText(at.wide ? 'team.md' : 'lead');
   const shown = step === 'round' ? TESTING : lines;
   const bytes = Buffer.from((at.wide ? shown.wide : shown.phone).join('\r\n')).toString('base64');
   await expect.poll(() => at.machine.of('watch').some((m) => m.agent === agent || (Array.isArray(m.also) && m.also.some((x: { agent: string }) => x.agent === agent)))).toBe(true);
@@ -2204,7 +2251,7 @@ const SCREENS: Screen[] = [
     const s = withTeams(() => [gameView(), deliveryView()], GAME_UNITS)();
     return { ...s, agents: s.agents.map((a) => ({ ...a, read: true })) };
   }, run: async (at) => {
-    await tall(at, at.wide ? 920 : 1330);
+    await tall(at, at.wide ? 1000 : 1390);
     await teamOpen(at, 'game research');
   } })),
   ...(['M20.4', 'D20.4'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [deliveryView()]), run: (at) => makeTeamAt(at, 'pick') })),
@@ -2212,9 +2259,23 @@ const SCREENS: Screen[] = [
     await tall(at, at.wide ? 800 : 803);
     await makeTeamAt(at, 'pane');
   } })),
-  ...(['M20.6', 'D20.6'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [gameView(), deliveryView()], GAME_UNITS), run: async (at) => {
-    await tall(at, at.wide ? 800 : 803);
-    await makeTeamAt(at, 'pane', 'game-research');
+  ...(['M20.6', 'D20.6'] as const).map((id): Screen => ({ ids: [id], sample: coachSample, run: async (at) => {
+    await tall(at, at.wide ? 920 : 1180);
+    await drawWithDom(at.page);
+    await teamOpen(at, 'game research');
+    await button(at, 'Coach').click();
+    await expect.poll(() => at.machine.of('act').some((m) => m.act === 'weave.coach' && m.id === 'game-research')).toBe(true);
+    await onScreen(at, COACH, COACHING);
+  } })),
+  ...(['M20.14', 'D20.14'] as const).map((id): Screen => ({ ids: [id], sample: reviewSample, run: async (at) => {
+    await tall(at, at.wide ? 754 : 760);
+    at.machine.onRead = (m) => (m.what === 'work' ? { type: 'ok', req: m.req, work: { steps: m.unit === 'ask_g0' ? [{ step: 'eval', eval: 'evl_28' }] : [] } }
+      : m.what === 'eval' ? { type: 'ok', req: m.req, eval: { eval: 'evl_28', n: 1, judging: false, report: { faults: 1, cannot_settle: 0, declared: 0, against_decisions: 0 }, judged_by: null, at: today(18, 10, 2), headline: null, items: [{ key: 'a', kind: 'look', text: "a rival's price has no source" }, ...['b', 'c', 'd', 'e'].map((key) => ({ key, kind: 'settled', text: key }))], questions: 0, checks: [], asks: [], sealed: null, seal: null } }
+      : null);
+    await teamOpen(at, 'game research');
+    await button(at, 'Review').click();
+    await at.page.getByRole('button', { name: /Round · Nov 28/ }).click();
+    await expect(at.page.getByText('read', { exact: false }).last()).toBeVisible();
   } })),
   ...(['M20.9', 'D20.9'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [deliveryView()]), run: async (at) => {
     await tall(at, at.wide ? 800 : 803);

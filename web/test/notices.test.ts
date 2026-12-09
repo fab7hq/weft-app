@@ -15,8 +15,8 @@ const at = (day: number, h: number, m = 0) => Date.UTC(2026, 10, day, h, m);
 const agent = (id: string, project: string, harness: string, turn: string, since: number, more: Record<string, unknown> = {}) =>
   ({ agent: id, project, harness, turn, running: true, since, ...more });
 
-/** game research: a round ready for Eval, an older one read; delivery: a staged step, a failed step, a lead gone, an app
- * asking, a proposal. */
+/** game research: a round ready for review, which is work and no notice; its coach turned off, and an older coach that
+ * failed, read; delivery: a staged step, a failed step, a lead gone, an app asking, a proposal. */
 function weaves(): Record<string, Record<string, any>[]> {
   const row = (kind: string, agent: string | null) => ({ kind, agent, lane: 0, after: [] });
   return {
@@ -24,11 +24,12 @@ function weaves(): Record<string, Record<string, any>[]> {
       {
         weave: 'game-research', running: true, team: {}, agents: [{ name: 'lead', role: 'lead', panes: [1] }],
         rows: { rows: [row('lead', 'lead')], edges: [], lanes: 1 },
-        items: { ask_g2: { state: 'ready', at: at(29, 9), steps: [] }, ask_g1: { state: 'ready', at: at(28, 9), steps: [] } },
+        items: { ask_g2: { state: 'ready', at: at(29, 9), steps: [] } },
+        work: [{ item: 'ask_g2', state: 'review', at_work: 0, needs: 0, stage: [], next: null, wake: null }],
         staged: [],
         cards: [
-          { id: 'g/c-1', kind: 'ready', item: 'ask_g2', at: at(29, 18, 2) },
-          { id: 'g/c-0', kind: 'ready', item: 'ask_g1', at: at(28, 17, 40), read: true },
+          { id: 'g/c-1', kind: 'coach_off', at: at(30, 11, 50) },
+          { id: 'g/c-0', kind: 'coach_failed', text: 'the folder does not read', at: at(28, 17, 40), read: true },
         ],
       },
       {
@@ -52,7 +53,7 @@ function weaves(): Record<string, Record<string, any>[]> {
 const TITLES: Record<string, string> = { ask_g2: 'Round · Nov 29', ask_g1: 'Round · Nov 28' };
 
 describe('the bell', () => {
-  it('lists the unread first, newest first, then the read; never a proposal, an app that asks, or a test round', () => {
+  it('lists the unread first, newest first, then the read; never a run ready for review, a proposal, an app that asks, or a test round', () => {
     const agents = [
       agent('w-0', '/studio/weft', 'claude', 'waiting', at(30, 11, 44)),
       agent('w-1', '/studio/weft', 'codex', 'working', at(30, 11)),
@@ -63,18 +64,20 @@ describe('the bell', () => {
     ];
     const list = noticesOf(agents, weaves(), (a) => (a === 'w-0' ? 'fix login' : null), () => (item) => TITLES[item] ?? null, NOW, 0);
     expect(list.map((n) => [n.where, n.title, n.when, n.read])).toEqual([
+      ['game research · coach', 'Coach the team on its own', '11:50', false],
       ['weft · claude · fix login', 'Waits for your input', '11:44', false],
       ['delivery · builder', 'Next step waits for your yes', '11:40', false],
       ['delivery · reviewer', 'Its step failed: the team is held', '11:35', false],
       ['delivery · reviewer', 'Waits for your input', '11:31', false],
       ['delivery · lead', 'Stopped and could not restart', '11:22', false],
-      ['game research · Round · Nov 29', 'Ready for Eval', 'Yesterday 18:02', false],
-      ['game research · Round · Nov 28', 'Ready for Eval', 'Nov 28 17:40', true],
+      ['game research · coach', 'Coach', 'Nov 28 17:40', true],
       ['fab7 · codex', 'Waits for your input', 'Nov 27 16:10', true],
     ]);
     // What a click acts on: the agent, or the team's notice by its id.
-    expect(list[0]).toMatchObject({ kind: 'agent', agent: 'w-0' });
-    expect(list[1]).toMatchObject({ kind: 'team', project: '/studio', weave: 'delivery', id: 'd/st-1' });
+    expect(list[1]).toMatchObject({ kind: 'agent', agent: 'w-0' });
+    expect(list[2]).toMatchObject({ kind: 'team', project: '/studio', weave: 'delivery', id: 'd/st-1', coach: false });
+    // The coach's card opens its screen.
+    expect(list[0]).toMatchObject({ kind: 'team', weave: 'game-research', id: 'g/c-1', coach: true });
   });
 
   it('says the time alone today', () => {

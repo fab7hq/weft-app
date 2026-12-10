@@ -130,29 +130,23 @@
 .team-rows--panel .team-rows-foot, .team-rows--phone .team-rows-foot { padding: 8px 12px; }
 .team-rows-foot .needs { color: var(--fab7-amber-text); }
 .team-rows-foot .accent { color: var(--fab7-accent); }
-/* On a phone, each start on its own line (card 20.7). */
-.team-rows--phone .team-rows-foot > span { display: block; }
-.team-rows--phone .team-rows-sep { display: none; }
+/* Each start on its own line. */
+.team-rows-foot > span { display: block; }
 
 /* WORK: what it is and how it stands, its stage, then what was decided of it and what the team learned, and when it
  * started. A run waiting for review has an amber edge and Review. */
-.team-wk { display: flex; flex-direction: column; gap: 3px; padding: 10px 16px; border-bottom: 1px solid var(--fab7-line); font-size: 15px; }
+.team-wk { display: flex; flex-direction: column; gap: 3px; padding: 10px 16px; border-bottom: 1px solid var(--fab7-line); font-size: 15px; cursor: pointer; }
 .team-wk--review { box-shadow: inset 2px 0 0 var(--fab7-amber); }
 .team-wk-stage { min-width: 0; font: 11.5px var(--font-mono); color: var(--fab7-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .team-wk-stage b { font-weight: 400; color: var(--fab7-faint); }
-.team-wk-foot { display: flex; align-items: center; gap: 10px; }
-.team-wk-foot .team-when { flex: 1; }
 .team-wk-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .team-wk-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.team-wk-said { font-size: 13px; color: var(--fab7-muted); }
 .team-wk-status { flex: none; font: 12px var(--font-mono); }
 .team-page--wide .team-wk { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 3px; padding: 8px 14px; font-size: 14px; }
 .team-page--wide .team-wk:last-child { border-bottom: 0; }
 .team-page--wide .team-wk-main { grid-column: 1; grid-row: 1; }
 .team-page--wide .team-wk-stage { grid-column: 1; grid-row: 2; }
-.team-page--wide .team-wk-said { grid-column: 1; grid-row: 3; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.team-page--wide .team-wk-end { grid-column: 2; grid-row: 1 / 4; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
-.team-wk-acts { display: flex; align-items: center; gap: 10px; margin-top: auto; margin-bottom: auto; }
+.team-page--wide .team-wk-end { grid-column: 2; grid-row: 1 / 3; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .team-wk-status.accent, .making-file-said.accent { color: var(--fab7-accent); }
 /* A work pending until a set time. */
 .team-wk-status.pending, .team-dot.pending { color: var(--fab7-orange); }
@@ -242,44 +236,6 @@ button.coach-ln { cursor: pointer; }
 .coach--wide .coach-acts .team-btn { flex: none; }
 .coach--wide .team-btn { height: 26px; padding: 0 10px; font-size: 12px; }
 
-/* To review (20.14): on a desktop the runs in the list's place and the one open beside them; on a phone, opened in
- * place, and Seal the ones with nothing found at the foot. */
-.review { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
-.review--wide { flex-direction: row; overflow: hidden; }
-.review-list { flex: none; width: 340px; border-right: 1px solid var(--fab7-line); overflow-y: auto; }
-.review-head { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--fab7-line); }
-.review-n { margin-left: auto; font: 11px var(--font-mono); }
-.appbar .review-n { font-size: 12px; }
-.review-row { width: 100%; display: flex; flex-direction: column; gap: 3px; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--fab7-line); background: none; color: var(--fab7-text); font: 15px var(--font-sans); text-align: left; cursor: pointer; }
-.review--wide .review-row { gap: 2px; padding: 7px 16px 7px 32px; font-size: 13px; }
-.review-row--on { background: var(--fab7-selected); box-shadow: inset 3px 0 0 var(--fab7-accent); }
-.review-row-title { display: flex; gap: 6px; align-items: baseline; }
-.review-row-title b { font-weight: 600; }
-.review-when { margin-left: auto; font: 11px var(--font-mono); color: var(--fab7-faint); white-space: nowrap; }
-.review-row-said { font: 11.5px var(--font-mono); color: var(--fab7-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.review--wide .review-row-said { font-size: 11px; }
-.review-open { background: var(--fab7-panel); border-bottom: 1px solid var(--fab7-line); }
-.review-open .review-row { border-bottom: 0; }
-.review-parts { display: flex; flex-direction: column; padding-bottom: 12px; }
-.review-run { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-y: auto; }
-.review-run-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; column-gap: 10px; align-items: baseline; padding: 16px 20px 12px; border-bottom: 1px solid var(--fab7-line); }
-.review-run-title { font-size: 18px; font-weight: 600; }
-.review-steps { grid-column: 1 / -1; font-size: 12px; color: var(--fab7-muted); }
-.review-label { padding: 12px 16px 4px; font: 600 11px var(--font-mono); color: var(--fab7-faint); }
-.review--wide .review-label { padding: 16px 20px 4px; }
-.review-box { display: flex; gap: 12px; align-items: flex-start; margin: 0 16px; padding: 10px 12px; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); font-size: 14px; }
-.review--wide .review-box { margin: 0 20px; padding: 12px 16px; }
-.review-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.review-by { font-size: 12.5px; color: var(--fab7-muted); }
-.review-changes { flex-direction: column; align-items: stretch; gap: 10px; }
-.review-repo { display: flex; flex-direction: column; gap: 4px; }
-.review--wide .review-repo { gap: 6px; }
-.review-file { display: flex; gap: 8px; font: 12px var(--font-mono); }
-.review-file b { font-weight: 600; }
-.review-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.review-lines { margin-left: auto; white-space: nowrap; }
-.review-link { flex: none; padding: 0; border: 0; background: none; color: var(--fab7-accent); font: 13px var(--font-sans); cursor: pointer; }
-.review-seal { margin: 12px 16px 0; height: 44px; font-size: 15px; }
-.review-acts { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px 20px; border-top: 1px solid var(--fab7-line); }
-.review-acts .review-seal { margin: 0; }
-.review-acts .team-btn { height: 36px; padding: 0 18px; font-size: 14px; }
+/* A team's sheet's foot: Close at its right. */
+.team-sheet-foot { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px 20px; border-top: 1px solid var(--fab7-line); }
+.team-sheet-foot .team-btn { height: 36px; padding: 0 18px; font-size: 14px; }

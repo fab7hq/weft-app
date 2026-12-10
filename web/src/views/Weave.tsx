@@ -57,7 +57,7 @@ export function TeamsRows({ machine, project, wide, onAgent, open, sheet = false
       {teams.map((view) => {
         const name = String(view.weave);
         const r = teamRow(view);
-        const on = (v?.name === 'team' || v?.name === 'new_team' || v?.name === 'team_settings' || v?.name === 'coach' || v?.name === 'review') && v.project === project && v.weave === name;
+        const on = (v?.name === 'team' || v?.name === 'new_team' || v?.name === 'team_settings' || v?.name === 'coach') && v.project === project && v.weave === name;
         const t = teamOf(view, () => null, Date.now());
         // Its lead while its pane runs, each pane its agents work in, then its coach: one line each (card 20.7).
         const lead = t.rows.find((n) => n.kind === 'lead');
@@ -180,7 +180,7 @@ export function TeamRows({ team, layout, opener, sketch = false }: { team: Team;
       {team.starts.length > 0 && (
         <div class="team-rows-foot">
           {team.starts.map((x, i) => (
-            <span key={i} class={x.failed ? 'needs' : x.changed && !team.trial ? 'accent' : ''}>{i > 0 && <span class="team-rows-sep"> · </span>}{x.text}</span>
+            <span key={i} class={x.failed ? 'needs' : x.changed && !team.trial ? 'accent' : ''}>{x.text}</span>
           ))}
         </div>
       )}
@@ -242,7 +242,6 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   const [said, setSaid] = useState<string | null>(null);
   const change = () => go({ name: 'new_team', machine: machine.id, project, weave });
   const coach = () => go({ name: 'coach', machine: machine.id, project, weave });
-  const review = (unit?: string) => go({ name: 'review', machine: machine.id, project, weave, unit });
   const settings = () => go({ name: 'team_settings', machine: machine.id, project, weave });
   const doing = async (key: string, run: () => Promise<string | null>) => {
     setBusy(key);
@@ -348,28 +347,25 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
           <Sec label={w('team.work_label')} />
           <div class="team-box team-work">
             {leaves(null)}
-            {team.work.map((x, i) => {
-              // A run waiting for the person: an amber edge, and Review.
-              const reviewBtn = x.review && <Btn label={w('team.review')} go onClick={() => review(x.item)} />;
-              return [
-                <div key={x.item} class={x.review ? 'team-wk team-wk--review' : 'team-wk'}>
-                  <div class="team-wk-main">
-                    <span class="team-wk-title">{x.title}</span>
-                    {!wide && <span class={`team-wk-status ${toneClass(x.tone)}`}>{statusOf(x)}</span>}
-                  </div>
-                  <Stage stage={wide ? x.stage : x.phone} />
-                  {x.said && <span class="team-wk-said">{x.said}</span>}
-                  {!wide && (reviewBtn ? <span class="team-wk-foot"><span class="team-when">{x.when}</span>{reviewBtn}</span> : x.when && <span class="team-when">{x.when}</span>)}
-                  {wide && (
-                    <span class="team-wk-end">
-                      <span class={`team-wk-status ${toneClass(x.tone)}`}>{statusOf(x)}</span>
-                      <span class="team-wk-acts">{x.when && <span class="team-when">{x.when}</span>}{reviewBtn}</span>
-                    </span>
-                  )}
-                </div>,
-                leaves(i),
-              ];
-            })}
+            {team.work.map((x, i) => [
+              // A click opens the work's own screen, where its Eval and Seal are; one waiting for the person has an
+              // amber edge.
+              <div key={x.item} role="button" tabIndex={0} aria-label={x.title} class={x.review ? 'team-wk team-wk--review' : 'team-wk'} onClick={() => openWork(x.item)}>
+                <div class="team-wk-main">
+                  <span class="team-wk-title">{x.title}</span>
+                  {!wide && <span class={`team-wk-status ${toneClass(x.tone)}`}>{statusOf(x)}</span>}
+                </div>
+                <Stage stage={wide ? x.stage : x.phone} />
+                {!wide && x.when && <span class="team-when">{x.when}</span>}
+                {wide && (
+                  <span class="team-wk-end">
+                    <span class={`team-wk-status ${toneClass(x.tone)}`}>{statusOf(x)}</span>
+                    {x.when && <span class="team-when">{x.when}</span>}
+                  </span>
+                )}
+              </div>,
+              leaves(i),
+            ])}
           </div>
         </>
       )}
@@ -461,7 +457,7 @@ export function TeamSettings({ machine, project, weave, wide }: { machine: Machi
       <div class="team-sheet">
         <h1 class="team-settings-head">{fill('team.settings_title', { team: title })}</h1>
         {rows}
-        <div class="review-acts">
+        <div class="team-sheet-foot">
           <span class="spacer" />
           <button type="button" class="team-btn" onClick={back}>{w('team.close')}</button>
         </div>

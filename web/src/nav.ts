@@ -33,7 +33,6 @@ export type View =
   /** A team's coach: its pane, what went wrong, its proposed change, every change. */
   | { name: 'coach'; machine: string; project: string; weave: string }
   /** A team's runs waiting for review, `unit` the one open. */
-  | { name: 'review'; machine: string; project: string; weave: string; unit?: string }
   /** New team in a project, or Change a draft: the agent that makes it with the person. */
   | { name: 'new_team'; machine: string; project: string; weave?: string }
   /** A file an agent pointed at, over the view it was opened from. */

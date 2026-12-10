@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   PAGE, PANEL, type Team, type View, agentOfPane, byTeam, coachOf, linesOf, makeVerb, makingOf, needsYou, paneOfAgent, roundOf, summaryOf, teamOf, teamOfAgent, teamOfPane, teamPaneName,
-  changesOf, reviewsOf, teamRow, teamWork, teamsAsking, withWeave,
+  teamRow, teamWork, teamsAsking, withWeave,
 } from '../src/weave';
 import { use } from '../src/words';
 
@@ -156,14 +156,15 @@ describe('a team', () => {
     expect(needsYou(view)).toBe(0);
   });
 
-  it('lists every run not sealed, newest first: its state, its time, what the lead decided and what the team learned', () => {
+  it('lists every run not sealed, newest first: its state and its time, not what the lead decided', () => {
     const team = teamAt(delivery());
-    expect(team.work.map((x) => [x.title, x.status, x.tone, x.review, x.said, x.when])).toEqual([
-      ['Retention job', '● working', 'teal', false, 'lead: sent it back to builder, a test fails', 'Today 09:00'],
-      ['Fill check skip', '■ waits for your Eval', 'amber', true, 'lead: ready, the reviewer found nothing wrong · the team learned: builder runs the tests first', 'Yesterday 09:00'],
+    expect(team.work.map((x) => [x.title, x.status, x.tone, x.review, x.when])).toEqual([
+      ['Retention job', '● working', 'teal', false, 'Today 09:00'],
+      ['Fill check skip', '■ waits for your Eval', 'amber', true, 'Yesterday 09:00'],
       // Its staged step is a leaf not read yet.
-      ['Missing PROD stop', '■ needs you', 'amber', false, null, 'Nov 28 09:15'],
+      ['Missing PROD stop', '■ needs you', 'amber', false, 'Nov 28 09:15'],
     ]);
+    expect(team.work.some((x) => 'said' in x)).toBe(false);
     // Its Eval ran: it waits for your Seal.
     expect(teamOf(delivery(), titles, NOW, 0, (i) => i === 'ask_2').work[1].status).toBe('■ waits for your Seal');
     // Several steps at once; read-only work ends done; a test run has no Eval or Seal: it waits for none.
@@ -607,60 +608,6 @@ describe("the coach's screen", () => {
     none.cards = [];
     none.coach.round = true;
     expect([coachAt(none).proposal, coachAt(none).state]).toEqual([null, 'coaching']);
-  });
-});
-
-describe('to review', () => {
-  const report = (faults: number) => ({ faults, cannot_settle: 0, declared: 0, against_decisions: 0 });
-  function waiting(): Record<string, any> {
-    const view = delivery();
-    view.items.ask_5 = { state: 'ready', said: 'Two features worth copying.', at: at(27, 9), ready_at: at(27, 17, 45), steps: [
-      { ask: 'ask_5', agent: 'scout', state: 'reported', reported_at: at(27, 12) },
-      { ask: 'ask_6', agent: 'analyst', state: 'reported', reported_at: at(27, 17, 40) },
-      { ask: 'ask_7', agent: 'analyst', state: 'superseded' },
-    ] };
-    view.work.push({ item: 'ask_5', state: 'review', at_work: 0, needs: 0, stage: [[{ agent: 'scout', mark: 'done', copies: 1 }], [{ agent: 'analyst', mark: 'done', copies: 2 }]], next: null, wake: null });
-    return view;
-  }
-
-  it('lists every run waiting, oldest first, with what its Eval found', () => {
-    const found: Record<string, ReturnType<typeof report>> = { ask_5: report(0), ask_2: report(1) };
-    const runs = reviewsOf(waiting(), (i) => (i === 'ask_5' ? 'Round · Nov 27' : titles(i)), (i) => found[i] ?? null, NOW, 0);
-    expect(runs.map((r) => [r.title, r.when, r.found, r.clean])).toEqual([
-      ['Round · Nov 27', 'Nov 27 17:45', { said: 'nothing found', tone: 'teal' }, true],
-      ['Fill check skip', 'Yesterday 09:00', { said: '1 found', tone: 'amber' }, false],
-    ]);
-    expect([runs[0].steps, runs[0].said, runs[0].by]).toEqual(['2 steps · scout, analyst ×2 · ready 17:45', 'Two features worth copying.', 'lead · 17:45']);
-    // A run of one step.
-    expect(runs[1].steps).toBe('1 step · reviewer · ready 09:00');
-    // No Eval yet: nothing to seal at once.
-    const none = reviewsOf(waiting(), titles, () => null, NOW, 0);
-    expect(none.map((r) => [r.found, r.clean])).toEqual([[null, false], [null, false]]);
-  });
-});
-
-describe("a run's changes", () => {
-  it('says each repo with files, the workspace first: its lines added and removed and its files, then each file', () => {
-    const repos = changesOf({ repos: [
-      { repo: 'game-notes', total_added: 142, total_removed: 8, files: [
-        { path: 'features/2026-11-28.md', status: 'added', added: 96, removed: 0 },
-        { path: 'prices/rivals.csv', status: 'modified', added: 38, removed: 8 },
-        { path: 'old.md', status: 'deleted', added: 0, removed: 0 },
-      ] },
-      { repo: 'site', total_added: 0, total_removed: 0, files: [] },
-      { repo: 'tools', total_added: 0, total_removed: 3, files: [{ path: 'a.sh', status: 'modified', added: 0, removed: 3 }] },
-    ] });
-    expect(repos).toEqual([
-      { repo: 'game-notes', added: '+142', removed: '−8', files: '3 files', list: [
-        { path: 'features/2026-11-28.md', added: '+96', removed: '' },
-        { path: 'prices/rivals.csv', added: '+38', removed: '−8' },
-        { path: 'old.md', added: '', removed: '' },
-      ] },
-      { repo: 'tools', added: '', removed: '−3', files: '1 file', list: [{ path: 'a.sh', added: '', removed: '−3' }] },
-    ]);
-    // Nothing read yet, or nothing changed.
-    expect(changesOf(null)).toEqual([]);
-    expect(changesOf({ repos: 'x' })).toEqual([]);
   });
 });
 

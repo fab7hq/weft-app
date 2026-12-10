@@ -96,7 +96,7 @@ export function CoachScreen({ machine, project, weave, wide }: { machine: Machin
             {side}
           </div>
         </div>
-        <div class="review-acts">
+        <div class="team-sheet-foot">
           <span class="spacer" />
           <button type="button" class="team-btn" onClick={back}>{w('team.close')}</button>
         </div>

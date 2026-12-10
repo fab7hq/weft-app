@@ -845,23 +845,6 @@ const coachSample = () => {
   s.agents.push({ agent: COACH, project: 'weft', harness: 'claude', title: 'Claude Code', turn: 'working', running: true, since: today(12, 50) });
   return { ...s, agents: s.agents.map((a) => ({ ...a, read: true })) };
 };
-/** 20.14: four rounds waiting for review, two whose Eval found nothing, one that found one thing, one with no Eval yet. */
-const reviewSample = () => {
-  const evaluated = (unit: string, title: string, faults: number): WorkRow => ({ ...unitRow(unit, title), status: { state: 'evaluated', report: { faults, cannot_settle: 0, declared: 0, against_decisions: 0 } } });
-  const s = withTeams(() => {
-    const v = gameView();
-    const ready = (id: string, back: number, said: string) => {
-      v.items[id] = { from: 'every', state: 'ready', said, at: today(9, 0, back), ready_at: today(17, 40 + back, back), steps: [{ ask: id, agent: 'critic', pane: 6, state: 'reported', reported_at: today(17, 40 + back, back), why: null, reply: null }] };
-      v.work.push({ item: id, state: 'review', at_work: 0, needs: 0, stage: v.work[3].stage, next: null, wake: null });
-    };
-    ready('ask_g0', 2, 'Two features worth copying: a season-pass preview and a weekly free item. Prices compared for three rivals.');
-    ready('ask_g8', 3, 'One feature worth copying.');
-    ready('ask_g7', 4, 'Nothing new shipped.');
-    v.rows.rows[7] = { ...v.rows.rows[7], waiting: 4, items: ['ask_g7', 'ask_g8', 'ask_g0', 'ask_g2'] };
-    return [v, deliveryView()];
-  }, [...GAME_UNITS.filter((u) => u.unit !== 'ask_g0'), evaluated('ask_g0', 'Round · Nov 28', 1), evaluated('ask_g8', 'Round · Nov 27', 0), evaluated('ask_g7', 'Round · Nov 26', 0)])();
-  return { ...s, agents: s.agents.map((a) => ({ ...a, read: true })) };
-};
 /** A team's screen: on a desktop its row in TEAMS beside the tree, on a phone its own page. */
 async function teamOpen(at: At, name: string) {
   await tree(at);
@@ -2291,21 +2274,6 @@ const SCREENS: Screen[] = [
     await button(at, 'Coach').click();
     await expect.poll(() => at.machine.of('act').some((m) => m.act === 'weave.coach' && m.id === 'game-research')).toBe(true);
     await onScreen(at, COACH, COACHING);
-  } })),
-  ...(['M20.14', 'D20.14'] as const).map((id): Screen => ({ ids: [id], sample: reviewSample, run: async (at) => {
-    await tall(at, at.wide ? 754 : 760);
-    at.machine.onRead = (m) => (m.what === 'work' ? { type: 'ok', req: m.req, work: { steps: m.unit === 'ask_g0' ? [{ step: 'eval', eval: 'evl_28' }] : [] } }
-      : m.what === 'eval' ? { type: 'ok', req: m.req, eval: { eval: 'evl_28', n: 1, judging: false, report: { faults: 1, cannot_settle: 0, declared: 0, against_decisions: 0 }, judged_by: null, at: today(18, 10, 2), headline: null, items: [{ key: 'a', kind: 'look', text: "a rival's price has no source" }, ...['b', 'c', 'd', 'e'].map((key) => ({ key, kind: 'settled', text: key }))], questions: 0, checks: [], asks: [], sealed: null, seal: null } }
-      : m.what === 'changes' && m.unit === 'ask_g0' ? { type: 'ok', req: m.req, changes: { repos: [{ repo: 'game-notes', total_added: 142, total_removed: 8, files: [
-        { path: 'features/2026-11-28.md', status: 'added', added: 96, removed: 0 },
-        { path: 'prices/rivals.csv', status: 'modified', added: 38, removed: 8 },
-        { path: 'sources.md', status: 'modified', added: 8, removed: 0 },
-      ] }] } }
-      : null);
-    await teamOpen(at, 'game research');
-    await button(at, 'Review').click();
-    await at.page.getByRole('button', { name: /Round · Nov 28/ }).click();
-    await expect(at.page.getByText('prices/rivals.csv')).toBeVisible();
   } })),
   ...(['M20.9', 'D20.9'] as const).map((id): Screen => ({ ids: [id], sample: withTeams(() => [deliveryView()]), run: async (at) => {
     await tall(at, at.wide ? 800 : 803);

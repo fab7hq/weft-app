@@ -131,11 +131,9 @@ export interface Work {
    * (`·`). `phone`: the steps done counted in one `✓ n`, once there are two. */
   stage: Seg[][];
   phone: Seg[][];
-  /** What the lead last decided of it (a team of one: what its agent decided), and what the team learned. */
-  said: string | null;
   /** When it started, as the screens say it. */
   when: string;
-  /** Ready, it waits for the person's review: an amber edge, and Review. */
+  /** Ready, it waits for the person's Eval or Seal: an amber edge. */
   review: boolean;
 }
 
@@ -527,9 +525,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
   const coachRow = rows.findIndex((r) => r.kind === 'coach');
   if (seal >= 0 && coachRow >= 0) edges.push({ from: seal, to: coachRow, back: false, dashed: true });
 
-  // The runs not yet sealed, newest first, each with its state, its stage and what was last decided of it.
-  const leadView = agents.find((a) => a.role === 'lead');
-  const one = agents.length === 1 && !leadView ? s(agents[0].name) : null;
+  // The runs not yet sealed, newest first, each with its state and its stage.
   const work: Work[] = list(view.work).map((x): Work => {
     const id = s(x.item);
     const i: View = view.items?.[id] ?? {};
@@ -548,17 +544,11 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
       : x.state === 'pending' && wake !== null ? [`◆ ${fill('team.pending_until', { time: clock(wake + offset) })}`, 'orange']
       : atWork > 1 ? [`● ${fill('team.n_at_work', { n: String(atWork) })}`, 'teal']
       : [`● ${[w('team.working'), (() => { const t = atWorkSince([i]); return t !== null ? lasted(t, now) : ''; })()].filter(Boolean).join(' · ')}`, 'teal'];
-    const last = list(i.steps).at(-1);
-    const decidedOf = s(i.said).trim();
-    const said = !decidedOf ? null
-      : leadView ? fill('team.lead_said', { said: decidedOf })
-      : fill('team.agent_said', { agent: one ?? (last ? s(last.agent) : ''), said: decidedOf });
-    const learned = s(i.learned).trim() ? fill('team.learned', { what: s(i.learned).trim() }) : null;
     const wakeText = wake !== null ? s(list(view.wakes).find((k) => k?.item === id && k.at === wake)?.text) : '';
     const [stage, phone] = stageOf(list(x.stage), x.next ?? null, x.state === 'review', wakeText, x.state === 'held' || x.next?.why === 'held');
     return {
       item: id, title: titleOfItem(id), status, tone, stage, phone,
-      said: [said, learned].filter(Boolean).join(' · ') || null, when: time(i.at), review: x.state === 'review',
+      when: time(i.at), review: x.state === 'review',
     };
   });
 
@@ -678,71 +668,6 @@ export function coachOf(view: View, title: (item: string) => string | null, now:
     proposal: card ? { id: s(card.id), line: s(card.line), files: list(card.files).map(s), testing: card.testing === true } : null,
     changes,
   };
-}
-
-/** A run waiting for the person's review. */
-export interface Review {
-  item: string;
-  title: string;
-  /** When its lead said it ready. */
-  when: string;
-  /** What its Eval found, said, and its tone; null: no Eval yet. */
-  found: { said: string; tone: Tone } | null;
-  /** Its Eval found nothing: it can be sealed with the others found clean, at once. */
-  clean: boolean;
-  /** `7 steps · scout, analyst ×3, pricer · ready 17:40`. */
-  steps: string;
-  /** The lead's ready note, and who said it when. */
-  said: string;
-  by: string;
-}
-
-/** The runs waiting for the person's review, oldest first; `report`, what a run's Eval found, if one ran. */
-export function reviewsOf(view: View, title: (item: string) => string | null, report: (item: string) => Report | null, now: number,
-  offset: number = -new Date(now).getTimezoneOffset() * 60_000): Review[] {
-  const lead = s(list(view.agents).find((a) => a.role === 'lead')?.name) || s(list(view.agents)[0]?.name);
-  return list(view.work).filter((x) => x.state === 'review').reverse().map((x): Review => {
-    const item = s(x.item);
-    const i: View = view.items?.[item] ?? {};
-    const steps = list(i.steps).filter((st) => st.state !== 'superseded');
-    const ready = num(i.ready_at) ?? num(i.at) ?? 0;
-    const agents = list(x.stage).flatMap((g) => list(g)).map((e) => ((num(e.copies) ?? 1) > 1 ? `${s(e.agent)} ×${e.copies}` : s(e.agent)));
-    const r = report(item);
-    const found = r ? r.faults + r.cannot_settle + r.against_decisions : null;
-    return {
-      item, title: title(item) ?? item,
-      when: ready ? dayTime(ready, now, offset) : '',
-      found: r === null ? null : found === 0 ? { said: w('team.nothing_found'), tone: 'teal' } : { said: fill('team.found', { n: String(r.faults || found) }), tone: 'amber' },
-      clean: found === 0,
-      steps: fill(steps.length === 1 ? 'team.review_step' : 'team.review_steps', { n: String(steps.length), agents: agents.join(', '), time: ready ? clock(ready + offset) : '' }),
-      said: s(i.said).trim(),
-      by: [lead, ready ? clock(ready + offset) : ''].filter(Boolean).join(' · '),
-    };
-  });
-}
-
-/** What a run changed in one repo: its lines added and removed, its files, and each file; a part that is zero is
- * said as nothing. */
-export interface RepoChanges {
-  repo: string;
-  added: string;
-  removed: string;
-  files: string;
-  list: { path: string; added: string; removed: string }[];
-}
-
-/** A run's changes as the machine reads them (`read changes`), each repo that has files, the workspace's first. */
-export function changesOf(read: unknown): RepoChanges[] {
-  const plus = (n: unknown) => ((num(n) ?? 0) > 0 ? `+${num(n)}` : '');
-  const minus = (n: unknown) => ((num(n) ?? 0) > 0 ? `−${num(n)}` : '');
-  return list((read as View | null)?.repos).filter((r) => list(r?.files).length > 0).map((r) => {
-    const files = list(r.files);
-    return {
-      repo: s(r.repo), added: plus(r.total_added), removed: minus(r.total_removed),
-      files: files.length === 1 ? w('reads.one_file') : fill('reads.files', { n: String(files.length) }),
-      list: files.map((f) => ({ path: s(f?.path), added: plus(f?.added), removed: minus(f?.removed) })),
-    };
-  });
 }
 
 /** How a team's rows are drawn: where lane 0 is, a lane's width, a row's height, how far a fork or join bends, and

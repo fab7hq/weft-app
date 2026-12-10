@@ -328,7 +328,7 @@ describe('a team', () => {
       { every: '1d', say: 'the day’s notes', next: NOW + 9 * HOUR },
       { every: '7d', say: 'the week’s notes', next: NOW + 71 * HOUR },
     ];
-    expect(teamAt(view).starts.map((x) => x.text)).toEqual(['watches tools/merges, next in 3 min', 'every day, next at 21:00', 'every 7 days, next in 3 days']);
+    expect(teamAt(view).starts.map((x) => x.text)).toEqual(['watches tools/merges · next in 3 min', 'every day · next at 21:00', 'every 7 days · next in 3 days']);
     expect(teamAt({ ...view, running: false }).starts.map((x) => x.text)).toEqual(['watches tools/merges', 'every day', 'every 7 days']);
   });
 

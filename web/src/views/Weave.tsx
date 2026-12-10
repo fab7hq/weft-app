@@ -61,24 +61,23 @@ export function TeamsRows({ machine, project, wide, onAgent, open, sheet = false
         const r = teamRow(view);
         const on = (v?.name === 'team' || v?.name === 'new_team' || v?.name === 'team_settings' || v?.name === 'coach' || v?.name === 'review') && v.project === project && v.weave === name;
         const t = teamOf(view, () => null, Date.now());
-        // Its lead while its pane runs, then each pane its agents work in, under the lead (card 20.13).
+        // Its lead while its pane runs, each pane its agents work in, then its coach: one line each (card 20.7).
         const lead = t.rows.find((n) => n.kind === 'lead');
         const leadAgent = lead?.pane == null ? null : agentOfPane(m.agents.value, project, lead.pane);
-        const units = m.tree.value.find((p) => p.project === project)?.work.units ?? [];
         const bare = (said: string) => (/^[●■○✓] /.test(said) ? said.slice(2) : said);
         const shape = (said: string) => (/^[●■○✓] /.test(said) ? said[0] : '●');
         const sub = [
-          ...(lead && leadAgent ? [{ key: 'lead', agent: leadAgent, indent: 'lead', label: `${name} · ${lead.name}`, title: lead.name, about: [m.agents.value.find((a) => a.agent === leadAgent)?.harness ?? '', bare(lead.state?.said ?? '')].filter(Boolean).join(' · '), said: lead.state?.said ?? '', tone: lead.state?.tone ?? 'teal' }] : []),
+          ...(lead && leadAgent ? [{ key: 'lead', agent: leadAgent, label: `${name} · ${lead.name}`, title: lead.name, said: lead.state?.said ?? '', tone: lead.state?.tone ?? 'teal' }] : []),
           ...t.panes.flatMap((p) => {
             const agent = agentOfPane(m.agents.value, project, p.pane);
-            const title = units.find((u) => u.unit === p.item)?.title || p.agent;
-            return agent ? [{ key: String(p.pane), agent, indent: leadAgent ? 'pane' : 'lead', label: `${name} · ${p.agent} · ${title}`, title, about: `${p.agent} · ${bare(p.state.said)}`, said: p.state.said, tone: p.state.tone }] : [];
+            const title = m.tree.value.find((t) => t.project === project)?.work.units.find((u) => u.unit === p.item)?.title || p.agent;
+            return agent ? [{ key: String(p.pane), agent, label: `${name} · ${p.agent} · ${title}`, title: p.agent, said: p.state.said, tone: p.state.tone }] : [];
           }),
           // Its coach, while its pane runs.
           ...t.rows.filter((r) => r.kind === 'coach' && r.pane !== null).flatMap((r) => {
             const agent = agentOfPane(m.agents.value, project, r.pane!);
             const said = r.state?.said ?? '';
-            return agent ? [{ key: 'coach', agent, indent: 'lead', label: `${name} · ${r.name}`, title: r.name, about: [m.agents.value.find((a) => a.agent === agent)?.harness ?? '', bare(said)].filter(Boolean).join(' · '), said, tone: r.state?.tone ?? 'muted' }] : [];
+            return agent ? [{ key: 'coach', agent, label: `${name} · ${r.name}`, title: r.name, said, tone: r.state?.tone ?? 'muted' }] : [];
           }),
         ];
         return (
@@ -95,7 +94,7 @@ export function TeamsRows({ machine, project, wide, onAgent, open, sheet = false
                 <Row
                   key={x.key}
                   type={sheet ? 'button' : undefined}
-                  class={`tree-row tree-row--team tree-row--team-agent tree-row--team-${x.indent}${sheet ? ' agents-row' : ''}`}
+                  class={`tree-row tree-row--team tree-row--team-agent${sheet ? ' agents-row' : ''}`}
                   role={sheet ? undefined : 'treeitem'}
                   aria-label={x.label}
                   aria-selected={sheet ? undefined : mine}
@@ -103,10 +102,8 @@ export function TeamsRows({ machine, project, wide, onAgent, open, sheet = false
                   onClick={() => onAgent(x.agent)}
                 >
                   <span class={`agent-dot ${x.tone === 'teal' ? 'good' : x.tone === 'amber' ? 'needs' : ''}`}>{shape(x.said)}</span>
-                  <span class="agent-text">
-                    <span class="agent-line"><span class="agent-title">{x.title}</span></span>
-                    <span class="agent-about">{x.about}</span>
-                  </span>
+                  <span class="tree-name agent-title">{x.title}</span>
+                  <span class={`tree-aside ${x.tone === 'amber' ? 'needs' : ''}`}>{bare(x.said)}</span>
                 </Row>
               );
             })}
@@ -185,7 +182,7 @@ export function TeamRows({ team, layout, opener, sketch = false }: { team: Team;
       {team.starts.length > 0 && (
         <div class="team-rows-foot">
           {team.starts.map((x, i) => (
-            <span key={i} class={x.failed ? 'needs' : x.changed && !team.trial ? 'accent' : ''}>{i > 0 && ' · '}{x.text}</span>
+            <span key={i} class={x.failed ? 'needs' : x.changed && !team.trial ? 'accent' : ''}>{i > 0 && <span class="team-rows-sep"> · </span>}{x.text}</span>
           ))}
         </div>
       )}

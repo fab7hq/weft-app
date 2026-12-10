@@ -434,7 +434,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const text =
       failed ? `■ ${short}: ${w('team.failed')}`
       : tested && i === 0 ? tested
-      : typeof t.next === 'number' && running ? `${short}, ${nextTime(t.next, now, offset)}`
+      : typeof t.next === 'number' && running ? `${short} · ${nextTime(t.next, now, offset)}`
       : short;
     return { label, text, failed, changed: changed.has('team.md'), watch: typeof t.watch === 'string' ? t.watch : null };
   });

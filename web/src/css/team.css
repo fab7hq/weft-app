@@ -8,12 +8,12 @@
 .team-dot { flex: none; font: 11px var(--font-mono); }
 .team-dot.dim { color: var(--fab7-faint); }
 .tree-row--team .tree-more { min-height: 0; }
-/* Under its team, the lead, and under the lead each pane its agents work in (card 20.13): two lines, the work it is
-   on, then its agent and where it stands. A click opens the pane. */
-.tree-row--team-agent { height: auto; min-height: 52px; align-items: flex-start; padding: 8px 16px 8px 52px; gap: 8px; }
-.tree-row--team-pane { padding-left: 72px; }
-.tree-row--team-agent .agent-dot { line-height: 18px; }
+/* Under its team, its lead, each pane its agents work in, then its coach (card 20.7): one line, its agent and where
+   it stands. A click opens the pane. */
+.tree-row--team-agent { height: 30px; padding-left: 52px; gap: 10px; font-size: 12.5px; }
+.tree-row--team-agent .agent-dot { font-size: 10px; }
 .tree-row--team-agent .agent-title { font-size: 12.5px; }
+.tree-row--team-agent .tree-aside { font: 11px var(--font-mono); }
 .tree-row--team .tree-aside { margin-left: auto; color: var(--fab7-faint); }
 .tree-row--team .tree-aside.needs { color: var(--fab7-amber-text); }
 .tree-row--team .tree-aside.good { color: var(--fab7-teal); }
@@ -130,6 +130,9 @@
 .team-rows--panel .team-rows-foot, .team-rows--phone .team-rows-foot { padding: 8px 12px; }
 .team-rows-foot .needs { color: var(--fab7-amber-text); }
 .team-rows-foot .accent { color: var(--fab7-accent); }
+/* On a phone, each start on its own line (card 20.7). */
+.team-rows--phone .team-rows-foot > span { display: block; }
+.team-rows--phone .team-rows-sep { display: none; }
 
 /* WORK: what it is and how it stands, its stage, then what was decided of it and what the team learned, and when it
  * started. A run waiting for review has an amber edge and Review. */

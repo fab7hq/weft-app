@@ -68,7 +68,7 @@ describe('the bell', () => {
       ['weft · claude · fix login', 'Waits for your input', '11:44', false],
       ['delivery · builder', 'Next step waits for your yes', '11:40', false],
       ['delivery · reviewer', 'Its step failed: the team is held', '11:35', false],
-      ['delivery · reviewer', 'Waits for your input', '11:31', false],
+      ['delivery · reviewer', 'Its agent app asks you', '11:31', false],
       ['delivery · lead', 'Stopped and could not restart', '11:22', false],
       ['game research · coach', "The coach's change did not read, twice", 'Nov 28 17:40', true],
       ['fab7 · codex', 'Waits for your input', 'Nov 27 16:10', true],

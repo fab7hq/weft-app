@@ -55,7 +55,9 @@ export function noticesOf(
     if (a.turn !== 'waiting' || !a.running) continue;
     const team = teamOfAgent(weaves, a.project, a.agent);
     const where = team ? teamPaneName(team) : [a.project.split('/').pop(), a.harness, title(a.agent)].filter(Boolean).join(' · ');
-    out.push({ kind: 'agent', key: `agent ${a.agent}`, agent: a.agent, project: a.project, where, title: w('notice.waits'), at: a.since, when: noticeTime(a.since, now, offset), read: a.read === true });
+    // A team's agent: its app asks its person.
+    const said = team ? w('team.app_asks') : w('notice.waits');
+    out.push({ kind: 'agent', key: `agent ${a.agent}`, agent: a.agent, project: a.project, where, title: said, at: a.since, when: noticeTime(a.since, now, offset), read: a.read === true });
   }
   for (const [project, views] of Object.entries(weaves)) {
     for (const view of views) {

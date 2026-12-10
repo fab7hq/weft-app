@@ -333,8 +333,9 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   const stopStart = team && (team.running
     ? <Btn label={w('team.stop')} busy={busy === 'stop'} onClick={() => void verb('stop')} />
     : <Btn label={w('act.start')} busy={busy === 'start'} onClick={() => void verb('start')} />);
-  // A draft is changed by the pane that makes it; a team, with its coach.
-  const changeBtn = draft ? <Btn label={w('team.change')} onClick={change} /> : <Btn label={w('team.coach')} busy={busy === 'coach'} onClick={() => void coachRound()} />;
+  // Change changes the team; Coach, there when it has a coach, opens its coach.
+  const changeBtn = <Btn label={w('team.change')} onClick={change} />;
+  const coachBtn = !draft && team?.rows.some((r) => r.kind === 'coach') && <Btn label={w('team.coach')} busy={busy === 'coach'} onClick={() => void coachRound()} />;
   const settingsBtn = <Btn label={w('team.settings')} onClick={settings} />;
   const deleteBtn = <Btn label={w('team.delete')} busy={busy === 'delete'} onClick={() => void remove()} />;
   const body = team && (
@@ -383,6 +384,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
             {standingSaid}
             {draft ? deleteBtn : null}
             {changeBtn}
+            {coachBtn}
             {!draft && settingsBtn}
             {!draft && stopStart}
           </div>
@@ -404,7 +406,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
             <p class="team-sub team-sub--phone">{team.does}</p>
             <div class="team-top">
               {standingSaid ?? <span class="team-standing" />}
-              {draft ? deleteBtn : <>{changeBtn}{settingsBtn}{stopStart}</>}
+              {draft ? deleteBtn : <>{changeBtn}{coachBtn}{settingsBtn}{stopStart}</>}
             </div>
           </>
         )}

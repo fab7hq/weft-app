@@ -34,8 +34,10 @@
 .team-head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .team-sub { font-size: 13px; color: var(--fab7-muted); }
 .team-sub--phone { margin: 0; padding: 6px 16px 0; font-size: 14px; }
-.team-top { display: flex; align-items: center; gap: 8px; padding: 12px 16px 0; }
-.team-top .team-standing { flex: 1; }
+/* On a phone, how the team stands on its own line, then its buttons sharing the width. */
+.team-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px 0; }
+.team-top .team-standing { flex: 1 0 100%; }
+.team-top .team-btn { flex: 1; min-width: 0; padding-left: 4px; padding-right: 4px; }
 .team-standing { font: 12px var(--font-mono); white-space: nowrap; }
 .team-standing--draft { color: var(--fab7-faint); }
 .team-said { margin: 12px 16px 0; font-size: 13px; color: var(--fab7-amber-text); }

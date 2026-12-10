@@ -227,6 +227,7 @@ export function App() {
     case 'team':
     case 'coach':
     case 'review':
+    case 'team_settings':
     case 'new_team': {
       const m = a.machines.find((x) => x.id === view.machine);
       if (!m) return <Machines list={a.machines} wide={wide.value} onRemoved={removed} />;
@@ -248,6 +249,7 @@ export function App() {
         : view.name === 'new_team' ? <NewTeamScreen key={`${view.project} ${view.weave ?? ''}`} machine={m} project={view.project} weave={view.weave} wide={false} />
         : view.name === 'coach' ? <CoachScreen key={`${view.project} ${view.weave}`} machine={m} project={view.project} weave={view.weave} wide={false} />
         : view.name === 'review' ? <ReviewScreen key={`${view.project} ${view.weave}`} machine={m} project={view.project} weave={view.weave} unit={view.unit} wide={false} />
+        : view.name === 'team_settings' ? <TeamSettings key={`${view.project} ${view.weave}`} machine={m} project={view.project} weave={view.weave} wide={false} />
         : <TreePage machine={m} />;
       return (
         <>
@@ -274,12 +276,6 @@ export function App() {
       if (!m) return <Machines list={a.machines} wide={wide.value} onRemoved={removed} />;
       machine.open(m);
       return <ProjectSettings machine={m} project={view.project} wide={wide.value} />;
-    }
-    case 'team_settings': {
-      const m = a.machines.find((x) => x.id === view.machine);
-      if (!m) return <Machines list={a.machines} wide={wide.value} onRemoved={removed} />;
-      machine.open(m);
-      return <TeamSettings key={`${view.project} ${view.weave}`} machine={m} project={view.project} weave={view.weave} wide={wide.value} />;
     }
     case 'notices': {
       const m = a.machines.find((x) => x.id === view.machine);

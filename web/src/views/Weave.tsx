@@ -11,8 +11,6 @@ import { back, go, here } from '../nav';
 import { show } from '../panes';
 import { type Geometry, type Need, PAGE, PANEL, PHONE, type Seg, type Team, type Tone, type View, agentOfPane, linesOf, teamOf, teamRow, titleOf } from '../weave';
 import { fill, w } from '../words';
-import { HeaderPills } from './Status';
-import { Mark } from './Tree';
 
 /** A team's view, as the machine last said it. */
 export const viewOf = (project: string, weave: string): View | undefined => m.weaves.value[project]?.find((x) => x.weave === weave);
@@ -447,23 +445,36 @@ export function TeamSettings({ machine, project, weave, wide }: { machine: Machi
       </span>
     </label>
   );
+  const rows = (
+    <div class="settings team-settings">
+      <p class="settings-sub">{w('team.settings_about')}</p>
+      {said && <p class="team-said" role="alert">{said}</p>}
+      <div class="fab7-group settings-group">{w('team.after_each_run')}</div>
+      {row('auto_eval', 'auto_eval')}
+      <div class="fab7-group settings-group">{w('team.learning')}</div>
+      {row('auto_coach', 'learn')}
+    </div>
+  );
+  // On a desktop, a sheet beside the tree: its title, its rows, and Close back to the team's page, as every sheet.
+  if (wide) {
+    return (
+      <div class="team-settings-sheet">
+        <h1 class="team-settings-head">{fill('team.settings_title', { team: title })}</h1>
+        {rows}
+        <div class="review-acts">
+          <span class="spacer" />
+          <button type="button" class="team-btn" onClick={back}>{w('team.close')}</button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div class="app">
       <div class="appbar">
-        {wide && <><Mark /><span class="spacer" /></>}
         <button class="back" type="button" onClick={back}>{`‹ ${title}`}</button>
-        {wide && <HeaderPills machine={machine} />}
-        {!wide && <h1>{w('team.settings')}</h1>}
+        <h1>{w('team.settings')}</h1>
       </div>
-      <div class="settings team-settings">
-        {wide && <h1 class="settings-title">{fill('team.settings_title', { team: title })}</h1>}
-        <p class="settings-sub">{w('team.settings_about')}</p>
-        {said && <p class="team-said" role="alert">{said}</p>}
-        <div class="fab7-group settings-group">{w('team.after_each_run')}</div>
-        {row('auto_eval', 'auto_eval')}
-        <div class="fab7-group settings-group">{w('team.learning')}</div>
-        {row('auto_coach', 'learn')}
-      </div>
+      {rows}
     </div>
   );
 }

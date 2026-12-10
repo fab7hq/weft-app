@@ -23,7 +23,7 @@ import { TreeBar } from './Bar';
 import { MenuButton } from './Settings';
 import { LayoutMenu, TabName, Tabs, dropped, tabTitle } from './Tabs';
 import { ViewSwitch } from './Conversation';
-import { TeamScreen } from './Weave';
+import { TeamScreen, TeamSettings } from './Weave';
 import { NewTeamScreen } from './NewTeam';
 import { CoachScreen } from './Coach';
 import { ReviewScreen } from './Review';
@@ -210,6 +210,7 @@ export function Wide({ login, machine, agent, starting = null, view }: { login: 
           : view.name === 'new_team' ? <NewTeamScreen key={`${view.project} ${view.weave ?? ''}`} machine={machine} project={view.project} weave={view.weave} wide />
           : view.name === 'coach' ? <CoachScreen key={`${view.project} ${view.weave}`} machine={machine} project={view.project} weave={view.weave} wide />
           : view.name === 'review' ? <ReviewScreen key={`${view.project} ${view.weave}`} machine={machine} project={view.project} weave={view.weave} unit={view.unit} wide />
+          : view.name === 'team_settings' ? <TeamSettings key={`${view.project} ${view.weave}`} machine={machine} project={view.project} weave={view.weave} wide />
           : starting !== null ? <StartPanel machine={machine} harness={starting} project={view.name === 'start' ? view.project : undefined} /> : agent ? <Agents machine={machine} open={agent} /> : <Woven machine={machine} />}
           {/* One message row, for the agent in front (D15.1); another agent in front gets its own box. */}
           {inFront && m.agents.value.some((x) => x.agent === inFront && x.running) && <MessageRow key={inFront} agent={inFront} wide />}
@@ -217,7 +218,7 @@ export function Wide({ login, machine, agent, starting = null, view }: { login: 
         </main>
       </div>
       {/* A team's pages have no Ask · Eval · Seal bar: Eval and Seal are never one agent's. */}
-      {view.name !== 'team' && view.name !== 'coach' && view.name !== 'review' && <TreeBar machine={machine} wide />}
+      {view.name !== 'team' && view.name !== 'coach' && view.name !== 'review' && view.name !== 'team_settings' && <TreeBar machine={machine} wide />}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import type { Machine } from '../api';
 import * as m from '../machine';
 import { back, go } from '../nav';
 import { agentOfPane, coachOf, titleOf } from '../weave';
-import { w } from '../words';
+import { fill, w } from '../words';
 import { Agent } from './Agent';
 import { MessageRow } from './Message';
 import { itemTitle, viewOf } from './Weave';
@@ -79,19 +79,26 @@ export function CoachScreen({ machine, project, weave, wide }: { machine: Machin
       {agent && <MessageRow key={agent} agent={agent} wide={wide} />}
     </div>
   );
+  // On a desktop, a sheet beside the tree: its title, its pane and what it found, and Close back to the team's page.
   if (wide) {
     return (
-      <div class="coach coach--wide">
-        <div class="team-head">
-          <div class="team-head-text">
-            <h2><button type="button" class="coach-back" onClick={back}>{`${title} ›`}</button> {w('team.coach')}</h2>
-            <span class="team-sub coach-about">{c?.about}</span>
+      <div class="team-sheet">
+        <div class="coach coach--wide">
+          <div class="team-head">
+            <div class="team-head-text">
+              <h2>{fill('team.coach_title', { team: title })}</h2>
+              <span class="team-sub coach-about">{c?.about}</span>
+            </div>
+            {state}
           </div>
-          {state}
+          <div class="coach-cols">
+            {pane}
+            {side}
+          </div>
         </div>
-        <div class="coach-cols">
-          {pane}
-          {side}
+        <div class="review-acts">
+          <span class="spacer" />
+          <button type="button" class="team-btn" onClick={back}>{w('team.close')}</button>
         </div>
       </div>
     );

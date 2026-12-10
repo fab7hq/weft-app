@@ -190,7 +190,8 @@
 
 /* A team's Settings (20.11): on a phone, the rows on their surface between lines; on a desktop, a sheet beside the tree,
  * its title in its head and Close in its foot. */
-.team-settings-sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* A team's sheet on a desktop (its Settings, its coach): what it shows, then Close in its foot. */
+.team-sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .team-settings-head { margin: 0; padding: 12px 20px; border-bottom: 1px solid var(--fab7-line); font-size: 16px; font-weight: 600; }
 .team-settings { padding: 0; }
 .team-settings > .settings-sub { margin: 0; padding: 12px 16px 0; font-size: 14px; }
@@ -211,7 +212,6 @@
  * every change. */
 .coach { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: 16px; }
 .coach--wide { overflow: hidden; gap: 12px; padding: 16px 20px; }
-.coach-back { padding: 0; border: 0; background: none; color: var(--fab7-accent); font: inherit; font-weight: 400; cursor: pointer; }
 .coach-about { margin: 0; padding: 10px 16px 0; font: 11.5px var(--font-mono); color: var(--fab7-muted); }
 .coach--wide .coach-about { padding: 0; font-size: 12px; }
 .coach-cols { flex: 1; min-height: 0; display: flex; gap: 16px; }
@@ -248,7 +248,6 @@ button.coach-ln { cursor: pointer; }
 .review--wide { flex-direction: row; overflow: hidden; }
 .review-list { flex: none; width: 340px; border-right: 1px solid var(--fab7-line); overflow-y: auto; }
 .review-head { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--fab7-line); }
-.review-head .coach-back { font-size: 13px; }
 .review-n { margin-left: auto; font: 11px var(--font-mono); }
 .appbar .review-n { font-size: 12px; }
 .review-row { width: 100%; display: flex; flex-direction: column; gap: 3px; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--fab7-line); background: none; color: var(--fab7-text); font: 15px var(--font-sans); text-align: left; cursor: pointer; }

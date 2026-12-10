@@ -458,7 +458,7 @@ export function TeamSettings({ machine, project, weave, wide }: { machine: Machi
   // On a desktop, a sheet beside the tree: its title, its rows, and Close back to the team's page, as every sheet.
   if (wide) {
     return (
-      <div class="team-settings-sheet">
+      <div class="team-sheet">
         <h1 class="team-settings-head">{fill('team.settings_title', { team: title })}</h1>
         {rows}
         <div class="review-acts">

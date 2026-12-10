@@ -154,7 +154,6 @@ export function ReviewScreen({ machine, project, weave, unit, wide }: { machine:
       <div class="review review--wide">
         <nav class="review-list" aria-label={w('team.to_review')}>
           <div class="review-head">
-            <button type="button" class="coach-back" onClick={back}>{`‹ ${title}`}</button>
             <b>{w('team.to_review')}</b>
             {count}
           </div>

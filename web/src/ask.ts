@@ -7,7 +7,7 @@ export interface Sheet {
   /** No route when the machine could not pick one: the person picks. */
   routes: string[]; route: string | null; tasks: string[]; task: string;
   plan: Plan | null; plans: Plan[]; practices: Rule[]; route_rules: Rule[];
-  /** The practices proposed for these words; none sent, every one is kept. */
+  /** The practices proposed for these words; none sent, none is kept. */
   proposed?: string[] | null;
   /** Whether the machine reads the words to fill the sheet. */
   senses?: boolean;
@@ -29,7 +29,7 @@ export const SHOWN = 3;
 
 /** Whether a practice is kept: the person's pick, else whether it was proposed. */
 export function isIn(sheet: Sheet, picked: Picked, id: string): boolean {
-  return picked.get(id) ?? (sheet.proposed ? sheet.proposed.includes(id) : true);
+  return picked.get(id) ?? (sheet.proposed?.includes(id) ?? false);
 }
 
 /** The practices kept, the first few unless all are shown. */

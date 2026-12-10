@@ -19,17 +19,18 @@ describe('the Ask sheet', () => {
   });
 
   it('sends the route, its task, the plan shown or picked, and every practice kept', () => {
-    expect(draftOf(sheet, { plan: undefined, picked: new Map([['b', false]]) })).toEqual({
-      route: 'native_plan', task: 'plan', plan: 'plans/x/plan.md', rules: ['a', 'c', 'd', 'e'],
+    expect(draftOf(sheet, { plan: undefined, picked: new Map([['a', true], ['c', true]]) })).toEqual({
+      route: 'native_plan', task: 'plan', plan: 'plans/x/plan.md', rules: ['a', 'c'],
     });
     expect(draftOf(sheet, { plan: null, picked: new Map() }).plan).toBeNull();
   });
 
-  it('without Sense keeps every practice and shows the first few', () => {
-    const picked = new Map([['a', false]]);
-    expect(shownRules(sheet, picked, false).map((r) => r.id)).toEqual(['b', 'c', 'd']);
-    expect(moreCount(sheet, picked, false)).toBe(2);
-    expect(shownRules(sheet, picked, true)).toHaveLength(4);
+  it('without Sense keeps no practice until the person puts one in', () => {
+    expect(shownRules(sheet, new Map(), true)).toHaveLength(0);
+    expect(draftOf(sheet, { plan: undefined, picked: new Map() }).rules).toEqual([]);
+    const picked = new Map([['b', true]]);
+    expect(shownRules(sheet, picked, false).map((r) => r.id)).toEqual(['b']);
+    expect(moreCount(sheet, picked, false)).toBe(4);
   });
 
   it('with Sense keeps only what it proposed, with 0, 1 or 12 of 14', () => {

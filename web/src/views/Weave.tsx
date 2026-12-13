@@ -41,8 +41,9 @@ function openAgent(machine: string, project: string, pane: number | null, wide: 
 export const openerOf = (machine: string, project: string, wide: boolean) => (pane: number) =>
   agentOfPane(m.agents.value, project, pane) ? () => openAgent(machine, project, pane, wide) : null;
 
-/** TEAMS in a project: each team, a draft too, with a sub-row for each of its agents in a pane, the lead first;
- * in the tree, then + New team. A sub-row opens its agent's pane. */
+/** TEAMS in a project: each team, a draft too, then + New team. In the tree a team is one row, picked while its page
+ * or one of its agents' panes is shown; its lead, agents and coach are on its page. In the Agents sheet each of its
+ * agents in a pane has a sub-row, the lead first, that opens its pane. */
 export function TeamsRows({ machine, project, wide, onAgent, open, sheet = false }: { machine: string; project: string; wide: boolean; onAgent: (agent: string) => void; open?: string; sheet?: boolean }) {
   const v = here();
   const teams = (m.weaves.value[project] ?? []).filter((view) => !sheet || (view.agents ?? []).some((a: View) => (a.panes ?? []).some((pane: number) => agentOfPane(m.agents.value, project, pane))));
@@ -57,9 +58,8 @@ export function TeamsRows({ machine, project, wide, onAgent, open, sheet = false
       {teams.map((view) => {
         const name = String(view.weave);
         const r = teamRow(view);
-        const on = (v?.name === 'team' || v?.name === 'new_team' || v?.name === 'team_settings' || v?.name === 'coach') && v.project === project && v.weave === name;
         const t = teamOf(view, () => null, Date.now());
-        // Its lead while its pane runs, each pane its agents work in, then its coach: one line each (card 20.7).
+        // Its lead while its pane runs, each pane its agents work in, then its coach: one line each in the Agents sheet.
         const lead = t.rows.find((n) => n.kind === 'lead');
         const leadAgent = lead?.pane == null ? null : agentOfPane(m.agents.value, project, lead.pane);
         const bare = (said: string) => (/^[●■○✓] /.test(said) ? said.slice(2) : said);
@@ -78,15 +78,17 @@ export function TeamsRows({ machine, project, wide, onAgent, open, sheet = false
             return agent ? [{ key: 'coach', agent, label: `${name} · ${r.name}`, title: r.name, said, tone: r.state?.tone ?? 'muted' }] : [];
           }),
         ];
+        const page = (v?.name === 'team' || v?.name === 'new_team' || v?.name === 'team_settings' || v?.name === 'coach') && v.project === project && v.weave === name;
+        const on = page || sub.some((x) => x.agent === shown);
         return (
           <div key={name} role="none">
             <Row type={sheet ? 'button' : undefined} class={`tree-row tree-row--team${sheet ? ' agents-row' : ''}`} role={sheet ? undefined : 'treeitem'} aria-label={titleOf(name)} aria-selected={sheet ? undefined : on} onClick={() => go({ name: 'team', machine, project, weave: name })}>
               <span class={`team-dot ${toneClass(r.tone)}`}>{r.shape}</span>
               <span class="tree-name">{titleOf(name)}</span>
-              <span class={`tree-aside ${r.saidTone === 'amber' ? 'needs' : on && t.running && r.said === w('team.working') ? 'good' : ''}`}>{r.said}</span>
+              <span class={`tree-aside ${r.saidTone === 'amber' ? 'needs' : page && t.running && r.said === w('team.working') ? 'good' : ''}`}>{r.said}</span>
               {!wide && !sheet && <span class="tree-more" aria-hidden="true">›</span>}
             </Row>
-            {sub.map((x) => {
+            {sheet && sub.map((x) => {
               const mine = x.agent === shown;
               return (
                 <Row

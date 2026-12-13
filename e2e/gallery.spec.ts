@@ -1271,7 +1271,9 @@ const SCREENS: Screen[] = [
   }, run: async (at) => {
     await drawWithDom(at.page);
     await tree(at);
-    await item(at, 'genre-watch · checker').click();
+    // The team is one row in the tree; its page opens the checker's pane.
+    await item(at, 'genre watch').click();
+    await at.page.getByRole('button', { name: /^checker [↗›]$/ }).click();
     await onScreen(at, 'a0c1d2e3f4a5-4', {
       wide: ['>_ OpenAI Codex (v0.168.0)', '', 'model: gpt-6.1-terra   directory: ~/gl', '', "› You are genre-watch's checker. Check reports/2026-12-03.md against"],
       phone: ['>_ OpenAI Codex (v0.168.0)', '', 'model: gpt-6.1-terra', 'directory: ~/gl', '', "› You are genre-watch's checker. Check", '  reports/2026-12-03.md against'],

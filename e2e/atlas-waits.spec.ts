@@ -62,7 +62,7 @@ const LARGE = {
 };
 const evalDialog = (machine: FakeMachine, reads: Record<string, unknown>) => {
   machine.onAct = (m) => [
-    { type: 'pending', id: 'pnd_e1', agent: '', what: 'Eval this work?', why: 'health endpoint · 2 Asks\ncodex reads the whole change against what you asked, and reads again only where it is unsure.\nNothing is typed into the agent’s pane.', text: '', sends: null, go: { word: 'act.eval', warn: false }, reads },
+    { type: 'pending', id: 'pnd_e1', agent: '', what: 'Eval this work?', why: 'health endpoint · 2 Asks\ncodex reads the whole change against what you asked, and reads again only where it is unsure.\nNothing is typed into the agent’s pane.', text: '', go: { word: 'act.eval', warn: false }, reads },
     { type: 'ok', req: m.req, pending: 'pnd_e1' },
   ];
 };

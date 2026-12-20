@@ -8,7 +8,6 @@ import { useEffect, useState } from 'preact/hooks';
 import * as m from '../machine';
 import { go, here, swap, type View } from '../nav';
 import { clock, why, yesOf } from '../bar';
-import { destinations, keyOf, SendTo, type Dest } from './SendTo';
 import { evalAct, named, noteKey, readerOf, readerTitle, readers, type ReadNote } from '../readby';
 import { judgesIn } from '../settings';
 import { judgesLine, largeNote, num, readsRow, type Reads } from '../reads';
@@ -173,8 +172,6 @@ function SendBar() {
   const pending = m.pendings.value.find((p) => p.id === id) ?? null;
   const [kept, setKept] = useState<m.Pending | null>(null);
   const [answered, setAnswered] = useState(false);
-  // SEND TO, for a send: the agent that wrote it until the person picks another.
-  const [to, setTo] = useState<Dest | null>(null);
   // This device's own answer, sent and not yet answered: the machine says it
   // was resolved before it answers, and that is not "answered on the machine".
   const [sending, setSending] = useState(false);
@@ -202,16 +199,14 @@ function SendBar() {
     if (opens) return void openEval(opens, opens.pick ?? first!.harness, id, large && !opens.readAll);
     setSending(true);
     if (yes) setWent(true);
-    // Another agent here, or a new one the machine starts for it.
-    const where = !yes || !to ? {} : 'agent' in to ? (to.agent === showing.agent ? {} : { to: to.agent }) : { start: to.start };
-    const resolve = () => m.request({ type: 'resolve', pending: id, yes, ...where });
+    const resolve = () => m.request({ type: 'resolve', pending: id, yes });
     const said = yes
       ? await during({ words: w(stops ? 'wait.stopping_eval' : 'wait.sending'), about: stops ? (work ?? showing.what) : target }, resolve)
       : await resolve();
     setSending(false);
     setWent(false);
     shown.value = null;
-    if (yes && said?.type === 'ok' && (!to || 'agent' in to)) into(to?.agent ?? showing.agent);
+    if (yes && said?.type === 'ok') into(showing.agent);
   };
   const of = m.agents.value.find((a) => a.agent === showing.agent);
   const warning = warned.value?.pending === id ? warned.value.text : null;
@@ -248,7 +243,7 @@ function SendBar() {
     <div class={yes.tone === 'warn' ? 'pending-bar pending-bar--warn' : 'pending-bar'} role="dialog" aria-label={showing.what}>
       <div class="pending-head">
         <span class="pending-what">{showing.what}</span>
-        {!showing.sends && showing.text && <span class="pending-into">{fill('web.bar.into', { harness: target })}</span>}
+        {showing.text && <span class="pending-into">{fill('web.bar.into', { harness: target })}</span>}
         {work && <span class="pending-into">{work}</span>}
       </div>
       {read && first && <ReadBy r={read} first={first} />}
@@ -260,15 +255,8 @@ function SendBar() {
       {lines.filter(Boolean).map((s) => (
         <p key={s} class="pending-why">{s}</p>
       ))}
-      {showing.sends && warning && <p class="pending-why ask-hint">{warning}</p>}
       {showing.text && <pre class="pending-text"><Command text={showing.text} /></pre>}
-      {showing.sends ? (
-        <SendBarTo rows={destinations(of?.project, showing.agent)} to={keyOf(to ?? { agent: showing.agent })} onPick={setTo}>
-          <Acts cancel={() => void answer(false)} go={[w('act.send'), () => void answer(true)]} busy={sending} />
-        </SendBarTo>
-      ) : (
-        <Acts cancel={() => void answer(false)} go={[yes.label, () => void answer(true)]} tone={yes.tone} busy={sending} warn={warning} />
-      )}
+      <Acts cancel={() => void answer(false)} go={[yes.label, () => void answer(true)]} tone={yes.tone} busy={sending} warn={warning} />
     </div>
   );
 }
@@ -348,17 +336,6 @@ function HowToRead({ r, files }: { r: Reading; files: number }) {
     <div class="pending-how" role="radiogroup" aria-label={w('reads.mark')}>
       {row(false, 'reads.mark', why)}
       {row(true, 'reads.read_all', fill('reads.read_all_why', { n: num(files) }))}
-    </div>
-  );
-}
-
-/** A send's SEND TO, above its acts on a phone and beside them on a desktop (M4.6, D4.6). */
-function SendBarTo({ rows, to, onPick, children }: { rows: ReturnType<typeof destinations>; to: string; onPick: (d: Dest) => void; children: preact.ComponentChildren }) {
-  return (
-    <div class="pending-to">
-      <span class="ask-eyebrow" id="ask-to-label">{w('ask.send_to')}</span>
-      <SendTo rows={rows} to={to} onPick={onPick} />
-      {children}
     </div>
   );
 }

@@ -172,8 +172,8 @@ async function scrollBack(at: At, by: number) {
 const history = (lines: number) => (m: Record<string, unknown>) => (m.what === 'history' ? { type: 'ok', req: m.req, text: Array.from({ length: lines }, (_, i) => `line ${i + 1}`).join('\n') } : null);
 
 /** A pending the machine stages for an act, as the bar shows it. */
-const staging = (agent: string, what: string, why: string, text: string, sends: string | null = null) => (m: Record<string, unknown>) => [
-  { type: 'pending', id: 'pnd_1', agent, what, why, text, sends },
+const staging = (agent: string, what: string, why: string, text: string) => (m: Record<string, unknown>) => [
+  { type: 'pending', id: 'pnd_1', agent, what, why, text },
   { type: 'ok', req: m.req, pending: 'pnd_1' },
 ];
 
@@ -491,7 +491,7 @@ async function asked(at: At, words: string) {
 
 /** A dialog the machine stages for an act, which types nothing; its yes as it names it. */
 const staged = (agent: string, what: string, why: string, go: { word: string; warn: boolean }) => (m: Record<string, unknown>) => [
-  { type: 'pending', id: 'pnd_1', agent, what, why, text: '', sends: null, go },
+  { type: 'pending', id: 'pnd_1', agent, what, why, text: '', go },
   { type: 'ok', req: m.req, pending: 'pnd_1' },
 ];
 
@@ -1314,13 +1314,10 @@ const SCREENS: Screen[] = [
   ] as const).map(([m, d, agent, what, why, text]): Screen => ({
     ids: [m, d].filter(Boolean),
     run: async (at) => {
-      // A send's bar has SEND TO; the card shows it open.
-      const sends = what === 'Ready to send' ? 'ask_3' : null;
-      at.machine.onAct = staging(agent, what, why, text, sends);
+      at.machine.onAct = staging(agent, what, why, text);
       await barOn(at, what.startsWith('Seal') ? 'Seal' : 'Eval');
       const bar = at.page.getByRole('dialog', { name: what });
       await expect(bar).toBeVisible();
-      if (m === 'M4.6') await bar.getByRole('button', { name: /^SEND TO/ }).click();
     },
   })),
   // No agent runs where the act goes: the machine names the session to resume, by its id.

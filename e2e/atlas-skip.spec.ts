@@ -36,7 +36,7 @@ const reads = (more: Record<string, unknown>) => ({
   folder: 'research/papers/to-err-is-agentic/evidence/', folder_files: 13708, large: true, ...more,
 });
 const pending = (r: Record<string, unknown>) => ({
-  type: 'pending', id: 'pnd_e1', agent: '', what: 'Eval this work?', text: '', sends: null, go: { word: 'act.eval', warn: false }, reads: r,
+  type: 'pending', id: 'pnd_e1', agent: '', what: 'Eval this work?', text: '', go: { word: 'act.eval', warn: false }, reads: r,
   why: 'health endpoint · 2 Asks\ncodex reads the whole change against what you asked, and reads again only where it is unsure.\nNothing is typed into the agent’s pane.',
 });
 

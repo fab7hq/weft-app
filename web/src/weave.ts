@@ -343,13 +343,13 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
   const time = (at: unknown) => (num(at) !== null ? dayTime(num(at)!, now, offset) : '');
   // The agent of the step a card names, by its Ask or its pane.
   const agentOf = (card: View) => {
-    const found = [...steps].reverse().find((st) => (card.step != null && st.ask === card.step) || (card.pane != null && st.pane === card.pane));
+    const found = [...steps].reverse().find((st) => (card.step != null && st.id === card.step) || (card.pane != null && st.pane === card.pane));
     return found ? s(found.agent) : '';
   };
   // The work a card is about: its own, or the one whose step it names.
   const itemOf = (card: View): string | null => {
     if (typeof card.item === 'string') return card.item;
-    const found = items.find(([, i]) => list(i.steps).some((st) => card.step != null && st.ask === card.step));
+    const found = items.find(([, i]) => list(i.steps).some((st) => card.step != null && st.id === card.step));
     return found ? found[0] : null;
   };
   const silent = minutes(s(team.limits?.silent_after) || '10m');
@@ -401,7 +401,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
         continue;
       // A step that failed holds the team until Resume types each failed step again; the lead's has no step.
       case 'failed': {
-        const step = c.step != null ? steps.filter((st) => st.ask === c.step).at(-1) : undefined;
+        const step = c.step != null ? steps.filter((st) => st.id === c.step).at(-1) : undefined;
         const agent = step ? s(step.agent) : (leadName ?? 'lead');
         asks.push({ id: s(c.id), kind: 'card', ...at, title: fill('team.step_failed_of', { agent }), bell: w('team.step_failed'), about: s(step?.cause) || s(c.why), step: '', item, pane, text: '', act: 'resume', dismiss: !at.read, owner: { agent } });
         continue;

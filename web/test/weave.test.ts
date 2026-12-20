@@ -53,9 +53,9 @@ function delivery(): Record<string, any> {
     },
     // Oldest first.
     items: {
-      ask_1: { state: 'working', said: null, at: at(28, 9, 15), steps: [{ ask: 'ask_1', agent: 'builder', pane: 2 }] },
-      ask_2: { state: 'ready', said: 'ready, the reviewer found nothing wrong', learned: 'builder runs the tests first', at: at(29, 9), steps: [{ ask: 'ask_2', agent: 'reviewer', pane: 4 }] },
-      ask_3: { state: 'working', said: 'sent it back to builder, a test fails', at: at(30, 9), steps: [{ ask: 'ask_3', agent: 'builder', pane: 3 }] },
+      ask_1: { state: 'working', said: null, at: at(28, 9, 15), steps: [{ id: 'ask_1', agent: 'builder', pane: 2 }] },
+      ask_2: { state: 'ready', said: 'ready, the reviewer found nothing wrong', learned: 'builder runs the tests first', at: at(29, 9), steps: [{ id: 'ask_2', agent: 'reviewer', pane: 4 }] },
+      ask_3: { state: 'working', said: 'sent it back to builder, a test fails', at: at(30, 9), steps: [{ id: 'ask_3', agent: 'builder', pane: 3 }] },
       ask_4: { state: 'sealed', said: 'kept', steps: [] },
     },
     staged: [{ id: 'delivery/st-1', agent: 'promoter', item: 'ask_1', text: 'Promote the PROD stop fix\nto PROD.', why: 'you_decide', at: at(30, 11, 40) }],
@@ -445,10 +445,10 @@ describe("a team's rows", () => {
 
   it('says how long a row has been at work, and a run with one step at work', () => {
     const view = delivery();
-    view.items.ask_1.steps = [{ ask: 'ask_1', agent: 'builder', pane: 2, state: 'delivered', sent_at: NOW - 12 * MIN }];
+    view.items.ask_1.steps = [{ id: 'ask_1', agent: 'builder', pane: 2, state: 'delivered', sent_at: NOW - 12 * MIN }];
     view.items.ask_3.steps = [
-      { ask: 'ask_9', agent: 'builder', pane: 3, state: 'reported', sent_at: NOW - 5 * HOUR, reported_at: NOW - 4 * HOUR },
-      { ask: 'ask_3', agent: 'builder', pane: 3, state: 'delivered', sent_at: NOW - 4 * MIN },
+      { id: 'ask_9', agent: 'builder', pane: 3, state: 'reported', sent_at: NOW - 5 * HOUR, reported_at: NOW - 4 * HOUR },
+      { id: 'ask_3', agent: 'builder', pane: 3, state: 'delivered', sent_at: NOW - 4 * MIN },
     ];
     const team = teamAt(view);
     // The longest at work.

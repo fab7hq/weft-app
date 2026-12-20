@@ -36,7 +36,7 @@ function weaves(): Record<string, Record<string, any>[]> {
         weave: 'delivery', running: true, team: {},
         agents: [{ name: 'lead', role: 'lead', panes: [11] }, { name: 'builder', panes: [12] }, { name: 'reviewer', panes: [14] }],
         rows: { rows: [row('lead', 'lead'), row('step', 'builder'), row('step', 'reviewer')], edges: [], lanes: 1 },
-        items: { ask_d: { state: 'working', at: at(30, 9), steps: [{ ask: 'ask_d', agent: 'reviewer', pane: 14, cause: 'API error 529' }] } },
+        items: { ask_d: { state: 'working', at: at(30, 9), steps: [{ id: 'ask_d', agent: 'reviewer', pane: 14, cause: 'API error 529' }] } },
         staged: [{ id: 'd/st-1', agent: 'builder', text: 'A plan\n1.', at: at(30, 11, 40) }],
         cards: [
           { id: 'd/c-5', kind: 'failed', item: 'ask_d', step: 'ask_d', pane: 14, why: 'exited', at: at(30, 11, 35) },

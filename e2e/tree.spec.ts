@@ -81,6 +81,15 @@ test('a project’s + starts an agent there: one app that cannot start says why;
   await expect(a.page.locator('.message-input')).toBeVisible();
 });
 
+test('beside an open agent, starting another keeps it marked in the list', async ({ begin }) => {
+  const a = await begin();
+  test.skip(!a.wide, 'a phone has the page alone');
+  await agent(a);
+  await button(a, 'Start an agent in weft').click();
+  await expect(button(a, 'Start')).toBeVisible();
+  await expect(a.page.getByRole('treeitem', { name: 'fix login · claude' })).toHaveAttribute('aria-selected', 'true');
+});
+
 test('a start the machine refuses says why, and the page stays', async ({ begin }) => {
   const a = await begin();
   a.machine.onStart = (m) => [{ type: 'error', req: m.req, code: 'busy', message: 'claude could not start' }];

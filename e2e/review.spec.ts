@@ -13,6 +13,8 @@ test('Eval says what it would read first; Close starts nothing, Proceed starts o
   await start(a).click();
   await expect(dialog(a)).toContainText('3 files changed since the session began');
   await expect(dialog(a)).toContainText('your 2 messages here');
+  // A wide window keeps the message field beside it.
+  await expect(field(a)).toBeVisible({ visible: a.wide });
   await dialog(a).getByRole('button', { name: 'Close' }).click();
   await expect(dialog(a)).toHaveCount(0);
   expect(a.machine.of('eval')).toHaveLength(0);

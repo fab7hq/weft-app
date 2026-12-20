@@ -42,6 +42,7 @@
 .step-kind { font: 600 11px var(--font-mono); text-transform: uppercase; color: var(--fab7-faint); }
 .step-text { font-size: 14px; overflow-wrap: anywhere; }
 .step-aside { font-size: 12px; color: var(--fab7-muted); }
+.step-aside + .step-aside { margin-top: -3px; }
 .step .tree-more { min-height: 0; font-size: 12px; }
 .step-view { flex: none; padding: 0; border: 0; background: none; color: var(--fab7-accent); font: 400 13px var(--font-sans); white-space: nowrap; cursor: pointer; }
 

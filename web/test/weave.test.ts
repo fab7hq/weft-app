@@ -384,6 +384,10 @@ describe('a team', () => {
   it('says in the tree how it stands, what needs you and the runs waiting for review, its coach coaching, and that a pane changes it', () => {
     expect(teamRow(delivery())).toEqual({ shape: '●', tone: 'teal', said: '■ 3', saidTone: 'amber' });
     expect(teamRow({ ...delivery(), staged: [], cards: [], work: [] }).said).toBe('working');
+    // An agent of its that asks its person waits for them too, until they read it.
+    const asks = { id: 'c-9', kind: 'asks_you', agent: 'reviewer', pane: 4, text: 'Allow it?', at: 0 };
+    expect(teamRow({ ...delivery(), staged: [], cards: [asks], work: [] }).said).toBe('■ 1');
+    expect(teamRow({ ...delivery(), staged: [], cards: [{ ...asks, read: true }], work: [] }).said).toBe('working');
     expect(teamRow(delivery(), true)).toEqual({ shape: '?', tone: 'muted', said: 'unknown', saidTone: 'muted' });
     expect(teamRow({ ...delivery(), staged: [], cards: [], work: [], coach: { round: true } }).said).toBe('coaching');
     expect(teamRow({ ...delivery(), staged: [], cards: [], work: [], making: { pane: 9, kind: 'change', files: {}, ready: false } }).said).toBe('changing');

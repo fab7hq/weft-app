@@ -210,7 +210,7 @@ button.evline-said { cursor: pointer; }
 .phone .seal-asks { top: 0; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
 .phone .seal-asks > .seal-col { flex: 1; min-height: 0; height: auto; overflow-y: auto; }
 .phone .seal-scope { display: block; }
-.phone .seal-top .icon-act { height: 20px; }
+.phone .seal-top .icon-act { height: 20px; margin-right: -14px; }
 .phone .seal-of { display: none; }
 /* A phone's ⋯ beside an agent's name. */
 .agent-more-at { position: relative; flex: none; }

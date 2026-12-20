@@ -119,7 +119,7 @@ export function EvalAsk({ wide }: { wide: boolean }) {
       {rows?.map((row, i) => (
         <div key={i} class="pending-reads">
           <span class="pending-reads-label">{row.name}</span>
-          <span class="pending-reads-what">{row.strong}{row.rest && <> <span class="pending-reads-since">{row.rest}</span></>}{row.faint && <> <span class="pending-reads-faint">{row.faint}</span></>}</span>
+          <span class="pending-reads-what">{i === 0 ? <span class="mono">{row.strong}</span> : row.strong}{row.rest && <> <span class="pending-reads-since">{row.rest}</span></>}{row.faint && <> <span class="pending-reads-faint">{row.faint}</span></>}</span>
         </div>
       ))}
       <FailedLine />

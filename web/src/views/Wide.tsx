@@ -134,6 +134,9 @@ function Agents({ machine, open }: { machine: Machine; open: string }) {
   );
 }
 
+/** The agent of the tab in front, behind a page that takes its place. */
+const behind = () => L.showing(L.active(layout.value)) ?? null;
+
 /** The agent in front: the one the pane you are in shows, else the open one. */
 function front(open: string): string {
   const l = layout.value;
@@ -166,7 +169,7 @@ export function Wide({ login, machine, view }: { login: string; machine: Machine
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
         {(listShown.value || agent === null) && !(m.welcomed.value && m.tree.value.length === 0) && (
           <nav aria-label={w(past ? 'past.title' : 'web.agents')} class="tree-side">
-            {past ? <HistoryList machine={machine} project={past} wide /> : <TreeList machine={machine} wide front={inFront ?? of ?? null} onAgent={(a) => show(machine.id, a)} />}
+            {past ? <HistoryList machine={machine} project={past} wide /> : <TreeList machine={machine} wide front={inFront ?? of ?? (view.name === 'start' ? behind() : null)} onAgent={(a) => show(machine.id, a)} />}
           </nav>
         )}
         <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>

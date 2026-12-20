@@ -41,7 +41,7 @@ const SCREENS: Record<string, Screen> = {
     at.machine.apps[0].state = 'Ready';
     Object.assign(at.machine.apps[1], { state: 'Ready', not_ready: null });
     Object.assign(at.machine.apps[2], { state: 'SignedOut', not_ready: 'settings.apps.signed_out' });
-    await open(at);
+    await (at.wide ? agent(at) : open(at));
     await button(at, 'Start an agent in weft').click();
   } },
   'agent-opening': { sample: base((s) => {

@@ -11,7 +11,7 @@ beforeEach(reset);
 
 const session = (more: Partial<AgentSession> = {}): AgentSession => ({
   pane: 1, harness: 'claude', folder: '/w', session: 's', runs: 'headless', turn: false, asks: [], model: 'opus', models: [], effort: null,
-  efforts: [], signed_out: false, hooks_to_review: 0, error: null, stopped: null, judge: null, unit: 'session:s', eval: null, sending: [], inbox: [], ...more,
+  efforts: [], signed_out: false, hooks_to_review: 0, servers_to_review: 0, error: null, stopped: null, judge: null, unit: 'session:s', eval: null, sending: [], inbox: [], ...more,
 });
 const ask = (id: number) => ({ id, child: null, tool: 'Bash', command: 'cargo build', for_session: true });
 const message = (id: string, at = 1000): Message => ({ id, text: id, at, state: 'handed', team: false });

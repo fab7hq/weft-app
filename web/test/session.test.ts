@@ -10,7 +10,7 @@ beforeAll(() => use(JSON.parse(readFileSync('web/public/words.json', 'utf8'))));
 
 const session = (more: Partial<AgentSession> = {}): AgentSession => ({
   pane: 1, harness: 'claude', folder: '/w', session: 's', runs: 'headless', turn: false, asks: [], model: '', models: [], effort: null, efforts: [],
-  signed_out: false, hooks_to_review: 0, error: null, stopped: null, judge: null, unit: 'session:u', eval: { is: 'nothing' }, sending: [], inbox: [], ...more,
+  signed_out: false, hooks_to_review: 0, servers_to_review: 0, error: null, stopped: null, judge: null, unit: 'session:u', eval: { is: 'nothing' }, sending: [], inbox: [], ...more,
 });
 const run = (more = {}) => ({ id: 7, child: null, tool: 'Bash', input: {}, command: 'cargo publish', for_session: true, ...more });
 
@@ -18,7 +18,10 @@ test('what stops a session is said one thing at a time, the folder and its sign-
   expect(needOf(session())).toBe(null);
   expect(needOf(session({ runs: 'untrusted', asks: [run()] }))).toEqual({ is: 'trust' });
   expect(needOf(session({ signed_out: true, hooks_to_review: 2 }))).toEqual({ is: 'signed_out' });
-  expect(needOf(session({ hooks_to_review: 2, asks: [run()] }))).toEqual({ is: 'hooks', n: 2 });
+  expect(needOf(session({ hooks_to_review: 2, servers_to_review: 1 }))).toEqual({ is: 'hooks', n: 2 });
+  expect(needOf(session({ servers_to_review: 1 }))).toEqual({ is: 'servers', n: 1 });
+  // Put away, they must not hide what the agent asks.
+  expect(needOf(session({ hooks_to_review: 2, asks: [run()] }))?.is).toBe('ask');
   expect(needOf(session({ asks: [run()] }))).toEqual({ is: 'ask', id: 7 });
   expect(needOf(session({ runs: 'terminal', asks: [run()] }))).toBe(null);
   expect(needOf(session({ runs: 'ended', signed_out: true }))).toBe(null);

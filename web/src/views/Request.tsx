@@ -18,7 +18,8 @@ function said(s: AgentSession, a: Answering, project: string, ask: Ask | undefin
     case 'signed_out':
       return { title: fill('request.signed_out', { harness }), body: <p>{w('request.sign_in_there')}</p> };
     case 'hooks':
-      return { title: fill(a.need.n === 1 ? 'request.hooks_one' : 'request.hooks', { harness, n: String(a.need.n) }), body: <p>{fill('request.on_machine', { harness })}</p> };
+    case 'servers':
+      return { title: fill(`request.${a.need.is}${a.need.n === 1 ? '_one' : ''}`, { harness, n: String(a.need.n) }), body: <p>{fill('request.on_machine', { harness })}</p> };
   }
   if (ask?.questions) {
     const [only, ...more] = ask.questions;

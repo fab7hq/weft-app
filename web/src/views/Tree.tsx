@@ -112,7 +112,7 @@ export function AgentRowBody({ p, s }: { p: m.Project; s: m.Session }) {
       <span class={`agent-dot${TONE[mark]}`} data-needs-you={mark === 'needs' ? 'true' : undefined} aria-hidden="true">{SHAPE[mark]}</span>
       <span class="agent-text">
         <span class="agent-line">
-          <span class={`agent-title${s.title ? '' : ' agent-title--unnamed'}${over ? ' agent-title--off' : ''}`}>{agentName(s)}</span>
+          <span class={`agent-title${s.title || !over ? '' : ' agent-title--unnamed'}${over ? ' agent-title--off' : ''}`}>{agentName(s)}</span>
           {!over && p.turbo && <span class="agent-turbo">⚡</span>}
         </span>
         <span class="agent-about">{[...(s.title ? [s.harness] : []), said, agentTime(s.at)].filter(Boolean).join(' · ')}</span>

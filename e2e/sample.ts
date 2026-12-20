@@ -32,10 +32,10 @@ const MARKS = { works: 'running', needs: 'needs you', idle: 'idle', ended: 'ende
 export function told(agent: string, harness: string, session: Partial<Told['session']> = {}, more: Partial<Omit<Told, 'session'>> = {}): Told {
   const s: Told['session'] = {
     pane: Number(agent.split('-')[1]), harness, folder: '/Users/octo/works/weft', session: `s-${agent}`, runs: 'headless', turn: false, asks: [],
-    ...MODELS[harness], signed_out: false, hooks_to_review: 0, error: null, stopped: null, judge: null, unit: `session:${harness}:s-${agent}`, eval: { is: 'nothing' }, sending: [], inbox: [],
+    ...MODELS[harness], signed_out: false, hooks_to_review: 0, servers_to_review: 0, error: null, stopped: null, judge: null, unit: `session:${harness}:s-${agent}`, eval: { is: 'nothing' }, sending: [], inbox: [],
     ...session,
   };
-  const mark = s.runs === 'ended' ? 'ended' : s.asks.length || s.signed_out || s.hooks_to_review || s.runs === 'untrusted' ? 'needs' : s.turn === null ? 'unknown' : s.turn ? 'works' : 'idle';
+  const mark = s.runs === 'ended' ? 'ended' : s.asks.length || s.signed_out || s.hooks_to_review || s.servers_to_review || s.runs === 'untrusted' ? 'needs' : s.turn === null ? 'unknown' : s.turn ? 'works' : 'idle';
   return { session: s, stands: { mark, said: MARKS[mark] }, asks_for: null, evals: [], ...more };
 }
 

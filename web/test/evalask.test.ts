@@ -38,7 +38,7 @@ describe('what an Eval would read', () => {
 
 const session = (harness: string, more: Partial<AgentSession> = {}): AgentSession => ({
   pane: 1, harness, folder: '/w', session: 's', runs: 'headless', turn: false, asks: [], model: 'opus', models: [{ id: 'opus', name: 'Opus 5.5' }, { id: 'haiku', name: 'Haiku' }], effort: 'high',
-  efforts: [{ id: 'low', name: 'low' }, { id: 'high', name: 'high' }], signed_out: false, hooks_to_review: 0, error: null, stopped: null, judge: null, unit: 'session:s', eval: null, sending: [], inbox: [], ...more,
+  efforts: [{ id: 'low', name: 'low' }, { id: 'high', name: 'high' }], signed_out: false, hooks_to_review: 0, servers_to_review: 0, error: null, stopped: null, judge: null, unit: 'session:s', eval: null, sending: [], inbox: [], ...more,
 });
 
 describe('who reads it', () => {

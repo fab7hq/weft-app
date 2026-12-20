@@ -286,9 +286,11 @@ export function Foot({ agent, wide, on, coachOf }: { agent: string; wide: boolea
     if (!s) return a.running ? <Composer agent={agent} wide={wide} /> : null;
     if (s.runs === 'ended' || s.runs === 'closed') return <ResumeFoot resume={() => void does(agent, { verb: 'resume' })} />;
     if (!takes(s)) return null;
+    const asks = talkOf(agent).answering;
+    const reviews = !!asks && !asks.closed && (asks.need.is === 'hooks' || asks.need.is === 'servers');
     return (
       <>
-        {!coachOf && s.hooks_to_review === 0 && !makingOfAgent(agent) && <EvalLineRow agent={agent} s={s} wide={wide} on={on} />}
+        {!coachOf && !reviews && !makingOfAgent(agent) && <EvalLineRow agent={agent} s={s} wide={wide} on={on} />}
         <Composer agent={agent} wide={wide} to={coachOf && (wide ? `${titleOf(coachOf)} · ${w('team.coach_name')}` : w('team.coach_name'))} />
       </>
     );

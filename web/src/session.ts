@@ -42,6 +42,8 @@ export interface AgentSession {
   efforts: Named[];
   signed_out: boolean;
   hooks_to_review: number;
+  /** The project's MCP servers with no answer yet: it runs without them. */
+  servers_to_review: number;
   error: string | null;
   /** When its process ended with its turn unfinished. */
   stopped: number | null;
@@ -70,14 +72,16 @@ export const isHere = (s: AgentSession) => s.runs !== 'ended' && s.runs !== 'clo
 export const takes = (s: AgentSession) => (s.runs === 'starting' || s.runs === 'headless') && !s.signed_out;
 
 /** What stops the session until the person acts. */
-export type Need = { is: 'trust' } | { is: 'signed_out' } | { is: 'hooks'; n: number } | { is: 'ask'; id: number };
+export type Need = { is: 'trust' } | { is: 'signed_out' } | { is: 'hooks' | 'servers'; n: number } | { is: 'ask'; id: number };
 
 export function needOf(s: AgentSession): Need | null {
   if (!isHere(s) || s.runs === 'opening' || s.runs === 'terminal') return null;
   if (s.runs === 'untrusted') return { is: 'trust' };
   if (s.signed_out) return { is: 'signed_out' };
+  // Put away, what its app asks in its own terminal must not hide a request.
+  if (s.asks.length) return { is: 'ask', id: s.asks[0].id };
   if (s.hooks_to_review > 0) return { is: 'hooks', n: s.hooks_to_review };
-  return s.asks.length ? { is: 'ask', id: s.asks[0].id } : null;
+  return s.servers_to_review > 0 ? { is: 'servers', n: s.servers_to_review } : null;
 }
 
 /** One thing to choose: its options, whether many may be picked, and what its own field asks for. */

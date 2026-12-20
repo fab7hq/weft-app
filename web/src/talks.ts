@@ -91,3 +91,14 @@ export function remaining(landed: Message[], items: { kind: string; at: number |
   const from = landed[0].at - 2000;
   return landed.slice(items.filter((i) => i.kind === 'person' && (i.at === null || i.at >= from)).length);
 }
+
+/**
+ * What the conversation does not show yet: what its agent took, then what is
+ * on its way. An app may say that it took a message only as its turn ends,
+ * and have it there before.
+ */
+export function comingOf(landed: Message[], sending: Message[], items: { kind: string; at: number | null }[]): { message: Message; sending: boolean }[] {
+  const handed = sending.filter((m) => m.state === 'handed');
+  const waiting = sending.filter((m) => m.state !== 'handed');
+  return [...remaining([...landed, ...handed], items), ...waiting].map((message) => ({ message, sending: sending.includes(message) }));
+}

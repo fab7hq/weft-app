@@ -8,7 +8,7 @@ import { clockHere } from '../bar';
 import { Markdown } from './Markdown';
 import { Held, type Item, type Laid, type Place, type Row, type Step, amid, gone, placeOf, rows, scrollFor, spans } from '../conversation';
 import type { AgentSession } from '../session';
-import { remaining, talkOf } from '../talks';
+import { comingOf, talkOf } from '../talks';
 import { fill, w } from '../words';
 import { readOf } from '../waits';
 import { go } from '../nav';
@@ -309,8 +309,7 @@ export function Conversation({ agent, wide, past, name }: { agent: string; wide:
   // What the conversation does not have yet, and what stands at its end.
   const tail = s && (
     <>
-      {remaining(talk.landed, items).map((x) => <Yours key={x.id} text={x.text} beside={clockHere(x.at)} />)}
-      {s.sending.map((x) => <Yours key={x.id} text={x.text} beside={w('session.sending')} />)}
+      {comingOf(talk.landed, s.sending, items).map(({ message: x, sending }) => <Yours key={x.id} text={x.text} beside={sending ? w('session.sending') : clockHere(x.at)} />)}
       <Stopped s={s} />
       <Request agent={agent} />
     </>

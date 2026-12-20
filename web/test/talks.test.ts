@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentSession, Message } from '../src/session';
-import { back, close, forget, heardOf, pick, remaining, reset, setDraft, talkOf, write } from '../src/talks';
+import { back, close, comingOf, forget, heardOf, pick, remaining, reset, setDraft, talkOf, write } from '../src/talks';
 import { use } from '../src/words';
 
 beforeAll(() => use(JSON.parse(readFileSync('web/public/words.json', 'utf8'))));
@@ -48,6 +48,16 @@ describe('a message on its way', () => {
     expect(remaining(landed, [said(-5000)]).map((x) => x.id)).toEqual(['one', 'two']);
     expect(remaining(landed, [said(0), { kind: 'agent', at: 1500 }]).map((x) => x.id)).toEqual(['two']);
     expect(remaining(landed, [said(0), said(5000)])).toEqual([]);
+  });
+
+  it('is shown once when the conversation has it before its agent says that it took it', () => {
+    const waiting: Message = { ...message('next', 1500), state: 'waiting' };
+    const said = { kind: 'person', at: 1200 };
+    const shown = (landed: Message[], sending: Message[], items: (typeof said)[]) => comingOf(landed, sending, items).map((x) => [x.message.id, x.sending]);
+    expect(shown([], [message('one'), waiting], [])).toEqual([['one', true], ['next', true]]);
+    expect(shown([], [message('one'), waiting], [said])).toEqual([['next', true]]);
+    expect(shown([message('one')], [message('two', 5000), waiting], [said])).toEqual([['two', true], ['next', true]]);
+    expect(shown([message('one')], [message('two', 5000)], [])).toEqual([['one', false], ['two', true]]);
   });
 
   it('gives its words back before the draft when it could not be taken', () => {

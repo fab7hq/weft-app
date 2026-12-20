@@ -255,7 +255,8 @@ test('what the machine says while a field is typed in neither replaces what is t
     await field.fill(second);
     // The answer to the first, and a change told by the machine, arrive mid-typing.
     answer(said(first));
-    machine.send({ type: 'settings', project: 'weft', settings: told({ name: 'Elsewhere', keep_days: 99 }) });
+    machine.settings = told({ name: 'Elsewhere', keep_days: 99 });
+    machine.send({ type: 'settings', project: 'weft', settings: machine.settings });
     await expect(title).toHaveText('Elsewhere');
     await expect(field).toHaveValue(second);
     // Left, what was typed is sent, and once answered the field says it.

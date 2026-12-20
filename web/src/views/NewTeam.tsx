@@ -1,17 +1,18 @@
-// New team and Change of a draft (cards 20.4, 20.5): pick the agent that makes
-// the team, or changes it, with the person; it opens in its own pane with the weave
-// skill, as Start an agent opens one. Beside that pane (a desktop) or under
-// it (a phone): the team's rows as its folder now reads, or its test round
-// live, the files changed, and Test and Save once the team reads.
+// New team and Change of a draft: pick the agent that makes the team, or
+// changes it, with the person; it opens in its own pane with the weave skill,
+// as Start an agent opens one. Beside that pane (a desktop) or under it (a
+// phone): the team's rows as its folder now reads, or its test round live,
+// the files changed, and Test and Save once the team reads.
 import { effect, signal, untracked } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import * as m from '../machine';
-import { back, here, swap } from '../nav';
+import { here, swap } from '../nav';
 import { type Made, type Making, agentOfPane, makeVerb, makingOf, paneOfAgent, roundOf, summaryOf, teamOf, titleOf } from '../weave';
 import { fill, w } from '../words';
-import { during, failed, working } from '../waits';
-import { TeamRows, itemTitle, openerOf, toneClass, viewOf } from './Weave';
+import { during, working } from '../waits';
+import { PickApp, StartFrame, usePick } from './Start';
+import { TeamRows, openerOf, toneClass, viewOf } from './Weave';
 
 /** The panes this device made to make or change a team: each shows its panel before a view names it. */
 export const made = signal<Made[]>([]);
@@ -31,16 +32,15 @@ function openWhenListed(machine: string, project: string, pane: number): void {
   if (done) stop();
 }
 
-/** Pick the agent (20.4): New team in a project, or Change a team (`weave`). */
+/** Pick the agent: New team in a project, or Change a team (`weave`). */
 export function NewTeamScreen({ machine, project, weave, wide }: { machine: Machine; project: string; weave?: string; wide: boolean }) {
-  const starts = m.harnesses.value.filter((s) => s.project === project);
   // A change starts with the agent app its lead runs, when the project has it.
   const view = weave ? viewOf(project, weave) : undefined;
   const lead = (view?.agents ?? []).find((a: Record<string, any>) => a.role === 'lead') ?? view?.agents?.[0];
-  const [pick, setPick] = useState(Math.max(0, starts.findIndex((s) => s.harness === lead?.execution?.harness)));
+  const of = usePick(project, lead?.execution?.harness);
   const title = weave ? fill('team.change_in', { team: titleOf(weave) }) : fill('team.new_in', { project });
   const start = async () => {
-    const s = starts[pick];
+    const s = of.pick;
     if (!s || working.value) return;
     const answer = await during({ words: fill('wait.starting', { harness: s.harness }), about: project }, () => m.request({ type: 'weave', project, verb: makeVerb(s.harness, weave) }));
     const pane = (answer?.answer as Record<string, unknown> | undefined)?.pane;
@@ -48,54 +48,11 @@ export function NewTeamScreen({ machine, project, weave, wide }: { machine: Mach
     made.value = [...made.value.filter((x) => !(x.project === project && x.pane === pane)), { project, pane, kind: weave ? 'change' : 'new', name: weave ?? null }];
     openWhenListed(machine.id, project, pane);
   };
-  const said = failed.value;
-  const acts = (
-    <>
-      <button class="tree-act" type="button" onClick={back}>{w('act.cancel')}</button>
-      <button class="tree-act tree-act--go" type="button" onClick={() => void start()}>{w('act.start')}</button>
-    </>
-  );
-  const body = (
-    <div class={wide ? 'start start--wide start--team' : 'start start--team'}>
-      <p class="start-lede">{w(weave ? 'team.pick_agent_change' : 'team.pick_agent')}</p>
-      {starts.length === 0 ? (
-        <p class="start-said" role="status">{fill('web.start.none', { machine: machine.name })}</p>
-      ) : (
-        <>
-          {!wide && <div class="fab7-group settings-group start-pick">{w('web.start.pick_one')}</div>}
-          <div class="start-list" role="radiogroup" aria-label={title}>
-            {starts.map((s, i) => (
-              <button key={s.harness} type="button" role="radio" aria-checked={i === pick} class="start-option" onClick={() => setPick(i)}>
-                <span class="start-radio" aria-hidden="true" />
-                {s.harness}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-      {said && <p class="start-said ask-hint" role="alert">{said}</p>}
-    </div>
-  );
-  if (wide) {
-    return (
-      <>
-        <h2 class="start-head">{title}</h2>
-        {body}
-        <div class="start-bar">{acts}</div>
-      </>
-    );
-  }
   return (
-    <div class="app">
-      <div class="appbar">
-        <button class="back" type="button" onClick={back}>{`‹ ${project}`}</button>
-        <h1>{title}</h1>
-      </div>
-      {body}
-      <div class="tree-bar">
-        <div class="tree-acts">{acts}</div>
-      </div>
-    </div>
+    <StartFrame title={title} from={project} phone={!wide} can={!!of.pick} start={() => void start()}>
+      <p class="start-lede">{w(weave ? 'team.pick_agent_change' : 'team.pick_agent')}</p>
+      <PickApp machine={machine} phone={!wide} label={title} of={of} />
+    </StartFrame>
   );
 }
 
@@ -142,7 +99,7 @@ function MakingActs({ machine, project, making, phone = false }: { machine: stri
 
 /** TEAM, its rows as its folder now reads, and FILES, what the pane changed. A row with a pane opens it. */
 function MakingTeam({ machine, project, making, wide }: { machine: string; project: string; making: Making; wide: boolean }) {
-  const team = making.view ? teamOf(making.view, itemTitle(project), Date.now()) : null;
+  const team = making.view ? teamOf(making.view, () => null, Date.now()) : null;
   return (
     <>
       <div class="team-sec">{w(team?.trial ? 'team.test_round_label' : 'team.team_label')}</div>
@@ -163,7 +120,7 @@ function MakingTeam({ machine, project, making, wide }: { machine: string; proje
   );
 }
 
-/** Beside the pane, on a desktop (20.5, 20.9). */
+/** Beside the pane, on a desktop. */
 export function MakingSide({ machine, project, making }: { machine: string; project: string; making: Making }) {
   return (
     <aside class="making-side team-page--wide" aria-label={w('team.team_label')}>
@@ -173,10 +130,10 @@ export function MakingSide({ machine, project, making }: { machine: string; proj
   );
 }
 
-/** Under the pane, on a phone (20.5, 20.9): the team in one line, or its test round, opened by a tap; then Test and Save. */
+/** Under the pane, on a phone: the team in one line, or its test round, opened by a tap; then Test and Save. */
 export function MakingUnder({ machine, project, making }: { machine: string; project: string; making: Making }) {
   const [open, setOpen] = useState(false);
-  const team = making.view ? teamOf(making.view, itemTitle(project), Date.now()) : null;
+  const team = making.view ? teamOf(making.view, () => null, Date.now()) : null;
   const summary = team ? summaryOf(team, making.kind) : { line: '', changed: false };
   const round = team?.trial ? roundOf(team) : null;
   return (

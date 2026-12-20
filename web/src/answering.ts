@@ -1,4 +1,4 @@
-// The Seal's questions (17.4, 17.5), as weft-core's `seal_questions` holds
+// The Seal's questions, as weft-core's `seal_questions` holds
 // them: one question at a time, each answered before the next, then a review
 // of every answer, and only then the Seal. A question carried from an earlier
 // Seal says so in one quiet line. What the person picks is theirs: nothing is

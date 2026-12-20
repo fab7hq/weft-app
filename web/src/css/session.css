@@ -1,0 +1,219 @@
+/* A session's page: what its agent asks, its Eval line, its inbox and the message field; and the one system of buttons. `.phone` is on the page's root on a phone. */
+.msg-pick[aria-expanded="true"] { border-color: var(--fab7-accent); color: var(--fab7-accent); background: var(--fab7-selected); }
+.send-key[disabled] { opacity: .45; }
+/* A list that opens above the message field. */
+.msg-menu { position: absolute; z-index: 20; }
+.msg-menu .ask-to-option { font-size: 14px; padding: 8px 12px; }
+.msg-menu .ask-to-option > small { flex: none; font-size: 12px; color: var(--fab7-muted); }
+.msg-menu .ask-to-name > small { display: block; font-size: 12px; color: var(--fab7-muted); white-space: normal; }
+.phone .msg-menu .ask-to-option { padding: 11px 12px; }
+.small-act { flex: none; padding: 5px 12px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-text); font: 600 12px/18px var(--font-sans); white-space: nowrap; cursor: pointer; border-radius: var(--weft-radius-control); }
+.small-act[disabled] { opacity: .45; }
+.small-act .mono { margin-left: 4px; font-size: 11px; font-weight: 400; color: var(--fab7-muted); }
+.phone .small-act { padding: 10px 14px; }
+/* What an agent asks, in its conversation: amber says it needs the person. */
+.req { align-self: stretch; border: 1px solid var(--fab7-amber); border-radius: var(--weft-radius-control); background: var(--fab7-panel); overflow: hidden; }
+.req > header { display: flex; align-items: baseline; gap: 10px; padding: 9px 14px; background: var(--fab7-amber-bg); color: var(--fab7-amber-text); font-size: 13px; line-height: 19px; }
+.req > header > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.req-body { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; font-size: 14px; line-height: 21px; }
+.req-body pre, .req-body p { margin: 0; overflow-wrap: anywhere; }
+.req-body pre { padding: 8px 10px; border: 1px solid var(--fab7-line); background: var(--fab7-void); font: 400 12px/18px var(--font-mono); white-space: pre-wrap; border-radius: var(--weft-radius-control); }
+.req-body .pending-acts .tree-act { flex: none; padding: 8px 18px; }
+.phone .req-body .pending-acts .tree-act { flex: 1; padding: 11px 12px; }
+.req .pending-how-text .mono { font-size: 12px; }
+.phone .req .pending-how-opt { min-height: 44px; }
+.req-own { box-sizing: border-box; width: 100%; padding: 9px 12px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-faint); font: 400 13px/18px var(--font-sans); border-radius: var(--weft-radius-control); }
+/* A message that has not left, above the field it came from. */
+.convo-note { margin: 0; text-align: center; font: 400 11px/18px var(--font-mono); color: var(--fab7-faint); }
+.convo-stopped { align-self: stretch; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; border: 1px solid var(--fab7-line); box-shadow: inset 2px 0 0 var(--fab7-danger); background: var(--fab7-panel); border-radius: var(--weft-radius-control); font-size: 13px; line-height: 19px; }
+.convo-stopped .bad { color: var(--fab7-danger); }
+.convo-stopped > div { flex: 1; min-width: 0; }
+.convo-stopped small { display: block; font-size: 12px; color: var(--fab7-muted); }
+.tab-row .layout-at + .layout-at { margin-left: 6px; }
+/* A result's three facts, kept apart: what the agent did, what the Eval found, what the person decided. */
+.facts3 { display: flex; flex-wrap: wrap; gap: 2px 28px; font-size: 12px; line-height: 18px; color: var(--fab7-text); }
+.facts3 > span > i { margin-right: 8px; font: 600 10px var(--font-mono); letter-spacing: .08em; color: var(--fab7-faint); }
+.phone .facts3 { flex-direction: column; }
+.phone .facts3 > span > i { display: inline-block; width: 64px; }
+.ev-title { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 14px 20px; border-bottom: 1px solid var(--fab7-line); }
+.phone .ev-title { padding: 12px 16px; }
+.ev-title b { font-size: 16px; font-weight: 600; }
+.ev-title b > small { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--fab7-muted); }
+.phone .ev-title b > small { display: block; margin: 2px 0 0; }
+.making-talk { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); overflow: hidden; background: var(--fab7-void); }
+/* A conversation opens at its end. */
+.bell-at, .bell { overflow: visible; }
+/* A leaf with two named actions and nothing to dismiss. */
+.phone .ev-back { min-height: 44px; }
+/* What an agent or a person wrote wraps, or is cut, and never moves a control. */
+.ev-title b, .pending-how-name, .pending-how-why, .notice-title, .team-head-text h2, .req-body p { overflow-wrap: anywhere; min-width: 0; }
+.notice-text, .team-head-text, .req .pending-how, .req .pending-how-opt { min-width: 0; }
+.req .pending-how-name { flex-shrink: 1; }
+.phone .appbar > .back { max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
+.pane-box--current::after { content: ''; position: absolute; inset: 0; z-index: 1; border: 2px solid var(--fab7-accent); pointer-events: none; }
+/* Buttons, one system: main, plain, danger, icon, link, and the running state of one that starts work. */
+.tree-act, .small-act, .team-btn, .seal-go, .send-key, .tree-act.ev-stop { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: 34px; min-height: 0; padding: 0 14px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-text); font: 600 13px/18px var(--font-sans); white-space: nowrap; cursor: pointer; border-radius: var(--weft-radius-control); opacity: 1; }
+.tree-act.tree-act--go, .team-btn.team-btn--go, .seal-go, .send-key { border-color: var(--fab7-accent); background: var(--fab7-button); color: var(--fab7-on-button); }
+.tree-act.tree-act--danger { border-color: var(--fab7-danger); background: var(--fab7-danger-bg); color: var(--fab7-danger); }
+.send-key { width: 52px; padding: 0; }
+.send-key.is-working { border-color: var(--fab7-teal); background: var(--fab7-teal-bg); color: var(--fab7-teal); }
+.layout-button, .list-toggle, .bell { box-sizing: border-box; height: 34px; min-width: 34px; justify-content: center; }
+.bell { width: 34px; }
+.ev-link, .step-view, .seal-quiet { padding: 0; border: 0; background: none; color: var(--fab7-accent); font: 400 13px/18px var(--font-sans); cursor: pointer; }
+.phone .tree-act, .phone .small-act, .phone .team-btn, .phone .seal-go, .phone .send-key { height: 44px; font-size: 14px; }
+.phone .pending-acts .tree-act, .phone .req .tree-act, .phone .tree-acts .tree-act { flex: 1; }
+.tree-act:disabled, .small-act:disabled, .team-btn--off, .send-key:disabled, .layout-button:disabled, .ev-link:disabled, .tree-act.tree-act--waiting, .seal-go[data-waits] { opacity: .45; cursor: default; }
+.phone .seal-go { flex: 1; }
+.tree-act:hover:not(:disabled), .small-act:hover:not(:disabled), .send-key:hover:not(:disabled) { border-color: var(--fab7-accent) !important; }
+.tree-act--go:hover:not(:disabled), .send-key:hover:not(:disabled) { background: var(--fab7-accent); }
+.send-key--quiet:hover:not(:disabled) { background: none; }
+.tree-act--danger:hover:not(:disabled) { border-color: var(--fab7-danger) !important; background: var(--fab7-danger); color: var(--fab7-on-button); }
+/* The session's Eval line: one place, right above the message field. */
+.evline { flex: none; display: flex; align-items: center; gap: 12px; min-height: 48px; box-sizing: border-box; padding: 6px 14px; border-top: 1px solid var(--fab7-line); background: var(--fab7-panel); }
+.evline-said { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; padding: 0; border: 0; background: none; text-align: left; font: 400 13px/18px var(--font-sans); color: var(--fab7-muted); }
+button.evline-said { cursor: pointer; }
+.evline-said > b { flex: none; font-weight: 500; color: var(--fab7-text); }
+.evline-said > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.evline-said > i { flex: none; font-style: normal; color: var(--fab7-accent); }
+.evline + .message-foot, .evline + form { border-top: 0; }
+.phone .evline { padding: 6px 12px; }
+.evrec { align-self: flex-start; padding: 2px 0; border: 0; background: none; color: var(--fab7-accent); font: 400 13px/18px var(--font-sans); text-align: left; cursor: pointer; }
+.ev-title { position: relative; }
+.ev-title > .small-act { position: absolute; top: 14px; right: 20px; }
+.reader { position: relative; display: inline-flex; }
+.reader > .is-open { border-color: var(--fab7-accent); }
+.reader i { font-style: normal; font-size: 10px; color: var(--fab7-faint); }
+/* The sheet of buttons. */
+.eval-ask .pending-reads-label { flex: none; width: 82px; }
+.phone .eval-ask .pending-read { display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; }
+.phone .eval-ask .pending-read-label { width: auto; padding: 0 8px 0 0; white-space: nowrap; }
+.phone .eval-ask .reader > .small-act { padding: 0 12px; }
+.phone .eval-ask .msg-pick { flex: 0 1 auto; min-width: 0; padding: 0 6px; }
+.done-row .work-line { overflow: hidden; }
+:root:not(.phone) .eval-ask .pending-read { position: absolute; top: 8px; right: 20px; margin: 0; }
+.eval-ask { position: relative; }
+.eval-ask .pending-reads-faint { color: var(--fab7-faint); }
+:root:not(.phone) .eval-ask .pending-reads-faint { margin-left: 8px; font-size: 12px; }
+:root:not(.phone) .eval-ask .pending-reads-faint::before { content: "· "; }
+.phone .eval-ask .pending-reads-faint { display: block; font-size: 12px; }
+.phone .eval-ask .pending-into { margin-left: auto; }
+/* Its lists open over it. */
+.reader > .msg-menu { left: 0; bottom: calc(100% + 16px); width: 280px; }
+.phone .reader > .msg-menu { bottom: calc(100% + 50px); }
+.held { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-top: 1px solid var(--fab7-line); background: var(--fab7-panel); font-size: 13px; line-height: 19px; }
+.held > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.held small { display: block; font-size: 12px; color: var(--fab7-muted); }
+.send-key--quiet { background: none; color: var(--fab7-accent); border-color: var(--fab7-line); }
+.icon-act, .is-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 34px; height: 34px; min-width: 0; padding: 0 !important; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-text); cursor: pointer; border-radius: var(--weft-radius-control); }
+.icon-act:disabled { opacity: .45; cursor: default; }
+.icon-act.bare, .seal-quiet.is-icon { border-color: transparent; background: none; color: var(--fab7-muted); }
+.phone .icon-act, .phone .is-icon { width: 44px; height: 44px; }
+.phone .seal-quiet.is-icon { margin: -12px -14px -12px 0; }
+.is-icon.team-btn--go { color: var(--fab7-on-button); }
+/* A session's inbox: on the bar a sign and what waits, then a list like mail. */
+.evline-said { padding-left: 14px; border-left: 1px solid var(--fab7-line); min-height: 20px; }
+.mails-at { position: relative; z-index: 8; }
+.mails-at > .mails { position: absolute; left: 12px; right: 12px; bottom: 8px; border: 1px solid var(--fab7-accent); background: var(--fab7-panel); border-radius: var(--weft-radius-panel); }
+.mails-head { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 8px 0 14px; font-size: 14px; }
+.mails-head > b { font-weight: 600; }
+.mails-head > span { color: var(--fab7-muted); }
+.mail { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; padding: 10px 14px; border-top: 1px solid var(--fab7-line); font-size: 13px; line-height: 19px; }
+.mail-mark { font-size: 11px; color: var(--fab7-muted); }
+.mail-mark.needs { color: var(--fab7-amber); }
+.mail-text { min-width: 0; }
+.mail-text > b { display: block; font-weight: 500; color: var(--fab7-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-text > span { display: block; font-size: 12px; color: var(--fab7-muted); }
+.mail-text em { font-style: normal; color: var(--fab7-text); }
+.mail-text em.needs { color: var(--fab7-amber-text); }
+.mail-when { font-size: 12px; color: var(--fab7-faint); }
+.mail-acts { display: flex; gap: 6px; }
+.mails--page { flex: 1; overflow: auto; }
+.phone .mail { grid-template-columns: 14px minmax(0, 1fr) auto; align-items: start; padding: 14px 16px; font-size: 14px; }
+.phone .mail-text > b { white-space: normal; overflow-wrap: anywhere; }
+.phone .mail-text > span { margin-top: 2px; font-size: 13px; }
+.phone .mail-acts { grid-column: 2 / -1; margin-top: 6px; }
+/* The last row of a request: write instead, and Send. */
+.pending-head { align-items: center; }
+:root:not(.phone) .eval-ask .pending-read { right: 62px; }
+.eval-ask .send-key { flex: none !important; }
+.send-key--quiet:hover:not(:disabled), .icon-act:hover:not(:disabled) { border-color: var(--fab7-accent) !important; }
+.team-btn.is-icon, .team-btn.team-x { width: 34px !important; height: 34px !important; flex: none !important; }
+.phone .team-btn.is-icon, .phone .team-btn.team-x { width: 44px !important; height: 44px !important; }
+.team-it .team-btn--go:not(.is-icon) { width: auto !important; min-width: 0 !important; }
+.eval-ask .pending-head .icon-act { margin-left: auto; }
+:root:not(.phone) .eval-ask .pending-head .icon-act { position: absolute; top: 6px; right: 14px; margin: 0; }
+.phone .eval-ask .pending-read > :last-child:not(button):not(.msg-pick) { display: none; }
+.phone .pending-acts { justify-content: flex-end; }
+.phone .eval-ask .send-key { margin-left: auto; }
+.team-it .team-it-first { grid-template-columns: minmax(0, 1fr) auto auto !important; }
+.phone .eval-ask .pending-read::after { display: none; }
+/* The message field: one box. At rest one line; the words take the width once they need it. */
+.message-foot, .message-foot.message-foot--wide { display: block; padding: 6px max(12px, calc((100% - 740px) / 2)) 14px; border: 0; background: var(--fab7-panel); }
+.phone .message-foot { padding: 6px 12px 24px; }
+.composer { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 4px; box-sizing: border-box; padding: 5px; border: 1px solid var(--fab7-line-hover); background: var(--fab7-surface); border-radius: var(--weft-radius-panel); }
+.composer:focus-within, .composer:focus-within { border-color: var(--fab7-accent); }
+.composer > .message-input { width: 100%; padding: 0 6px; border: 0; background: none; font: 400 14px/20px var(--font-sans); max-height: 120px; }
+.composer--tall > .message-input { grid-row: 1; grid-column: 1 / -1; box-sizing: content-box; width: auto; padding: 7px 9px 8px; }
+.composer--tall > .msg-add { grid-row: 2; grid-column: 1; }
+.composer--tall > .msg-set { grid-row: 2; grid-column: 3; }
+.composer--tall > .send-key { grid-row: 2; grid-column: 4; }
+.composer > .send-key { width: 42px; height: 34px; }
+.phone .composer > .message-input { font-size: 16px; }
+.phone .composer > .send-key { width: 50px; height: 44px; }
+.msg-add { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 0; background: none; color: var(--fab7-text); cursor: pointer; }
+.msg-add:disabled { opacity: .45; cursor: default; }
+.phone .msg-add { width: 44px; height: 44px; }
+/* What opens over the field: the app's models, its efforts, the project's files. */
+.composer > .pick-menu { left: auto; right: 52px; bottom: calc(100% + 8px); width: 260px; }
+.composer > .pick-menu--effort { width: 200px; }
+.composer > .file-menu { left: 0; right: 0; bottom: calc(100% + 8px); }
+.phone .composer > .pick-menu { left: 0; right: 0; width: auto; }
+.msg-menu .file-name { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-menu .ask-to-option > .file-in { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); }
+.msg-set { display: flex; align-items: center; min-width: 0; }
+.msg-pick { flex: none; min-height: 34px; box-sizing: border-box; padding: 0 7px; border: 0; background: none; color: var(--fab7-text); font: 400 13px/18px var(--font-sans); white-space: nowrap; cursor: pointer; border-radius: var(--weft-radius-control); }
+.msg-pick--effort { color: var(--fab7-muted); }
+.msg-set > .msg-pick:last-child { margin-right: 6px; }
+.msg-pick > i { font-style: normal; font-size: 10px; color: var(--fab7-faint); }
+.msg-pick[aria-expanded="true"] { color: var(--fab7-accent); background: var(--fab7-selected); }
+.phone .msg-pick { min-height: 44px; }
+.evline { padding: 10px max(12px, calc((100% - 740px) / 2)) 4px; }
+.evline > .send-key { width: 42px; margin-right: 6px; }
+.phone .evline > .send-key { width: 50px; }
+.evline .bell-at { margin-left: 1px; }
+.inbox:not(.bell--on) { color: var(--fab7-muted); }
+.inbox.bell--on { color: var(--fab7-amber-text); }
+.phone .evline .bell { width: 44px; height: 44px; }
+.evline-said { border-left: 0; padding-left: 4px; }
+.mails-at > .mails { left: max(12px, calc((100% - 740px) / 2)); right: max(12px, calc((100% - 740px) / 2)); bottom: 2px; }
+.held { padding-inline: max(14px, calc((100% - 740px) / 2)); }
+/* A session that does not run: Resume. */
+.resume-foot { flex: none; display: flex; justify-content: center; padding: 14px 12px; border-top: 1px solid var(--fab7-line); background: var(--fab7-panel); }
+.resume-foot > .tree-act { min-width: 140px; }
+.phone .resume-foot { padding: 12px 12px 24px; }
+.phone .resume-foot > .tree-act { flex: 1; }
+.req-part { display: flex; flex-direction: column; gap: 10px; }
+.req .req-own { width: 100%; box-sizing: border-box; margin: 10px 0 0; }
+.phone .pending-acts > .spacer { display: none; }
+.team-it .team-btn.team-x { width: auto !important; padding: 0 14px !important; order: 1; }
+.team-it .team-btn--go { order: 2; }
+.phone .team-it .team-when { order: 0; }
+.coach-side .team-btn { height: 34px !important; }
+.phone .coach-side .team-btn { height: 44px !important; }
+.composer > .msg-set { overflow: hidden; justify-content: flex-end; }
+.composer--tall { grid-template-columns: auto 0 minmax(0, 1fr) auto; }
+.msg-pick--model { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.composer:not(.composer--tall) > .msg-set { max-width: 300px; }
+/* An ended session's conversation, and what a Seal covers. */
+.past-talk { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.seal-scope { display: none; margin: 14px 0 -8px; font-size: 13px; line-height: 19px; color: var(--fab7-muted); }
+.phone .seal-asks { top: 0; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
+.phone .seal-asks > .seal-col { flex: 1; min-height: 0; height: auto; overflow-y: auto; }
+.phone .seal-scope { display: block; }
+.phone .seal-top .icon-act { height: 20px; }
+.phone .seal-of { display: none; }
+/* A phone's ⋯ beside an agent's name. */
+.agent-more-at { position: relative; flex: none; }
+.agent-more-at > .layout-menu { top: calc(100% - 2px); }
+.agent-more { width: 44px; height: 44px; margin-right: -12px; padding: 0; border: 0; background: none; color: var(--fab7-text); font: 600 18px/18px var(--font-sans); cursor: pointer; }
+.layout-menu hr { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--fab7-line); }

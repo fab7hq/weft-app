@@ -1,13 +1,10 @@
-// What a tapped notification opens (web-app.md §8). The tag says, since
-// Safari ignores a notification's data: an agent's id, or `seal:` or `eval:`
-// with the unit of work and the Eval that closed.
+// What a tapped notification opens. The tag says, since Safari ignores a
+// notification's data: an agent's id, or `eval:` with an Eval and its project.
 
-export type Tapped =
-  | { open: 'agent'; agent: string }
-  | { open: 'seal' | 'eval'; unit: string; eval: string };
+export type Tapped = { open: 'agent'; agent: string } | { open: 'eval'; eval: string; project: string };
 
 export function tapped(tag: string): Tapped {
-  const [open, unit, eval_] = tag.split(':');
-  if ((open === 'seal' || open === 'eval') && unit && eval_) return { open, unit, eval: eval_ };
-  return { open: 'agent', agent: tag };
+  // A project's name may hold a colon; an Eval's id does not.
+  const [, eval_, project] = /^eval:([^:]+):(.+)$/s.exec(tag) ?? [];
+  return eval_ && project ? { open: 'eval', eval: eval_, project } : { open: 'agent', agent: tag };
 }

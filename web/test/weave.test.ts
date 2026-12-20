@@ -3,8 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  PAGE, PANEL, type Team, type View, agentOfPane, byTeam, coachOf, linesOf, makeVerb, makingOf, needsYou, paneOfAgent, roundOf, summaryOf, teamOf, teamOfAgent, teamOfPane, teamPaneName,
-  teamRow, teamWork, teamsAsking, withWeave,
+  PAGE, PANEL, type Team, type View, agentOfPane, byTeam, coachOf, linesOf, makeVerb, makingOf, needsYou, paneOfAgent, roundOf, stepsDone, summaryOf, teamOf, teamOfAgent, teamOfPane, teamPaneName,
+  teamRow, withWeave,
 } from '../src/weave';
 import { use } from '../src/words';
 
@@ -98,7 +98,6 @@ describe('a team', () => {
     view.staged = [];
     view.cards = [view.cards[1]];
     expect(needsYou(view)).toBe(0);
-    expect(teamsAsking({ '/p': [view] })).toEqual([]);
     // The tree counts the run waiting for review beside the team; the bell does not.
     expect(teamRow(view)).toMatchObject({ said: '■ 1', saidTone: 'amber' });
   });
@@ -165,8 +164,6 @@ describe('a team', () => {
       ['Missing PROD stop', '■ needs you', 'amber', false, 'Nov 28 09:15'],
     ]);
     expect(team.work.some((x) => 'said' in x)).toBe(false);
-    // Its Eval ran: it waits for your Seal.
-    expect(teamOf(delivery(), titles, NOW, 0, (i) => i === 'ask_2').work[1].status).toBe('■ waits for your Seal');
     // Several steps at once; read-only work ends done; a test run has no Eval or Seal: it waits for none.
     const more = delivery();
     more.work[0].at_work = 4;
@@ -196,6 +193,52 @@ describe('a team', () => {
     // A step that failed.
     view.work[2].stage = [[{ agent: 'builder', mark: 'failed', copies: 1 }]];
     expect(teamAt(view).work[2].stage[0][0]).toEqual({ text: 'builder ■', tone: 'amber' });
+  });
+
+  it('puts what your Eval of a run found under it, with where you decide, until you do', () => {
+    const view = delivery();
+    const judged = { id: 'evl_1', found: '1 to look at', at: at(30, 11, 2), reading: false, eval: '1 to look at', seal: 'none yet', may_seal: true };
+    view.evals = { ask_2: judged };
+    const team = teamAt(view);
+    const text = (g: { text: string }[][]) => g.map((x) => x.map((e) => e.text).join(' · ')).join(' › ');
+    expect([team.work[1].status, text(team.work[1].stage)]).toEqual(['■ waits for your Seal', 'reviewer ✓ › Eval ✓ › Seal ■']);
+    const found = team.asks.find((n) => n.act === 'eval')!;
+    expect([found.id, found.title, found.when, found.dismiss, found.under]).toEqual(['evl_1', 'Your Eval: 1 to look at', 'Today 11:02', false, 1]);
+    // It waits at Seal, not at Eval any more.
+    expect(team.rows.slice(4).map((r) => [r.name, r.state?.said, r.on])).toEqual([['Eval', '○ after the run', ''], ['Seal', '■ 1 waits', 'Fill check skip']]);
+    // Decided, or read still: no row.
+    for (const over of [{ ...judged, may_seal: false }, { ...judged, reading: true, may_seal: false, found: null }]) {
+      view.evals = { ask_2: over };
+      expect(teamAt(view).asks.some((n) => n.act === 'eval')).toBe(false);
+    }
+  });
+
+  it('says what an agent asks, as the agent asks it', () => {
+    const view = { ...delivery(), staged: [], cards: [{ id: 'delivery/c-2', kind: 'asks_you', agent: 'builder', item: 'ask_1', pane: 2, at: at(30, 11) }] };
+    const asking = teamOf(view, titles, NOW, 0, (pane) => (pane === 2 ? 'asks to run git push' : null)).asks[0];
+    expect([asking.title, asking.bell, asking.act]).toEqual(['builder asks to run git push', 'Asks to run git push', 'open']);
+    expect(teamAt(view).asks[0].title).toBe("builder's agent app asks you");
+  });
+
+  it('names a work by its own title, and each agent it was given to once, with its tries', () => {
+    const view = delivery();
+    view.items.ask_3.title = 'Round · Nov 30';
+    view.work[0].assigned = [
+      { agent: 'scout', app: 'Codex', state: 'done', said: 'Found 3 rivals\nmore', reported_at: at(30, 9, 20), try: 1, session: { harness: 'codex', session: 's_1' } },
+      { agent: 'analyst', app: 'Grok Build', state: 'failed', title: 'Write the reports', failed: 1, failed_at: [at(30, 11, 31)], cause: 'API error 529', try: 1 },
+      { agent: 'listener', app: 'Claude Code', state: 'working', title: 'Read the threads', try: 2, sent_at: at(30, 11, 20), failed_at: [at(29, 11, 58)], pane: 6 },
+      { agent: 'designer', app: 'Claude Code', state: 'queued', after: ['a', 'b', 'c'] },
+    ];
+    const x = teamAt(view).work[0];
+    expect([x.title, x.since, stepsDone(x)]).toEqual(['Round · Nov 30', 'Today 09:00', '1 of 4 steps done']);
+    expect(x.given.map((g) => [g.agent, g.text, g.asides, g.pane, g.session])).toEqual([
+      ['scout', 'Found 3 rivals', ['Codex · done 09:20'], null, 'codex/s_1'],
+      ['analyst', 'Write the reports', ['Grok Build · 1 failed 11:31, API error 529'], null, null],
+      ['listener', '● Read the threads', ['Claude Code · try 2, since 11:20', 'Try 1 stopped before finishing, Yesterday 11:58'], 6, null],
+      ['designer', 'waits for all 3', ['Claude Code'], null, null],
+    ]);
+    view.work[0].stage = [[{ agent: 'listener', mark: 'working', copies: 1, try: 2 }]];
+    expect(teamAt(view).work[0].stage[0][0].text).toBe('listener ● try 2');
   });
 
   it('keeps a read notice with its button and no ✕, and counts it nowhere', () => {
@@ -269,8 +312,8 @@ describe('a team', () => {
     const team = teamAt(view);
     expect(team.standing).toBe('held');
     expect(team.asks.map((n) => [n.title, n.about, n.act, n.dismiss, n.bell, n.who])).toEqual([
-      ["builder's step failed: the team is held", 'API error 529, overloaded', 'resume', true, 'Its step failed: the team is held', 'builder'],
-      ["lead's step failed: the team is held", 'the lead could not start', 'resume', true, 'Its step failed: the team is held', 'lead'],
+      ["builder's step failed: the team is held", 'API error 529, overloaded', 'resume', true, 'Stopped, and the team waits for it', 'builder'],
+      ["lead's step failed: the team is held", 'the lead could not start', 'resume', true, 'Stopped, and the team waits for it', 'lead'],
     ]);
     expect(under(team)).toEqual(['work Retention job', 'top']);
     expect(needsYou(view)).toBe(2);
@@ -298,7 +341,6 @@ describe('a team', () => {
     expect(team.work.map((x) => [x.status, x.tone])).toEqual([['◆ pending · 14:30', 'orange'], ['■ waits for your Eval', 'amber'], ['■ needs you', 'amber']]);
     // Its stage ends with what it waits for.
     expect(team.work[0].stage.at(-1)).toEqual([{ text: 'again', tone: 'muted' }]);
-    expect(teamWork([view], 'ask_3', NOW)).toMatchObject({ mark: '◆', tone: 'orange' });
     view.work[2] = { ...view.work[2], state: 'pending', wake: at(30, 13) };
     expect(teamAt(view).work[2].status, 'its staged step needs you first').toBe('■ needs you');
   });
@@ -342,6 +384,7 @@ describe('a team', () => {
   it('says in the tree how it stands, what needs you and the runs waiting for review, its coach coaching, and that a pane changes it', () => {
     expect(teamRow(delivery())).toEqual({ shape: '●', tone: 'teal', said: '■ 3', saidTone: 'amber' });
     expect(teamRow({ ...delivery(), staged: [], cards: [], work: [] }).said).toBe('working');
+    expect(teamRow(delivery(), true)).toEqual({ shape: '?', tone: 'muted', said: 'unknown', saidTone: 'muted' });
     expect(teamRow({ ...delivery(), staged: [], cards: [], work: [], coach: { round: true } }).said).toBe('coaching');
     expect(teamRow({ ...delivery(), staged: [], cards: [], work: [], making: { pane: 9, kind: 'change', files: {}, ready: false } }).said).toBe('changing');
     expect(teamRow({ weave: 'r', running: false })).toEqual({ shape: '○', tone: 'muted', said: 'stopped', saidTone: 'muted' });
@@ -351,17 +394,6 @@ describe('a team', () => {
     const making = { pane: 4, kind: 'new', files: { 'team.md': 'new' }, ready: false, testing: false };
     expect(teamRow({ weave: 'fresh', running: false, draft: true, making })).toEqual({ shape: '○', tone: 'muted', said: 'draft', saidTone: 'muted' });
     expect(teamRow({ ...delivery(), draft: true, trial: true, making: { ...making, testing: true } })).toEqual({ shape: '●', tone: 'teal', said: 'testing', saidTone: 'muted' });
-  });
-
-  it("marks the tree's WORK row of a team's work, with its time; none for other work", () => {
-    expect(teamWork([delivery()], 'ask_2', NOW)).toMatchObject({ mark: '■', tone: 'amber' });
-    expect(teamWork([delivery()], 'ask_3', NOW)?.mark).toBe('●');
-    expect(teamWork([delivery()], 'ask_9', NOW)).toBeNull();
-    const stopped = { ...delivery(), running: false, staged: [] };
-    stopped.work[2].state = 'stopped';
-    expect(teamWork([stopped], 'ask_1', NOW)).toMatchObject({ mark: '○', tone: 'faint' });
-    stopped.work[1].state = 'done';
-    expect(teamWork([stopped], 'ask_2', NOW)).toMatchObject({ mark: '✓', tone: 'teal' });
   });
 
   it('takes a team the machine says is gone out of its project, and puts a view said again in its place', () => {
@@ -390,7 +422,7 @@ describe("a team's rows", () => {
       ['step', 'reviewer', 'Codex', 'findings back to builder', 'ring', null],
       ['step', 'promoter', 'Claude Code', '', 'needs_you', null],
       ['eval', 'Eval', 'the whole run', 'you start it', 'end', null],
-      ['seal', 'Seal', 'the whole run', 'you start it', 'end', null],
+      ['seal', 'Seal', 'the whole run', 'a run ends only with yours', 'end', null],
     ]);
   });
 
@@ -409,7 +441,7 @@ describe("a team's rows", () => {
     const view = delivery();
     view.rows.rows[4].auto = true;
     view.rows.rows[5].auto = true;
-    expect(teamAt(view).rows.slice(4).map((r) => r.note)).toEqual(['runs on its own', 'you start it']);
+    expect(teamAt(view).rows.slice(4).map((r) => r.note)).toEqual(['runs on its own', 'a run ends only with yours']);
   });
 
   it('in a test round: what the lead decided, and Eval and Seal faint, not in it', () => {

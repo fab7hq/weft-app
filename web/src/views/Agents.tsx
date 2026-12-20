@@ -1,20 +1,19 @@
-// On a phone, where the open agent is among every open project's running
-// agents (web-app.md, "Agents across projects"): the header names it and
+// On a phone, where the open agent is among every open project's agents: the header names it and
 // opens the list of them; the dots under it say where it is; a swipe on
 // either moves to the next or the previous one, and never scrolls the pane.
 // A team's panes sit together, the lead first, so its agents are a swipe apart.
 import { computed } from '@preact/signals';
 import { useRef } from 'preact/hooks';
 import * as m from '../machine';
-import { go as to, swap } from '../nav';
+import { swap } from '../nav';
 import { tabbed } from '../panes';
 import { byTeam, teamOfAgent, teamPaneName } from '../weave';
 import { agentName, w } from '../words';
-import { notSetUp } from './Tabs';
-import { AgentRowBody, mineOf, rowKey, sessionName } from './Tree';
+import { SHAPE, TONE, standsOf } from '../stands';
+import { AgentRowBody, mineOf, openRow, rowKey } from './Tree';
 import { TeamsRows } from './Weave';
 
-/** The running agents in the order a swipe moves through them: the tab order, each team's panes together. */
+/** The agents in the order a swipe moves through them: the tab order, each team's panes together. */
 const order = computed(() => byTeam(tabbed.value, m.weaves.value));
 
 /** An agent as the list names it: a team's as `<team> · <agent>`, a person's by the first line it was asked, else its harness. */
@@ -58,23 +57,21 @@ export function AgentName({ agent, onOpen }: { agent: m.Agent | undefined; onOpe
   return (
     <button class="agent-name" type="button" aria-haspopup="dialog" onClick={onOpen}>
       {agent && (
-        <span class={agent.turn === 'waiting' ? 'agent-name-shape needs' : agent.running ? 'agent-name-shape good' : 'agent-name-shape'} aria-hidden="true">
-          {agent.turn === 'waiting' && agent.running ? '■' : agent.running ? '●' : '□'}
-        </span>
+        <span class={`agent-name-shape${TONE[standsOf(agent.agent).mark]}`} role="img" aria-label={standsOf(agent.agent).said}>{SHAPE[standsOf(agent.agent).mark]}</span>
       )}
-      <span class="agent-name-text">{agent ? `${paneName(agent)}${notSetUp(agent) ? ' ⚠' : ''}` : ''}</span>
+      <span class="agent-name-text">{agent ? paneName(agent) : ''}</span>
       {agent?.running && m.tree.value.some((p) => p.project === agent.project && p.turbo) && <span class="agent-name-turbo" aria-hidden="true">⚡</span>}
       <span class="agent-name-more" aria-hidden="true">▾</span>
     </button>
   );
 }
 
-/** A dot for each running agent, in the order a swipe moves: blue the one shown, amber one waiting for you. */
+/** A dot for each agent, in the order a swipe moves: blue the one shown, amber one waiting for you. */
 export function Dots({ open }: { open: string }) {
   return (
     <div class="agent-dots" aria-hidden="true">
-      {order.value.map((a) => (
-        <span key={a.agent} class={a.agent === open ? 'agent-dot agent-dot--shown' : a.turn === 'waiting' ? 'agent-dot agent-dot--needs-you' : 'agent-dot'} />
+      {(order.value.some((a) => a.agent === open) ? order.value : m.agents.value.filter((a) => a.running || a.agent === open)).map((a) => (
+        <span key={a.agent} class={a.agent === open ? 'agent-dot agent-dot--shown' : standsOf(a.agent).mark === 'needs' ? 'agent-dot agent-dot--needs-you' : 'agent-dot'} />
       ))}
     </div>
   );
@@ -82,18 +79,11 @@ export function Dots({ open }: { open: string }) {
 
 /** The list of agents, as the tree lists them: each project, its TEAMS with each team's agents in panes under it,
  * then its AGENTS' rows as the tree draws them, the one shown marked. A row with an agent opens it; an ended one
- * opens its Details; a team's own row, its page. */
+ * opens in History; a team's own row, its page. */
 export function AgentList({ machine, open, onClose }: { machine: string; open: string; onClose: () => void }) {
   const from = useRef<number | null>(null);
   const projects = m.tree.value.filter((p) => p.agents.rows.length > 0);
-  const pick = (p: m.Project, s: m.Session) => {
-    onClose();
-    if (s.agent) {
-      if (s.agent !== open) go(machine, s.agent);
-    } else if (s.session) {
-      to({ name: 'session', machine, project: p.project, session: s.session });
-    }
-  };
+  const pick = (p: m.Project, s: m.Session) => (onClose(), openRow(machine, p, s, (agent) => agent !== open && go(machine, agent)));
   return (
     <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div
@@ -114,7 +104,7 @@ export function AgentList({ machine, open, onClose }: { machine: string; open: s
             <h3 class="tree-row tree-row--project agents-project">
               <span class="tree-name">{p.project}</span>
             </h3>
-            <TeamsRows machine={machine} project={p.project} wide={false} open={open} sheet onAgent={(agent) => (onClose(), agent !== open && go(machine, agent))} />
+            <TeamsRows machine={machine} project={p.project} open={open} sheet onAgent={(agent) => (onClose(), agent !== open && go(machine, agent))} />
             {mineOf(p).length > 0 && (
               <div class="tree-section" role="none">
                 <span class="tree-section-name">{w('tree.agents')}</span>
@@ -125,7 +115,7 @@ export function AgentList({ machine, open, onClose }: { machine: string; open: s
                 key={rowKey(s)}
                 type="button"
                 class="tree-row tree-row--agent agents-row"
-                aria-label={sessionName(s)}
+                aria-label={agentName(s)}
                 aria-current={s.agent !== null && s.agent === open ? 'true' : undefined}
                 onClick={() => pick(p, s)}
               >

@@ -5,7 +5,7 @@
 // that cannot be drawn here is said so. The same on a phone, where it is a
 // sheet over the conversation, and in the desktop's window.
 import { Component, type ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { fill, w } from '../words';
 import { ReadFailed } from '../views/Read';
 import { RENDERER, SWITCHES, readsBytes, renderer, type Layout, type Mode, type Renderer, type Served } from './factory';

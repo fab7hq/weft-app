@@ -1,4 +1,4 @@
-// Add a machine (M1.5, D1.5): how to put one on the account, and the page
+// Add a machine: how to put one on the account, and the page
 // moves on by itself once one joins.
 import { useEffect } from 'preact/hooks';
 import * as api from '../api';

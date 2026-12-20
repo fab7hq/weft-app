@@ -1,15 +1,15 @@
-/* settings: Settings (M9.1, D9.2), the desktop's menu (D9.1, D9.3), and
-   Start an agent (M9.7, D9.7), drawn to their Atlas cards. */
+/* settings: Settings, the desktop's menu, and Start an agent. */
 
 /* Start an agent: the lede, PICK ONE on a phone, the list, Cancel and Start. */
 .start { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 18px 16px; }
 .start--wide { gap: 14px; padding: 20px; }
-.start-head { flex: none; margin: 0; padding: 12px 20px; border-bottom: 1px solid var(--fab7-line); font: 600 16px var(--font-sans); }
+.start-head { flex: none; display: flex; align-items: center; margin: 0; padding: 12px 20px; border-bottom: 1px solid var(--fab7-line); font: 600 16px var(--font-sans); }
 .start-lede { margin: 0; font-size: 15px; color: var(--fab7-muted); }
 .start-said { margin: 0; font-size: 13px; line-height: 1.6; color: var(--fab7-muted); }
 .fab7-group.start-pick { padding: 14px 16px 6px; }
 .start-list { display: flex; flex-direction: column; padding: 4px 0; border: 1px solid var(--fab7-line); background: var(--fab7-surface); border-radius: var(--weft-radius-control); }
 .start-option { display: flex; gap: 10px; align-items: center; padding: 12px; border: 0; background: none; color: var(--fab7-text); font: 400 15px var(--font-sans); text-align: left; cursor: pointer; }
+.start-option:disabled { color: var(--fab7-muted); cursor: default; }
 .start-name { flex: 1; min-width: 0; }
 .start-aside { font-size: 12px; color: var(--fab7-muted); }
 .start-radio { flex: none; width: 12px; height: 12px; box-sizing: border-box; border: 1px solid var(--fab7-line-hover); }
@@ -26,10 +26,6 @@
 .settings-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .settings-sub { font-size: 12px; color: var(--fab7-muted); }
 .settings-connected { font-size: 12px; font-weight: 400; color: var(--fab7-teal); }
-.settings-field { display: flex; flex-direction: column; gap: 6px; padding: 4px 16px 12px; }
-.settings-label { font-size: 12px; color: var(--fab7-muted); }
-.settings-name { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-text); font: 400 15px var(--font-sans); outline: none; border-radius: var(--weft-radius-control); }
-.settings-name:focus-visible { border-color: var(--fab7-accent); }
 .settings-leave.leave--warn { color: var(--fab7-amber-text); }
 .settings-leave.leave--danger { color: var(--fab7-danger); }
 .settings-foot { display: flex; flex-direction: column; padding: 12px 16px; font-size: 12px; }
@@ -37,17 +33,16 @@
 .settings-foot a { color: var(--fab7-accent); text-decoration: none; }
 .settings-title { margin: 0; font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }
 
-/* A desktop's Settings (D9.2): one column of plain lines, 16 px apart. */
+/* A desktop's Settings: one column of plain lines, 16 px apart. */
 @media (min-width: 768px) {
   .settings { padding: 70px 0; gap: 16px; align-items: flex-start; }
-  .settings > *, .settings-field > * { align-self: stretch; }
+  .settings > * { align-self: stretch; }
   .settings .fab7-group.settings-group { padding: 0; align-self: flex-start; }
-  .settings-field, .settings-foot { display: contents; }
-  .settings-label { font-size: 13px; }
+  .settings-foot { display: contents; }
   .settings .settings-leave { width: auto; align-self: flex-start; padding: 0; border: 0; }
 }
 
-/* The switch the cards draw (20.11): a small rounded pill, 44 × 26 on a phone and 40 × 24 on a desktop; a checkbox
+/* The switch the cards draw: a small rounded pill, 44 × 26 on a phone and 40 × 24 on a desktop; a checkbox
    under it takes the press. */
 .switch { position: relative; flex: none; display: inline-flex; }
 .switch-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
@@ -60,31 +55,22 @@
 }
 .switch-input:focus-visible + .switch-track { outline: 2px solid var(--fab7-accent); outline-offset: 2px; }
 
-/* Why notifications did not turn on: amber under the row (M9.3, D9.3), or the
-   Home Screen's banner (M9.2). */
+/* Why notifications did not turn on: amber under the row, or the
+   Home Screen's banner. */
 .push-said { margin: 0; padding: 12px 16px; font-size: 13px; color: var(--fab7-amber-text); }
 .push-said--home { display: flex; flex-direction: column; gap: 6px; background: var(--fab7-amber-bg); }
 .push-said--home strong { font-size: 15px; font-weight: 600; color: var(--fab7-amber-text); }
 .push-said--home span { color: var(--fab7-text); }
 
-/* The desktop's menu (D9.1), dropping from ☰. */
+/* The desktop's menu, dropping from ☰. */
 .menu-backdrop { position: fixed; inset: 0; z-index: 30; }
 .menu-pop { position: absolute; right: 16px; top: 54px; width: 300px; max-height: calc(100vh - 80px); overflow: auto; display: flex; flex-direction: column; padding: 12px 0; border: 1px solid var(--fab7-line); background: var(--fab7-panel); border-radius: var(--weft-radius-panel); }
 .menu-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; border: 0; background: none; color: var(--fab7-text); font: 15px var(--font-sans); text-align: left; cursor: pointer; }
-.menu-row.menu-start { padding: 4px 16px 10px; }
 .menu-part { display: flex; flex-direction: column; gap: 2px; padding: 10px 16px 8px; border-top: 1px solid var(--fab7-line); }
 .menu-part .fab7-group.settings-group { padding: 0; }
 .menu-part--machines { gap: 6px; padding: 10px 16px; }
 .menu-part--acts { gap: 8px; padding: 10px 16px; }
-.menu-value { font-size: 15px; }
-.menu-push { display: flex; align-items: center; gap: 10px; font-size: 15px; cursor: pointer; }
-.menu-part:has(> .menu-push) { padding: 10px 16px; }
-.menu-push .switch-track { width: 40px; height: 24px; }
-.menu-push .switch-knob { width: 18px; height: 18px; }
 .settings-row .eval-more:not(.settings-connected), .menu-machine .eval-more { font-weight: 600; }
-/* Notifications that cannot turn on: only their row and why (D9.3). */
-.menu-pop--said { gap: 8px; padding: 14px; }
-.menu-pop--said .push-said { padding: 0; }
 
 /* Turbo's switch in amber. */
 .switch--turbo .switch-input:checked + .switch-track { background: var(--fab7-amber); }
@@ -107,93 +93,35 @@
   .settings-days .settings-input { width: 70px; padding: 6px 10px; font-size: 14px; }
   .settings-unit { font-size: 14px; }
 }
-.settings-differs { padding: 0 16px; }
+.settings-differs, .settings-none { padding: 0 16px; }
 .settings-add { align-self: flex-start; margin: 12px 16px; color: var(--fab7-accent); }
 .settings-reset { border: 0; background: none; color: var(--fab7-accent); font: 13px var(--font-sans); cursor: pointer; }
-/* RingFrame and Harnesses: a changed rule, a rule opened to edit, the preview. */
-.settings-row--changed { background: var(--fab7-selected); }
-.settings-row--on { color: var(--fab7-accent); }
-.settings-edit { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; }
-.settings-edit label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--fab7-muted); }
-.settings-edit .settings-input { max-width: 100%; }
-.settings-preview { margin: 8px 16px; padding: 10px; border: 1px solid var(--fab7-accent); border-radius: var(--weft-radius-control); font: 11px var(--font-mono); color: var(--fab7-muted); white-space: pre-wrap; }
 
-/* RingFrame and Harnesses (M9.10, M9.11, D9.10, D9.11): one line per rule. On
+/* RingFrame and Harnesses: one line per rule. On
    a phone a rule says where it comes from under its name, and the name opens
    it; wide, its wording, source, Edit and Reset sit on the line. */
 .rf { display: flex; flex-direction: column; }
 .rf-head { display: flex; align-items: baseline; justify-content: space-between; padding: 14px 16px 6px; }
 .rf-head .fab7-group { padding: 0; font: 600 11px var(--font-mono); letter-spacing: 0.08em; color: var(--fab7-faint); }
-.rf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--fab7-line); background: none; color: var(--fab7-text); font: 15px var(--font-sans); text-align: left; }
-button.rf-row { cursor: pointer; }
-.rf-row--changed, .rf-harness--open { background: var(--fab7-selected); }
-.rf-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
-button.rf-name { cursor: pointer; }
-.rf-text { display: none; }
-.rf-said { font: 11px var(--font-mono); color: var(--fab7-muted); white-space: nowrap; }
-.rf-said--changed { color: var(--fab7-accent); }
-.rf-said--beside { display: none; }
-.rf-said--wrap { white-space: normal; font: 12px var(--font-sans); }
 .rf-link { padding: 0; border: 0; background: none; color: var(--fab7-accent); font: 13px var(--font-sans); white-space: nowrap; cursor: pointer; }
-.rf-rule > .rf-link, .rf-remove { display: none; }
-.rf-remove--open { display: inline; }
-.rf-chevron { color: var(--fab7-muted); }
-.rf-edit { flex-basis: 100%; }
-.rf-small { max-width: none; }
-.rf-more .rf-name { color: var(--fab7-muted); }
-.rf-status { flex: none; display: inline-flex; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); overflow: hidden; }
-.rf-status-half { padding: 5px 8px; border: 0; background: none; color: var(--fab7-muted); font: 12px var(--font-sans); cursor: pointer; }
-.rf-status-half + .rf-status-half { border-left: 1px solid var(--fab7-line); }
-.rf-status-half--on { background: var(--fab7-surface); color: var(--fab7-text); font-weight: 600; }
-.rf-status-half--on:first-child { background: color-mix(in srgb, var(--fab7-teal) 14%, transparent); color: var(--fab7-teal); }
-.rf-mark { flex: none; width: 14px; font: 600 12px var(--font-mono); }
-.rf-mark--ok { color: var(--fab7-teal); }
-.rf-mark--behind { color: var(--fab7-accent); }
-.rf-mark--no { color: var(--fab7-muted); }
-.rf-state { color: var(--fab7-muted); }
-.rf-harness--open .rf-state { color: var(--fab7-accent); }
-.rf-preview-name, .rf-pick { display: none; }
-.rf-preview-show { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; box-sizing: border-box; padding: 12px 36px 12px 16px; border: 0; border-bottom: 1px solid var(--fab7-line); background: none; text-align: left; cursor: pointer; position: relative; }
-.rf-preview-show::after { content: "›"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--fab7-muted); }
-.rf-preview-show .rf-link { display: none; }
-.rf-preview-title { color: var(--fab7-accent); font: 15px var(--font-sans); }
 
 @media (min-width: 768px) {
   /* A machine's own pages, as wide as their cards; rows flush with the column. */
   .settings.settings--machine { width: 560px; padding-top: 28px; }
   .settings.settings--project { width: 720px; }
-  .settings.settings--rf { width: 640px; }
   .settings--machine .settings-row { padding: 12px 0; }
   .settings--machine .switch-track { width: 40px; height: 24px; }
   .settings--machine .switch-knob { width: 18px; height: 18px; }
   .rf .rf-head { padding: 12px 0 4px; }
-  .rf-row { flex-wrap: wrap; padding: 8px 0; }
-  .rf-name { flex: 0 0 180px; }
-  .rf-name .rf-said--under { display: none; }
-  .rf-text { display: block; flex: 1; min-width: 0; font-size: 13px; color: var(--fab7-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rf-text--wrap { white-space: normal; }
-  .rf-said--beside, .rf-rule > .rf-link, .rf-remove { display: inline; }
-  .rf-link--phone, .rf-chevron { display: none; }
-  .rf-harness .rf-name { flex: 1; flex-direction: row; align-items: baseline; gap: 10px; }
-  .rf-deny .rf-name { flex: 1; }
-  .rf-open .rf-row, .rf-open .rf-head { padding-left: 26px; }
-  .rf-preview { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 8px 10px; border: 1px solid var(--fab7-accent); border-radius: var(--weft-radius-control); }
-  .rf-preview-name { display: inline; font-weight: 600; }
-  .rf-pick { display: inline-block; flex: none; max-width: none; }
-  .rf-preview-show { flex: 1; min-width: 0; flex-direction: row; justify-content: flex-end; align-items: center; gap: 10px; padding: 0; border: 0; }
-  .rf-preview-show .rf-said { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  /* A project's own (D9.12): what differs under the title, its own values in
+  /* A project's own: what differs under the title, its own values in
      the accent, and the choice to add one as a link. */
   .settings--project .settings-differs { margin-top: -12px; padding: 0; }
+  .settings--project .settings-none { padding: 0; }
   .settings--project .settings-row--setting .settings-select { border-color: var(--fab7-accent); color: var(--fab7-accent); }
   .settings--project .settings-add { margin: 0; padding: 0; border: 0; background: none; appearance: none; font-size: 14px; }
-  .rf-preview-show::after, .rf-preview-title { display: none; }
-  .rf-preview-show .rf-link { display: inline; }
-  .rf-preview-show .rf-said { font: 13px var(--font-sans); }
-  .rf-foot--phone { display: none; }
 }
 
-/* Workflow (M9.9, D9.9): a choice as plain words with › on a phone; a judge's
+/* Workflow: a choice as plain words with › on a phone; a judge's
    role on one row, its model and effort, opened on a phone. */
 .settings-pick { position: relative; display: inline-flex; min-width: 0; max-width: 60%; }
 .settings-pick .settings-select { max-width: 100%; padding-right: 16px; border: 0; background: none; color: var(--fab7-muted); appearance: none; text-align: right; text-align-last: right; }
@@ -210,13 +138,6 @@ button.rf-name { cursor: pointer; }
 .settings-role-controls .settings-pick { flex: 1; max-width: none; }
 .settings-session { white-space: nowrap; }
 /* How hard they look: one choice for all three judges, and what it changes there. */
-.settings-hard { flex-direction: column; align-items: stretch; gap: 8px; }
-.settings-seg { display: flex; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); overflow: hidden; }
-.settings-seg > * { flex: 1; padding: 8px 0; border: 0; border-right: 1px solid var(--fab7-line); background: none; color: var(--fab7-muted); font: 14px var(--font-sans); text-align: center; cursor: pointer; }
-.settings-seg > *:last-child { border-right: 0; }
-.settings-seg > .settings-seg--on { background: var(--fab7-selected); color: var(--fab7-accent); font-weight: 600; cursor: default; }
-.settings-reach { white-space: normal; }
-.settings-judges { width: 100%; border: 0; border-bottom: 1px solid var(--fab7-line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 @media (min-width: 768px) {
   .settings.settings--machine { gap: 0; }
   .settings--machine .fab7-group.settings-group { padding: 14px 0 6px; }
@@ -230,17 +151,9 @@ button.rf-name { cursor: pointer; }
   .settings-role-controls .settings-input { width: 160px; flex: none; }
   .settings-role-controls .settings-pick { flex: none; width: 160px; }
   .settings-role-controls .settings-pick .settings-select { width: 100%; }
-  .settings-judges { flex-direction: row-reverse; justify-content: flex-end; gap: 6px; }
-  .settings-judges .settings-sub { color: var(--fab7-accent); }
   .settings--machine .settings-row.settings-role { padding-left: 16px; }
   .settings-role-what { display: block; }
   .settings-role-model { display: none; }
-  .settings-hard { flex-direction: row; flex-wrap: wrap; align-items: center; }
-  .settings-hard .settings-text { flex: 1; }
-  .settings-seg { flex: none; }
-  .settings-seg > * { flex: none; padding: 6px 14px; }
-  .settings-reach { flex-basis: 100%; }
-  .settings-judges { color: var(--fab7-accent); }
   .settings-foot--phone { display: none; }
 }
 @media (min-width: 768px) {
@@ -248,7 +161,7 @@ button.rf-name { cursor: pointer; }
   .settings--machine .settings-foot { display: block; margin-top: 12px; }
 }
 
-/* A project's own (M9.12, D9.12): its values in the accent; on a phone a value
+/* A project's own: its values in the accent; on a phone a value
    offers every project's in place of Reset, and the add is a link. */
 .settings--project .settings-pick .settings-select { color: var(--fab7-accent); }
 .settings--project .settings-pick::after { color: var(--fab7-accent); }
@@ -272,25 +185,11 @@ button.rf-name { cursor: pointer; }
 /* A model is named as the harness spells it. */
 .settings--machine .settings-role-model::first-letter { text-transform: none; }
 @media (min-width: 768px) {
-  .settings--machine .rf-foot--phone { display: none; }
-  .rf-pick { padding: 4px 22px 4px 8px; font-size: 13px; }
-  .rf-preview-name { font-size: 15px; }
-}
-@media (min-width: 768px) {
   .settings--machine .settings-foot { padding: 0; }
-  .rf-pick { width: 170px; }
-  .rf-pick + .rf-pick { width: 110px; }
-}
-@media (min-width: 768px) {
-  /* The preview's pickers as the card draws them: the choice, then a small ▾. */
-  .rf-pick { width: auto; max-width: 160px; appearance: none; padding: 4px 20px 4px 8px; font-size: 13px;
-    background: var(--fab7-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0h8L4 5z' fill='%23a2adbd'/%3E%3C/svg%3E") no-repeat right 8px center; }
-  .rf-pick + .rf-pick { width: auto; max-width: 110px; }
-  .rf-preview-show .rf-said { font-size: 12px; }
 }
 @media (max-width: 767px) { .export-foot { margin: 0; padding: 12px 16px; } }
 
-/* Settings, grouped by what the person wants to do (19.1–19.11). A desktop:
+/* Settings, grouped by what the person wants to do. A desktop:
    the list of sections beside the one shown; a phone: the list, then a page. */
 .appbar--advanced { border-bottom: 2px solid var(--fab7-accent); }
 .set-mode { flex: none; padding: 3px 8px; border-radius: var(--weft-radius-control); background: var(--fab7-accent); color: var(--fab7-canvas); font: 600 11px var(--font-mono); letter-spacing: 0.06em; }
@@ -316,7 +215,6 @@ label.set-row { cursor: pointer; }
 .set-label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .set-what { font-size: 13px; color: var(--fab7-muted); }
 .set-tag { font: 11px var(--font-mono); color: var(--fab7-faint); white-space: nowrap; }
-.set-tag--changed { color: var(--fab7-accent); }
 .set-tag--beside { display: none; }
 .set-add { display: flex; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--fab7-line); }
 .set-add .settings-input { flex: 1; max-width: none; }
@@ -327,20 +225,9 @@ label.set-row { cursor: pointer; }
 .set-care-name { flex: none; width: 84px; font-size: 16px; font-weight: 600; }
 .set-care-opt--on .set-care-name { color: var(--fab7-accent); }
 .set-care-what { font-size: 13px; color: var(--fab7-muted); }
-/* Rules: a practice's group, and a rule's line. */
-.set-group-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--fab7-line); background: none; color: var(--fab7-text); font: 15px var(--font-sans); text-align: left; cursor: pointer; }
-.set-group-head--open { background: var(--fab7-selected); font-weight: 600; }
-.set-group-name { flex: 1; min-width: 0; }
-.set-chev { color: var(--fab7-faint); font-size: 12px; }
-.set-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--fab7-line); }
-.set-rule-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; background: none; color: var(--fab7-text); font: 16px var(--font-sans); text-align: left; cursor: pointer; }
-.set-rule-text { font-size: 13px; color: var(--fab7-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.set-rule-edit { flex-basis: 100%; }
-.set-more { padding: 12px 16px 12px 38px; border: 0; border-bottom: 1px solid var(--fab7-line); background: none; color: var(--fab7-muted); font: 15px var(--font-sans); text-align: left; cursor: pointer; }
 /* Agent apps: each with its mark, its chip and what to do. */
 .set-app { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; border-bottom: 1px solid var(--fab7-line); background: none; color: var(--fab7-text); font: 16px var(--font-sans); text-align: left; }
 button.set-app { cursor: pointer; }
-.set-app--open { background: var(--fab7-selected); }
 .set-mark { flex: none; width: 16px; text-align: center; font-size: 13px; }
 .set-mark--ok { color: var(--fab7-teal); }
 .set-mark--warn { color: var(--fab7-amber-text); }
@@ -350,9 +237,6 @@ button.set-app { cursor: pointer; }
 .set-chip--ok { color: var(--fab7-teal); border-color: #1d4f4c; background: var(--fab7-teal-bg); }
 .set-chip--warn { color: var(--fab7-amber-text); border-color: #5c4416; background: var(--fab7-amber-bg); }
 .set-chip--no { color: var(--fab7-muted); border-color: var(--fab7-line-hover); }
-.set-app-more { padding-left: 28px; }
-.set-row--mode { align-items: baseline; }
-.set-route { flex: none; width: 90px; }
 .set-needs { color: var(--fab7-amber-text); font-size: 12px; }
 .settings-pick--boxed { max-width: none; }
 .settings-pick--boxed .settings-select { padding: 7px 26px 7px 10px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-text); text-align: left; text-align-last: left; }
@@ -381,26 +265,20 @@ button.set-app { cursor: pointer; }
   .settings.set-col { flex: none; margin: 0; width: 600px; max-width: calc(100% - 258px); padding: 0; gap: 0; overflow: auto; align-items: stretch; }
   .set-title { margin: 0; font-size: 17px; font-weight: 600; }
   .set-col .fab7-group.settings-group, .set-col .rf-head { padding: 20px 0 6px; }
-  .set-col .settings-row, .set-col .settings-row.settings-role, .set-col .set-row, .set-col .set-group-head, .set-col .set-app, .set-col .set-add { padding-left: 0; padding-right: 0; }
+  .set-col .settings-row, .set-col .settings-row.settings-role, .set-col .set-row, .set-col .set-app, .set-col .set-add { padding-left: 0; padding-right: 0; }
   .set-col .set-lede { padding: 4px 0 0; font-size: 13px; }
   .set-col .set-care { flex-direction: row; gap: 10px; padding: 0; }
   .set-care-opt { flex: 1; flex-direction: column; align-items: flex-start; gap: 4px; }
   .set-care-name { width: auto; font-size: 15px; }
   .set-care-what { font-size: 12px; line-height: 1.4; }
-  .set-col .set-group-head--open { padding: 11px 8px; }
-  .set-col .set-group-rules .set-rule { padding: 11px 0 11px 22px; }
-  .set-col .set-more { padding-left: 22px; }
-  .set-rule-name { font-size: 15px; }
-  .set-rule-text { display: block; white-space: nowrap; text-overflow: ellipsis; }
   .set-tag--beside { display: inline; }
   .set-tag--under { display: none; }
-  .set-col .set-app--open { padding: 14px 8px; }
   .set-col .set-privacy { padding: 14px 0; }
   .set-col .settings-leave { align-self: stretch; width: 100%; padding: 12px 0; border-bottom: 1px solid var(--fab7-line); }
 }
 
-/* Account (19.9): its detail's row, with the login's first letter in a box;
-   Account detail (19.12): what is said beside each name, and the way back. */
+/* Account: its detail's row, with the login's first letter in a box;
+   Account detail: what is said beside each name, and the way back. */
 .set-gap { flex: none; height: 4px; }
 @media (min-width: 768px) { .set-gap { height: 14px; } }
 .set-detail { gap: 14px; }

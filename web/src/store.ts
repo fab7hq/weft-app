@@ -1,4 +1,4 @@
-// What the browser keeps (web-app.md §9), in IndexedDB: this device, and per
+// What the browser keeps, in IndexedDB: this device, and per
 // machine its last address and its device token, and the agent a
 // notification asked to open. No library for four keys.
 

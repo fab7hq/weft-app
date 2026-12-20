@@ -100,11 +100,11 @@ function beside(node: Node, target: number, axis: Axis, after: boolean, add: Nod
   return { axis: node.axis, kids: node.kids.map((k) => beside(k, target, axis, after, add)) };
 }
 
-/** Keep the tabs to the agents running: one that ended goes, a pane left empty closes, and a new one opens as the last tab of the pane with the keys. A hidden one stays hidden. */
-export function sync(layout: Layout, running: string[]): Layout {
+/** Keep the tabs to the agents the machine has: one that ended keeps the tab it has while its session is there (`held`), one that is gone goes, a pane left empty closes, and a new one opens as the last tab of the pane with the keys. A hidden one stays hidden. */
+export function sync(layout: Layout, running: string[], held: string[] = running): Layout {
   const l = copy(layout);
-  for (const a of order(l)) if (!running.includes(a)) remove(l, a);
-  l.hidden = l.hidden.filter((a) => running.includes(a));
+  for (const a of order(l)) if (!held.includes(a)) remove(l, a);
+  l.hidden = l.hidden.filter((a) => held.includes(a));
   const known = [...order(l), ...l.hidden];
   const p = active(l);
   for (const a of running) if (!known.includes(a)) p.tabs.push(a);

@@ -1,0 +1,39 @@
+// The signs a button can be, and the buttons made of one: its name is for a
+// screen reader and under the pointer.
+import type { JSX } from 'preact';
+
+const ICON = {
+  play: <path d="M5 3.5v9l7-4.5z" fill="currentColor" />,
+  close: <path d="M4 4l8 8M12 4l-8 8" />,
+  edit: <path d="M3 13l.7-2.9L10.6 3.2a1.2 1.2 0 0 1 1.7 0l.5.5a1.2 1.2 0 0 1 0 1.7L5.9 12.3z" />,
+  bin: <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" />,
+  undo: <path d="M5.5 3L3 5.5 5.5 8M3.2 5.5H10a3.2 3.2 0 0 1 0 6.5H6" />,
+  set: <><path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6" /><circle cx="10" cy="5" r="1.5" /><circle cx="6" cy="11" r="1.5" /></>,
+  stop: <rect x="4" y="4" width="8" height="8" rx="1" fill="currentColor" />,
+  add: <path d="M8 3v10M3 8h10" />,
+  inbox: <path d="M2.5 9l2-5.5h7l2 5.5v3.5h-11zM2.5 9h3.2c.3 1 1.2 1.6 2.3 1.6S10 10 10.3 9h3.2" />,
+};
+export type IconName = keyof typeof ICON;
+
+export const Icon = ({ name }: { name: IconName }) => (
+  <svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    {ICON[name]}
+  </svg>
+);
+
+type Props = { icon: IconName; label: string; class?: string } & Omit<JSX.IntrinsicElements['button'], 'icon' | 'label' | 'class'>;
+
+/** A button whose sign says what it does. */
+export const Sign = ({ icon, label, class: own = 'icon-act', ...rest }: Props) => (
+  <button type="button" class={own} aria-label={label} title={label} {...rest}><Icon name={icon} /></button>
+);
+
+/** What a button that started work is while it runs: the circle says so, the square stops it. */
+export const Running = ({ label, stop }: { label: string; stop: () => void }) => (
+  <button class="send-key is-working" type="button" aria-label={label} title={label} onClick={stop}>
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+      <circle cx="9" cy="9" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+      <rect x="6" y="6" width="6" height="6" rx="1" fill="currentColor" />
+    </svg>
+  </button>
+);

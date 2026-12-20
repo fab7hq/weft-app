@@ -1,33 +1,28 @@
-import { signal } from '@preact/signals';
+import { effect, signal, untracked } from '@preact/signals';
 import * as api from './api';
-import { go, here, reset, under } from './nav';
+import { type View, go, here, reset, under } from './nav';
 import { fill, w } from './words';
 import * as machine from './machine';
 import * as store from './store';
 import { AddMachine } from './views/AddMachine';
-import { Agent } from './views/Agent';
+import { Agent, InboxPage } from './views/Agent';
+import { EndBar } from './views/AgentMenu';
 import { PendingBar } from './views/Asked';
-import { AskSheet } from './views/Ask';
+import { EvalAsk } from './views/EvalAsk';
+import { HistoryList } from './views/History';
+import { pageOf } from './views/pages';
 import { SealDialog } from './views/Seal';
 import { UndoDialog } from './views/Undo';
-import { OpeningBar, PreparingBar, WorkingBar } from './views/Wait';
-import { sealWork } from './views/Bar';
+import { FailedLine, PreparingBar, WorkingBar } from './views/Wait';
 import { tapped } from './tapped';
-import { Details, RoundDetails, SealDetails, UnitDetails } from './views/Details';
-import { SessionDetails } from './views/Session';
-import { EvalView } from './views/EvalView';
 import { Mark, TreePage } from './views/Tree';
-import { StartPage } from './views/Start';
 import { Machines } from './views/Machines';
 import { ProjectSettings } from './views/MachineSettings';
 import { Settings } from './views/Settings';
 import { Wide } from './views/Wide';
 import { SignIn } from './views/SignIn';
 import { FileSheet } from './views/FileSheet';
-import { TeamScreen, TeamSettings } from './views/Weave';
 import { NoticesPage } from './views/Notices';
-import { NewTeamScreen } from './views/NewTeam';
-import { CoachScreen } from './views/Coach';
 
 /** What the app knows about who is here and their machines. */
 type Account =
@@ -42,35 +37,32 @@ export const account = signal<Account>({ state: 'loading' });
 const wideQuery = matchMedia('(min-width: 768px)');
 const wide = signal(wideQuery.matches);
 wideQuery.addEventListener('change', (e) => (wide.value = e.matches));
+effect(() => void document.documentElement.classList.toggle('phone', !wide.value));
 
-/** The agent a notification asked to open (web-app.md §8), read once at start. */
-let wanted: string | null = null;
+/** What a notification asked to open, until it is; one left before the app ran is read at its start. */
+const wanted = signal<string | null>(null);
 const reading = store.get<string>('open', 'open').then((a) => {
-  wanted = a ?? null;
+  wanted.value = a ?? null;
+});
+// Opened as soon as the machine lists it, over the tab this browser had in front.
+effect(() => {
+  const m = machine.current.value;
+  if (!wanted.value || !m || !machine.welcomed.value || !openTapped(m.id, wanted.value)) return;
+  wanted.value = null;
+  void store.del('open', 'open');
 });
 
-/** Open the agent a notification asked for, once the machine lists it. */
-function openWanted(machineId: string): void {
-  if (!wanted || !openTapped(machineId, wanted)) return;
-  wanted = null;
-  void store.del('open', 'open');
-}
-
-/** Open what a tapped notification names: its agent, the Seal dialog of
- * work ready to seal, or the Eval that needs the person. False until the
- * machine lists it. */
+/** Open what a tapped notification names: its agent, or the Eval that
+ * finished. False until the machine lists it. */
 function openTapped(machineId: string, tag: string): boolean {
   const t = tapped(tag);
   if (t.open === 'agent') {
     if (!machine.agents.value.some((a) => a.agent === t.agent)) return false;
-    go({ name: 'agent', machine: machineId, agent: t.agent });
+    untracked(() => go({ name: 'agent', machine: machineId, agent: t.agent }));
     return true;
   }
-  const p = machine.tree.value.find((x) => x.work.units.some((u) => u.unit === t.unit));
-  const row = p?.work.units.find((u) => u.unit === t.unit);
-  if (!p || !row) return false;
-  if (t.open === 'seal') void sealWork(p.project, t.unit, row.seal);
-  else go({ name: 'eval', machine: machineId, project: p.project, eval: t.eval });
+  if (!machine.tree.value.some((p) => p.project === t.project)) return false;
+  untracked(() => go({ name: 'eval', machine: machineId, project: t.project, eval: t.eval }));
   return true;
 }
 
@@ -124,7 +116,7 @@ export function NoConnection() {
   );
 }
 
-/** Allowing this device (M8.1, D8.1): the machine asks, and only it can answer. */
+/** Allowing this device: the machine asks, and only it can answer. */
 function Asking({ name }: { name: string }) {
   const where = wide.value ? 'browser' : 'phone';
   return (
@@ -145,7 +137,7 @@ function Asking({ name }: { name: string }) {
   );
 }
 
-/** The refusals that need the person (M13.2–M13.4): a title naming the
+/** The refusals that need the person: a title naming the
  * machine, what to do, and the way on. */
 const NEEDS_YOU: Record<string, { title: string; act: 'again' | 'reload' }> = {
   'web.refused.update': { title: 'web.refused.update_title', act: 'again' },
@@ -153,8 +145,8 @@ const NEEDS_YOU: Record<string, { title: string; act: 'again' | 'reload' }> = {
   'web.refused.signed_out': { title: 'web.refused.signed_out_title', act: 'again' },
 };
 
-/** Not allowed (M8.2–M8.4, D8.2): why, and Your machines, the way on; or what
- * to do first, when it needs the person (M13.2–M13.4). */
+/** Not allowed: why, and Your machines, the way on; or what
+ * to do first, when it needs the person. */
 function Refused({ name }: { name: string }) {
   const machines = () => {
     machine.close();
@@ -201,6 +193,16 @@ function Refused({ name }: { name: string }) {
   );
 }
 
+/** A phone shows one view at a time. */
+function Phone({ machine: m, view }: { machine: api.Machine; view: View }) {
+  switch (view.name) {
+    case 'agent': return <Agent machine={m} agent={view.agent} />;
+    case 'inbox': return <InboxPage agent={view.agent} />;
+    case 'history': return <div class="app done-page"><HistoryList machine={m} project={view.project} wide={false} /><FailedLine /></div>;
+    default: return pageOf(view, m, false) ?? <TreePage machine={m} />;
+  }
+}
+
 export function App() {
   const a = account.value;
   if (a.state === 'loading') return <div class="app loading" aria-busy="true"><Mark /></div>;
@@ -214,59 +216,11 @@ export function App() {
       return <AddMachine login={a.login} wide={wide.value} onJoined={joined} />;
     case 'machines':
       return <Machines list={a.machines} wide={wide.value} onRemoved={removed} />;
-    case 'tree':
-    case 'agent':
-    case 'work':
-    case 'detail':
-    case 'round':
-    case 'seal':
-    case 'session':
-    case 'eval':
-    case 'start':
-    case 'team':
-    case 'coach':
-    case 'team_settings':
-    case 'new_team': {
-      const m = a.machines.find((x) => x.id === view.machine);
-      if (!m) return <Machines list={a.machines} wide={wide.value} onRemoved={removed} />;
-      machine.open(m);
-      if (machine.link.value === 'asking') return <Asking name={m.name} />;
-      if (machine.link.value === 'refused') return <Refused name={m.name} />;
-      if (view.name === 'tree') queueMicrotask(() => openWanted(m.id));
-      const shown =
-        wide.value ? <Wide login={a.login} machine={m} agent={view.name === 'agent' ? view.agent : null} starting={view.name === 'start' ? view.harness ?? '' : null} view={view} />
-        : view.name === 'eval' ? <EvalView key={view.eval} machine={m} project={view.project} eval={view.eval} at={view.at} />
-        : view.name === 'work' ? <UnitDetails key={view.unit} machine={m} project={view.project} unit={view.unit} />
-        : view.name === 'detail' ? <Details key={view.unit} machine={m} project={view.project} unit={view.unit} />
-        : view.name === 'round' ? <RoundDetails key={view.eval} machine={m} project={view.project} eval={view.eval} />
-        : view.name === 'seal' ? <SealDetails key={view.seal} machine={m} project={view.project} seal={view.seal} />
-        : view.name === 'session' ? <SessionDetails key={view.session} machine={m} project={view.project} session={view.session} />
-        : view.name === 'start' ? <StartPage machine={m} from={view.from} harness={view.harness} project={view.project} />
-        : view.name === 'agent' ? <Agent machine={m} agent={view.agent} />
-        : view.name === 'team' ? <TeamScreen key={`${view.project} ${view.weave}`} machine={m} project={view.project} weave={view.weave} at={view.at} wide={false} />
-        : view.name === 'new_team' ? <NewTeamScreen key={`${view.project} ${view.weave ?? ''}`} machine={m} project={view.project} weave={view.weave} wide={false} />
-        : view.name === 'coach' ? <CoachScreen key={`${view.project} ${view.weave}`} machine={m} project={view.project} weave={view.weave} wide={false} />
-        : view.name === 'team_settings' ? <TeamSettings key={`${view.project} ${view.weave}`} machine={m} project={view.project} weave={view.weave} wide={false} />
-        : <TreePage machine={m} />;
-      return (
-        <>
-          {shown}
-          <AskSheet />
-          <PendingBar />
-          <OpeningBar />
-          <PreparingBar />
-          <WorkingBar />
-          <SealDialog />
-          <UndoDialog />
-          {top?.name === 'file' && top.machine === m.id && <FileSheet key={`${top.agent} ${top.ref.path}`} agent={top.agent} fileRef={top.ref} />}
-        </>
-      );
-    }
     case 'settings': {
       // The machine named, else the open one; Settings for none holds this device and the account.
       const m = a.machines.find((x) => x.id === (view.machine ?? machine.current.value?.id)) ?? null;
       if (m) machine.open(m);
-      return <Settings login={a.login} wide={wide.value} machine={m} section={view.section} practice={view.practice} />;
+      return <Settings login={a.login} wide={wide.value} machine={m} section={view.section} />;
     }
     case 'project': {
       const m = a.machines.find((x) => x.id === view.machine);
@@ -280,18 +234,33 @@ export function App() {
       machine.open(m);
       return <NoticesPage machine={m} />;
     }
-    default:
-      return <div class="app" />;
+    default: {
+      const m = a.machines.find((x) => x.id === view.machine);
+      if (!m) return <Machines list={a.machines} wide={wide.value} onRemoved={removed} />;
+      machine.open(m);
+      if (machine.link.value === 'asking') return <Asking name={m.name} />;
+      if (machine.link.value === 'refused') return <Refused name={m.name} />;
+      return (
+        <>
+          {wide.value ? <Wide login={a.login} machine={m} view={view} /> : <Phone machine={m} view={view} />}
+          <EvalAsk wide={wide.value} />
+          <PendingBar />
+          <EndBar />
+          <PreparingBar />
+          <WorkingBar />
+          <SealDialog wide={wide.value} />
+          <UndoDialog />
+          {top?.name === 'file' && top.machine === m.id && <FileSheet key={`${top.agent} ${top.ref.path}`} agent={top.agent} fileRef={top.ref} />}
+        </>
+      );
+    }
   }
 }
 
 // A notification tapped while the app is open (the service worker says which).
 navigator.serviceWorker?.addEventListener('message', (e) => {
   const msg = e.data as { type?: string; agent?: string };
-  const m = machine.current.value;
-  if (msg.type !== 'open' || !msg.agent || !m) return;
-  void store.del('open', 'open');
-  if (!openTapped(m.id, msg.agent)) wanted = msg.agent;
+  if (msg.type === 'open' && msg.agent) wanted.value = msg.agent;
 });
 
 void lookWho();

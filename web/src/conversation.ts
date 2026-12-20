@@ -1,5 +1,5 @@
-// An agent's conversation as the machine sends it (remote.md §6d), made into
-// what Conversation draws (web-app.md §4, M12.x, D12.x): the person's
+// An agent's conversation as the machine sends it, made into
+// what Conversation draws: the person's
 // messages, the agent's replies, and the tool steps between two of them as
 // one group. Kept in memory while it is shown, and nowhere else.
 import { type Ref, union } from './viewer/kinds';
@@ -105,6 +105,18 @@ export function rows(items: Item[]): Row[] {
     group.steps.push(step);
   }
   return out;
+}
+
+/** The rows, and what else is kept of a conversation among them, each where it happened. */
+export function amid<T extends { at: number }>(rows: Row[], kept: T[]): (Row | T)[] {
+  const left = [...kept].sort((a, b) => a.at - b.at);
+  const out: (Row | T)[] = [];
+  for (const row of rows) {
+    const at = 'steps' in row ? null : row.at;
+    while (at !== null && left.length && left[0].at <= at) out.push(left.shift()!);
+    out.push(row);
+  }
+  return [...out, ...left];
 }
 
 /** A message's text, its `code` spans apart. */

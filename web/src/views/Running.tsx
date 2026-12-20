@@ -1,4 +1,4 @@
-// A running Eval as a picture (17.6, 6.7): one ring with an arc per read, the
+// A running Eval as a picture: one ring with an arc per read, the
 // one being read breathing, its steps in quiet text, then each judge reading
 // with a link to watch its pane, and each check still running. Stop Eval, at
 // the view's foot, asks the machine's one Stop dialog.
@@ -13,7 +13,7 @@ import { fill, w } from '../words';
 import { act, acting } from './Asked';
 import { Steps, useNow } from './Wait';
 
-/** The ring: 150 px, or 110 px beside the steps once the list has come (6.7). */
+/** The ring: 150 px, or 110 px beside the steps once the list has come. */
 function Ring({ progress, small }: { progress: Progress; small: boolean }) {
   const size = small ? 110 : RING.box;
   const c = RING.box / 2;
@@ -80,7 +80,7 @@ export function Running({ machine, project, eval: id, progress, wide, small = fa
   );
 }
 
-/** Stop Eval, at the foot of the view: a plain button that asks the machine's one Stop dialog (17.10). */
+/** Stop Eval, at the foot of the view: a plain button that asks the machine's one Stop dialog. */
 export function StopEval({ project, eval: id }: { project: string; eval: string }) {
   return <button class="tree-act ev-stop" type="button" aria-busy={acting.value === 'stop' || undefined} onClick={() => void act({ act: 'stop', project, eval: id })}>{w('dialog.stop_eval.go')}</button>;
 }

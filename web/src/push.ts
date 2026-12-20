@@ -1,4 +1,4 @@
-// Notifications on this device (web-app.md §8): turned on from a tap, after
+// Notifications on this device: turned on from a tap, after
 // the Home Screen on iPhone and iPad; one subscription per machine, with
 // that machine's own VAPID key.
 import * as m from './machine';

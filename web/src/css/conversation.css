@@ -1,26 +1,7 @@
-/* conversation: an agent's two views, Terminal and Conversation (M12.1–M12.4, D12.1–D12.3), drawn to the cards. */
+/* conversation: what was said and done in a session. */
 
-/* Terminal | Conversation. A phone: a flush bar of two halves, the one shown underlined. */
-.view-switch { flex: none; align-self: stretch; display: flex; background: var(--fab7-panel); border-bottom: 1px solid var(--fab7-line); }
-.view-seg { flex: 1 1 0; min-width: 0; padding: 8px 0; border: 0; background: transparent; color: var(--fab7-muted); font: 400 13px var(--font-sans); cursor: pointer; }
-.view-seg:first-child { border-right: 1px solid var(--fab7-line); }
-.view-seg[aria-selected="true"] { background: var(--fab7-selected); color: var(--fab7-accent); font-weight: 600; box-shadow: inset 0 -2px 0 var(--fab7-accent); }
-/* A desktop: two joined pills at the tab strip's right, before the layout button. */
-.view-switch--wide { align-self: center; gap: 0; padding: 0; margin-left: auto; background: none; border: 0; }
-.view-switch--wide .view-seg:first-child { border-right: 0; }
-.view-switch--wide .view-seg[aria-selected="true"] { box-shadow: none; }
-.view-switch--wide .view-seg { flex: none; padding: 4px 12px; background: var(--fab7-surface); border: 1px solid var(--fab7-line); color: var(--fab7-muted); font-size: 12px; }
-.view-switch--wide .view-seg:first-child { border-right-width: 0; border-radius: var(--weft-radius-control) 0 0 var(--weft-radius-control); }
-.view-switch--wide .view-seg:last-child { border-left-width: 0; border-radius: 0 var(--weft-radius-control) var(--weft-radius-control) 0; }
-.view-switch--wide .view-seg[aria-selected="true"] { background: var(--fab7-selected); border: 1px solid var(--fab7-accent); color: var(--fab7-accent); font-weight: 600; }
-.tab-row .view-switch--wide + .layout-at { margin-left: 8px; }
-
-/* An ended agent's switch, on a phone (M3.7). */
-.ended-switch { flex: none; display: flex; flex-direction: column; }
-
-/* The chat. A phone: on the canvas, its own scroll bar at the right (M3.14). */
+/* The chat. A phone: on the canvas, its own scroll bar at the right. */
 .convo { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
-.convo-waiting { margin: 0; align-self: stretch; padding: 8px 14px; background: var(--fab7-amber-bg); border: 1px solid var(--fab7-amber); font-size: 12px; line-height: 18px; color: var(--fab7-amber-text); border-radius: var(--weft-radius-control); }
 .convo-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 14px 8px 4px; scrollbar-width: none; }
 .convo-scroll::-webkit-scrollbar { display: none; }
 .convo-column { min-height: 100%; display: flex; flex-direction: column; gap: 16px; }
@@ -53,7 +34,7 @@
 .convo-step[data-state="failed"] .convo-mark { color: var(--fab7-danger); }
 .convo-running { padding: 0 6px; border: 1px solid var(--fab7-line); font-size: 11px; line-height: 16px; color: var(--fab7-muted); border-radius: var(--weft-radius-control); }
 
-/* While the agent waits: one amber line, its way to Terminal (M12.4). */
+/* While the agent waits: one amber line, its way to Terminal. */
 /* A harness whose transcript cannot be read: one line. */
 .convo-unreadable { margin: 0; padding: 12px 4px; font-size: 14px; line-height: 21px; color: var(--fab7-muted); }
 

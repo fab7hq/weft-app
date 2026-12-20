@@ -2,11 +2,10 @@
 // what to look at first, then what is settled. What an item means is the
 // machine's; here each kind gets its one mark and colour, and the view knows
 // which item is chosen and where it stands among the others.
-import type { Ask, Report, Why } from './machine';
 import type { Progress } from './progress';
 import type { NotRead } from './skip';
 
-export type Kind = 'before' | 'look' | 'unsettled' | 'settled';
+export type Kind = 'before' | 'look' | 'unsettled' | 'unchecked' | 'settled';
 
 /** What one read said of an item. */
 export interface Read {
@@ -56,6 +55,29 @@ export function ruleOf(item: Item): { label: string; quote: string } | null {
 /** Words set in quotes. */
 export const quoted = (s: string) => `“${s}”`;
 
+/** What a message field holds once a finding is quoted in it: after what was there, a line of its own to go on from. */
+export function quoteInto(held: string, words: string): string {
+  const before = held.trimEnd();
+  return `${before && `${before}\n\n`}${words.split('\n').map((l) => `> ${l}`).join('\n')}\n`;
+}
+
+/** An Eval's three facts, as the machine says them now, and what the person may do with it. */
+export interface Head {
+  n: number;
+  /** `claude’s work to 11:24 · 3 files`. */
+  scope: string;
+  /** How its agent stands, where that is known. */
+  agent: string | null;
+  eval: string;
+  reading: boolean;
+  seal: string;
+  may_seal: boolean;
+  /** Rejected, so the work may be put back. */
+  may_undo: boolean;
+  /** What it counted and did not read. */
+  not_read: NotRead[];
+}
+
 export interface Line {
   n: number | null;
   text: string;
@@ -81,19 +103,19 @@ export interface Payload {
 }
 
 /** Each kind's shape. */
-export const MARK: Record<Kind, string> = { before: '↺', look: '■', unsettled: '◆', settled: '●' };
+export const MARK: Record<Kind, string> = { before: '↺', look: '■', unsettled: '◆', unchecked: '?', settled: '●' };
 
 /** Each kind's colour, a `--fab7-` token: on its mark and its dots, never on a whole line. */
-export const COLOUR: Record<Kind, string> = { before: 'teal', look: 'amber', unsettled: 'accent', settled: 'muted' };
+export const COLOUR: Record<Kind, string> = { before: 'teal', look: 'amber', unsettled: 'accent', unchecked: 'text', settled: 'muted' };
 
 /** The style that colours a kind's mark and dots. */
 export const tint = (k: Kind) => ({ '--c': `var(--fab7-${COLOUR[k]})` });
 
-export const toLookAt = (k: Kind) => k !== 'settled';
+export const toLookAt = (k: Kind) => k !== 'settled' && k !== 'unchecked';
 
-/** What to look at, then what is settled, each in the order sent. */
-export function sections(items: Item[]): { look: Item[]; settled: Item[] } {
-  return { look: items.filter((i) => toLookAt(i.kind)), settled: items.filter((i) => !toLookAt(i.kind)) };
+/** What to look at, what no reading could tell, then what is settled, each in the order sent. */
+export function sections(items: Item[]): { look: Item[]; unchecked: Item[]; settled: Item[] } {
+  return { look: items.filter((i) => toLookAt(i.kind)), unchecked: items.filter((i) => i.kind === 'unchecked'), settled: items.filter((i) => i.kind === 'settled') };
 }
 
 /** The item asked for, else the first. */
@@ -128,26 +150,4 @@ export function pageOf(at: string | undefined): Page {
 /** The lines of each change an item points at, those the machine sent. */
 export function windowsOf(v: Payload, item: Item): Lines[] {
   return item.windows.flatMap((id) => (v.lines[id] ? [v.lines[id]] : []));
-}
-
-/** An Eval's Details (`read eval`). */
-export interface EvalDetail {
-  eval: string;
-  n: number;
-  judging: boolean;
-  report: Report | null;
-  /** Each harness that read it and its model. */
-  judged_by: string | null;
-  at: number | null;
-  /** `5 things to look at · 12 settled`, once its record is in. */
-  headline: string | null;
-  items: Item[];
-  /** How many questions its Seal asks. */
-  questions: number;
-  checks: { mark: string; text: string; result: string }[];
-  asks: Ask[];
-  sealed: { seal: string; n: number } | null;
-  seal: Why | null;
-  /** What its readers counted and did not read, by kind and folder. */
-  not_read?: NotRead[];
 }

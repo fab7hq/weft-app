@@ -2,7 +2,7 @@
 // the same way on every screen, the viewer's too.
 import { w } from '../words';
 
-/** Breathing lines where content will be, never "none yet". */
+/** Breathing lines where content will be. */
 export function Coming({ lines = [85, 95, 60] }: { lines?: number[] }) {
   return (
     <div class="wait-coming" aria-busy="true">

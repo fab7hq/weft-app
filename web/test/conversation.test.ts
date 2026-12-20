@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Held, type Item, gone, placeOf, rows, scrollFor, spans } from '../src/conversation';
+import { amid, Held, type Item, gone, placeOf, rows, scrollFor, spans } from '../src/conversation';
 
 const say = (id: string, kind: 'person' | 'agent', text: string): Item => ({ id, kind, at: 1, text });
 const step = (id: string, tool: string, arg: string, extra: Partial<Item> = {}): Item => ({ id, kind: 'step', at: 1, tool, arg, call: id, ...extra });
@@ -102,5 +102,17 @@ describe('a place whose message is gone', () => {
     expect(gone({ id: '500.0', dy: 0, last: '900.0' }, ['600.0', '700.0'])).toBe(true);
     expect(gone({ id: '500.0', dy: 0, last: '900.0' }, ['600.0', '900.0', '950.0'])).toBe(false);
     expect(gone({ id: '500.0', dy: 0, last: '900.0' }, [])).toBe(false);
+  });
+});
+
+describe('what else is kept of a conversation', () => {
+  it('stands where it happened, and after it once nothing later was said', () => {
+    const said = rows([
+      { id: '1', kind: 'person', at: 10, text: 'Fix it' },
+      { id: '2', kind: 'step', at: 20, tool: 'Read' },
+      { id: '3', kind: 'agent', at: 40, text: 'Done' },
+    ]);
+    const kept = [{ at: 50, text: 'Eval 1' }, { at: 30, text: 'You allowed it' }];
+    expect(amid(said, kept).map((r) => ('text' in r ? r.text : r.kind))).toEqual(['Fix it', 'steps', 'You allowed it', 'Done', 'Eval 1']);
   });
 });

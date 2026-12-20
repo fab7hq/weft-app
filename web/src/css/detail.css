@@ -1,18 +1,8 @@
-/* detail: its own rules, moved from app.css in their order. */
+/* detail: a page beside the list, and its lines. */
 .detail { display: flex; flex-direction: column; gap: 10px; }
 .page .detail h2 { font-size: 19px; font-weight: 700; letter-spacing: 0; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { padding: 3px 9px; background: var(--fab7-surface); color: var(--fab7-muted); font: 400 11px var(--font-mono); text-transform: uppercase; border-radius: var(--weft-radius-control); }
-.chip--needs { background: var(--fab7-amber-bg); color: var(--fab7-amber-text); }
-.chip--good { background: var(--fab7-teal-bg); color: var(--fab7-teal); }
-.detail-section { border-top: 1px solid var(--fab7-line); padding-top: 10px; display: flex; flex-direction: column; gap: 4px; }
-.detail-head { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 4px 0; background: none; border: 0; color: var(--fab7-text); font: inherit; cursor: pointer; text-align: left; }
-.detail-name { font-size: 15px; font-weight: 700; }
-.detail-aside { font: 400 11px var(--font-mono); color: var(--fab7-muted); }
 .detail-line { margin: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .detail-line.dim, .dim { color: var(--fab7-muted); }
-.detail-under { padding-left: 1.5em; }
-.detail-judges { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .good { color: var(--fab7-teal); }
 .detail-acts { display: flex; align-items: center; gap: 10px; padding: 10px 16px 30px; border-top: 1px solid var(--fab7-line); background: var(--fab7-panel); }
 .detail-acts--wide { padding: 10px 20px; }
@@ -20,101 +10,19 @@
 .detail-acts .tree-act:not(.tree-act--go) { border: 1px solid var(--fab7-line); }
 .detail-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .detail-pane .detail { flex: 1; overflow: auto; padding: 16px 20px; }
-.detail-top { display: flex; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--fab7-line); font-size: 16px; }
-.detail-top .dim { font-size: 13px; }
 
-/* A work's Details (M5.1–M5.10, D5.2–D5.7), to the Atlas cards' values. */
-.page.detail-page { gap: 10px; padding: 18px 16px; }
-.detail-work { line-height: normal; }
-.detail-work .detail-title { margin: 0; font-size: 19px; font-weight: 600; line-height: normal; letter-spacing: 0; }
-.detail-harness { font-size: 13px; color: var(--fab7-muted); }
-.detail-chips { display: flex; align-items: center; gap: 6px; }
-.detail-chips .chip { min-width: 0; padding: 3px 10px; }
-.detail-chips .chip--good { background: var(--fab7-teal-bg); }
-.detail-prov { margin: 0; font-size: 12px; color: var(--fab7-muted); overflow-wrap: anywhere; }
-.detail-work .detail-section { gap: 6px; padding: 10px 0 4px; }
-.detail-work .detail-head { align-items: center; padding: 0; }
-.detail-caret { font-family: 'Sora'; font-size: 13px; color: var(--fab7-muted); }
-.detail-work .detail-name { font-weight: 600; }
-.detail-work .detail-line { line-height: normal; }
-.detail-mark { font-family: 'Sora'; }
+/* A work's record. */
 .detail-line--needs { color: var(--fab7-amber-text); }
 .detail-line--good { color: var(--fab7-teal); }
 .detail-line--loud { color: var(--fab7-amber-text); font-weight: 700; }
-.detail-work-top { gap: 10px; }
-.detail-work-top strong { font-weight: 600; }
-.detail-work-acts { background: none; }
 
-/* Details, one level each (M11.2–M11.6, D11.2–D11.6): a breadcrumb whose
+/* Details, one level each: a breadcrumb whose
    parts are links, labelled lines, the Asks a thing covers, the acts under. */
-.detail-v3 { gap: 10px; }
-.detail-crumbs { margin: 0; }
-.crumbs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; }
-.crumb-part { display: inline-flex; align-items: baseline; gap: 6px; }
-.crumb { font-size: 15px; font-weight: 400; color: var(--fab7-muted); }
-.crumb--first { font-size: 19px; font-weight: 600; color: var(--fab7-text); display: inline-flex; align-items: baseline; gap: 8px; }
-.crumb--link { padding: 0; border: 0; background: none; color: var(--fab7-accent); font-family: inherit; cursor: pointer; }
-.crumb-sep { font-size: 16px; font-weight: 600; color: var(--fab7-faint); }
-.crumb-dot { font-size: 14px; font-weight: 400; }
-.detail-chip { align-self: center; padding: 3px 10px; font: 400 11px var(--font-mono); }
-.detail-top .crumb { font-size: 14px; }
-.detail-top .crumb--first { font-size: 16px; }
-.detail-top .crumb-sep { font-size: 14px; }
-.detail-id { font: 11px/17px var(--font-mono); color: var(--fab7-muted); }
 .mono { font-family: var(--font-mono); font-size: 12px; }
-.detail-section-head { display: flex; align-items: baseline; gap: 8px; }
-.detail-v3 .detail-section { gap: 6px; padding: 10px 0 4px; }
-.detail-v3 .detail-name { font-size: 15px; font-weight: 600; }
-.detail-v3 .detail-line { line-height: normal; }
-.facts, .detail-asks { display: flex; flex-direction: column; margin: 0 -16px; }
-.detail-pane .facts, .detail-pane .detail-asks { margin: 0 -20px; }
-.fact { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--fab7-line); color: var(--fab7-text); text-align: left; }
-.facts .fact:first-child { border-top: 1px solid var(--fab7-line); }
-.detail-pane .fact { padding: 12px 20px; }
-.fact--link { width: 100%; background: none; border-width: 0 0 1px; border-style: solid; border-color: var(--fab7-line); font: inherit; cursor: pointer; }
-.fact-label { flex: 1; min-width: 0; font-size: 15px; }
-.fact-value { font-size: 13px; color: var(--fab7-muted); }
-.fact-strong { color: var(--fab7-text); }
-.fact--session { padding: 12px 0; border-top: 1px solid var(--fab7-line); }
-.fact--session .fact-value { font-size: 12px; }
-.detail-head-row { display: flex; align-items: center; gap: 10px; padding: 8px 0 0; }
 .detail-label { flex: 1; font: 600 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fab7-faint); }
-.detail-count { font: 400 11px var(--font-mono); color: var(--fab7-faint); }
-.detail-ask { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--fab7-line); background: none; color: var(--fab7-text); font: inherit; text-align: left; cursor: pointer; }
-.detail-asks .detail-ask:first-child { border-top: 1px solid var(--fab7-line); }
-.detail-pane .detail-ask { padding: 0 20px; }
 .detail-note { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; }
 .detail-note p { margin: 0; }
-.detail-note-head { font-size: 15px; font-weight: 600; }
-.detail-note-head::first-letter { text-transform: uppercase; }
-.detail-sealed { display: flex; align-items: center; gap: 10px; padding: 12px 0; border: 0; background: none; color: var(--fab7-accent); font: 600 15px var(--font-sans); cursor: pointer; text-align: left; }
-.detail-sealed .tree-more { margin-left: auto; }
-.detail-foot { flex: none; background: var(--fab7-panel); border-top: 1px solid var(--fab7-line); }
-.detail-foot .detail-acts { border-top: 0; }
-.detail-foot .tree-said { border-bottom: 0; }
-/* A › at the end of a row that is itself the press: the row's height, not a touch target of its own. */
-.fact .tree-more, .detail-ask .tree-more, .detail-sealed .tree-more { min-height: 0; margin: 0; padding: 0; line-height: normal; }
-/* M11.2: the Ask's state word at the right edge. D11.2: the Ask folds under ▾; its session a link. */
-.detail-aside--end { margin-left: auto; }
-.detail-fold { width: 100%; padding: 0; border: 0; background: none; color: var(--fab7-text); font: inherit; text-align: left; cursor: pointer; align-items: center; }
 .detail-link { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--fab7-accent); font: 13px var(--font-sans); text-align: left; cursor: pointer; }
-/* D11.3–D11.5: a line that sums the thing up, then its facts as labelled lines. */
-.detail-summary { display: flex; flex-direction: column; gap: 4px; }
-.summary-head { margin: 0; font-size: 16px; font-weight: 600; }
-.summary-head--large { font-size: 17px; }
-.lower { text-transform: lowercase; }
-.detail-block { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; border-top: 1px solid var(--fab7-line); border-bottom: 1px solid var(--fab7-line); }
-.detail-grid { display: flex; flex-direction: column; gap: 10px; }
-.grid-row { display: grid; grid-template-columns: 132px 1fr; align-items: baseline; }
-.grid-label { font: 600 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fab7-faint); }
-.grid-value { font-size: 13px; color: var(--fab7-text); }
-.grid-value .detail-link { display: inline; }
-.detail-head-row--inline { justify-content: flex-start; gap: 6px; }
-.detail-head-row--inline .detail-label { flex: none; }
-.detail-after { padding-top: 12px; }
-.detail-note-head.needs { color: var(--fab7-amber-text); }
-.crumb.good { color: var(--fab7-teal); }
-.crumb.needs { color: var(--fab7-amber-text); }
 
 /* A unit of work's Details: its head, then its workflow, a step per row. */
 .unit-head { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 16px 20px 12px; border-bottom: 1px solid var(--fab7-line); }
@@ -122,7 +30,6 @@
 .unit-title { flex: 1; min-width: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
 .unit-head .work-status { font-size: 12px; }
 .unit-aside { font-size: 12px; color: var(--fab7-muted); }
-.page.unit-page { gap: 0; padding: 0; }
 .unit-body { display: flex; flex-direction: column; padding: 12px 20px; }
 .detail-pane .detail.unit-body { padding: 12px 20px; }
 .unit-label { flex: none; padding: 0 0 4px; }
@@ -137,39 +44,4 @@
 .step-aside { font-size: 12px; color: var(--fab7-muted); }
 .step .tree-more { min-height: 0; font-size: 12px; }
 .step-view { flex: none; padding: 0; border: 0; background: none; color: var(--fab7-accent); font: 400 13px var(--font-sans); white-space: nowrap; cursor: pointer; }
-/* After a Seal (17.12): on a phone AFTER THE SEAL heads its own row, the offers halves under it. */
-@media (max-width: 767px) {
-  .detail-acts:has(.offers-eyebrow) { flex-wrap: wrap; row-gap: 8px; }
-  .detail-acts .offers-eyebrow { flex: 1 1 100%; }
-}
 
-/* An Eval's Details (M11.3, D11.3): its headline, then its items, each opening its own detail. */
-.rd { font-size: 14px; line-height: 1.5; }
-.page.rd-page { gap: 0; padding: 20px 16px; }
-.rd-top { display: flex; flex-direction: column; }
-.rd-where { color: var(--fab7-muted); overflow-wrap: anywhere; }
-.rd-sealed { padding: 0; border: 0; background: none; color: var(--fab7-accent); font: inherit; cursor: pointer; }
-.rd-headline { margin-top: 12px; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
-.rd-headline-rest { font-size: 14px; font-weight: 400; color: var(--fab7-muted); }
-.rd-items { display: flex; flex-direction: column; margin-top: 10px; border-top: 1px solid var(--fab7-line); }
-.rd-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--fab7-line); background: none; color: var(--fab7-text); font: inherit; text-align: left; cursor: pointer; }
-.rd-item:last-child { border-bottom: 0; }
-.rd-item--settled .rd-text { color: var(--fab7-muted); }
-.rd-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.rd-covers { margin: 14px 0 0; color: var(--fab7-muted); overflow-wrap: anywhere; }
-.rd-view { flex: none; padding: 0; border: 0; background: none; color: var(--fab7-muted); font: 14px var(--font-sans); text-align: left; cursor: pointer; }
-.rd-what { font-size: 14px; }
-.rd-foot-phone, .rd-foot-phone .detail-acts { background: var(--fab7-canvas); }
-.rd-foot-phone .detail-acts { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 16px 30px; }
-.rd-acts { display: flex; align-items: center; gap: 16px; }
-.rd-acts .rd-view { width: 80px; }
-.rd-acts .rd-seal { flex: 1; min-height: 46px; border-radius: var(--weft-radius-control); }
-.rd--wide .rd-page { flex: 1; min-height: 0; overflow: auto; padding: 28px 48px; }
-.rd--wide .rd-top { flex-direction: row; align-items: center; gap: 16px; }
-.rd--wide .rd-by { margin-left: auto; }
-.rd--wide .rd-headline { margin-top: 16px; }
-.rd--wide .rd-items { margin-top: 14px; }
-.rd--wide .rd-item { gap: 12px; min-height: 44px; padding: 10px 0; }
-.rd--wide .rd-covers { margin-top: 22px; }
-.rd--wide .detail-acts.rd-foot { gap: 16px; padding: 16px 48px 20px; background: var(--fab7-canvas); }
-.rd--wide .rd-foot .rd-seal { flex: none; height: 40px; padding: 0 24px; border-radius: var(--weft-radius-control); }

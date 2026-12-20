@@ -1,22 +1,24 @@
-// Settings (19.1–19.11), grouped by what the person wants to do: the open
-// machine's General, Eval, Rules and Agent apps, then the account and its
+// Settings, grouped by what the person wants to do: the open
+// machine's General, Eval and Agent apps, then the account and its
 // detail. A desktop lists the sections beside the one shown; a phone lists
 // them, each opening its page. Advanced settings shows the expert controls in
-// place, and every page says so. And the desktop's ☰ menu (19.1): the
+// place, and every page says so. And the desktop's ☰ menu: the
 // machines, Settings… and Sign out.
 import { useEffect, useState } from 'preact/hooks';
 import * as api from '../api';
 import { advanced, flipAdvanced } from '../advanced';
+import { appsNeeding } from '../apps';
 import { Confirm, type Cost } from './Confirm';
 import * as m from '../machine';
 import { back, go, reset, swap, type Section } from '../nav';
-import { ENTRIES, HOW_HARD, type HowHard, KEYS, ROLES, domainName, howHard, judgesIn, machineName, machineSwitch } from '../settings';
+import { ENTRIES, HOW_HARD, type HowHard, KEYS, ROLES, howHard, judgesIn, machineName, machineSwitch } from '../settings';
 import { fill, w } from '../words';
 import { Mark } from './Tree';
 import * as push from '../push';
 import * as store from '../store';
 import { KeepSessions, MachineName, RoleRow, Row, useSettings } from './MachineSettings';
-import { AppsSection, EvalNever, Head, RulesSection, appsNeeding, useRulesSummary, useSupported } from './RingFrameSettings';
+import { AppsSection, useSupported } from './Apps';
+import { EvalNever, Head } from './Never';
 import { Coming, Saving } from './Wait';
 
 /** Notifications from the open machine on this device: on or off, and why not when they cannot be. */
@@ -53,7 +55,7 @@ function Switch({ id, on, toggle, turbo = false }: { id: string; on: boolean; to
   );
 }
 
-/** Why notifications did not turn on (M9.2, M9.3, D9.3). */
+/** Why notifications did not turn on. */
 function PushSaid({ said }: { said: string | null }) {
   if (!said) return null;
   return said === 'web.push.home_screen' ? (
@@ -120,7 +122,7 @@ async function leave(how: Leave) {
   location.assign('/');
 }
 
-/** 19.1: what ☰ opens on a desktop, dropping down from it: the machines,
+/** What ☰ opens on a desktop, dropping down from it: the machines,
  * Settings… and Sign out. A click outside, or Esc, closes it. */
 export function Menu({ onClose, onSignOut }: { onClose: () => void; onSignOut: () => void }) {
   useEffect(() => {
@@ -144,7 +146,7 @@ export function Menu({ onClose, onSignOut }: { onClose: () => void; onSignOut: (
   );
 }
 
-/** ☰ at the top right of a desktop's tree: it opens the menu (19.1). */
+/** ☰ at the top right of a desktop's tree: it opens the menu. */
 export function MenuButton({ login }: { login: string }) {
   const [open, setOpen] = useState(false);
   const [out, setOut] = useState(false);
@@ -161,7 +163,6 @@ export function MenuButton({ login }: { login: string }) {
 const SECTIONS: [Section, string][] = [
   ['general', 'settings.general'],
   ['eval', 'settings.eval'],
-  ['rules', 'settings.rules'],
   ['apps', 'settings.apps'],
 ];
 
@@ -216,7 +217,7 @@ function SwitchRow({ project, which, word, what, turbo = false }: { project: str
 
 /** Notify me: the machine tells you when an agent waits, here too. On, it
  * turns the machine's notifications on and subscribes this device; why this
- * device cannot be told shows under it (9.2, 9.3). Off, it turns both off. */
+ * device cannot be told shows under it. Off, it turns both off. */
 function NotifyRow({ project }: { project: string }) {
   const told = machineSwitch(m.settings.value[project], 'notify');
   const [here, said, toggle] = usePush();
@@ -239,7 +240,7 @@ function NotifyRow({ project }: { project: string }) {
   );
 }
 
-/** General (19.2, 19.10): the machine's name, Start Weft at login, Notify me,
+/** General: the machine's name, Start Weft at login, Notify me,
  * how long finished sessions stay, and Turbo. */
 function General({ project, machine }: { project: string; machine: api.Machine }) {
   const named = machineName(m.settings.value[project], machine.name);
@@ -287,8 +288,8 @@ function Care({ project }: { project: string }) {
   );
 }
 
-/** Eval (19.3, 19.4): how carefully it reads, which agent app reads, and what
- * it never does; Advanced settings adds each reader and who runs each step. */
+/** Eval: how carefully it reads, which agent app reads, and what
+ * it never does; Advanced settings adds each reader. */
 function EvalSection({ project }: { project: string }) {
   const s = m.settings.value[project]?.machine;
   const supported = useSupported(project);
@@ -299,15 +300,11 @@ function EvalSection({ project }: { project: string }) {
       <Head label={w('settings.eval.care')} />
       <Care project={project} />
       <Head label={w('settings.eval.who')} />
-      <Row e={ENTRIES[3]} s={s} project={project} scope="machine" named={['settings.eval.read_by', 'settings.eval.read_by_what']} />
+      <Row e={ENTRIES[0]} s={s} project={project} scope="machine" named={['settings.eval.read_by', 'settings.eval.read_by_what']} />
       {more && (
         <>
           <Head label={w('settings.eval.each')} more />
           {ROLES.map(([role, , word]) => <RoleRow key={role} role={role} word={word} s={s} project={project} judge={judge} />)}
-          <Head label={w('settings.eval.steps')} more />
-          <Row e={ENTRIES[0]} s={s} project={project} scope="machine" />
-          <Row e={ENTRIES[1]} s={s} project={project} scope="machine" named={['act.eval', 'settings.eval.eval_what']} />
-          <Row e={ENTRIES[2]} s={s} project={project} scope="machine" />
         </>
       )}
       <EvalNever project={project} />
@@ -320,7 +317,7 @@ function LeaveRow({ how, word, cost = '', ask }: { how: Leave; word: string; cos
   return <button class={`settings-row settings-leave ${cost}`} type="button" onClick={() => ask(how)}>{w(word)}</button>;
 }
 
-/** Account (19.9): its detail, then signing out and forgetting this device. */
+/** Account: its detail, then signing out and forgetting this device. */
 function Account({ login }: { login: string }) {
   const [asking, setAsking] = useState<Leave | null>(null);
   return (
@@ -341,7 +338,7 @@ function Account({ login }: { login: string }) {
   );
 }
 
-/** Account detail (19.12): who you are, this device and your machines, then
+/** Account detail: who you are, this device and your machines, then
  * signing out everywhere, deleting the account, and Privacy. */
 function Detail({ login }: { login: string }) {
   const [asking, setAsking] = useState<Leave | null>(null);
@@ -370,14 +367,13 @@ function Detail({ login }: { login: string }) {
 }
 
 /** One section's page: what the machine has said, else that it is coming. */
-function Shown({ section, login, machine, project, wide, practice }: { section: Section; login: string; machine: api.Machine | null; project: string | undefined; wide: boolean; practice?: string }) {
+function Shown({ section, login, machine, project }: { section: Section; login: string; machine: api.Machine | null; project: string | undefined }) {
   const s = useSettings(project);
   if (section === 'you') return <Account login={login} />;
   if (section === 'detail') return <Detail login={login} />;
   if (!machine) return null;
   if (project === undefined) return null;
-  if (section === 'rules') return <RulesSection project={project} wide={wide} practice={practice} openPractice={(c) => go({ name: 'settings', machine: machine.id, section: 'rules', practice: c })} />;
-  if (section === 'apps') return <AppsSection project={project} machine={machineName(s, machine.name)} />;
+  if (section === 'apps') return <AppsSection project={project} />;
   if (!s) return <Coming />;
   return section === 'general' ? <General project={project} machine={machine} /> : <EvalSection project={project} />;
 }
@@ -388,7 +384,7 @@ function AppsMark({ project }: { project: string }) {
   return n > 0 ? <span class="set-needs">{`■ ${n}`}</span> : null;
 }
 
-/** A phone's list (19.1, 19.11): each section with what it holds now, then the account. */
+/** A phone's list: each section with what it holds now, then the account. */
 function PhoneList({ login, machine, project }: { login: string; machine: api.Machine | null; project: string | undefined }) {
   const named = machine ? machineName(m.settings.value[project ?? ''], machine.name) : '';
   const open = (section: Section) => go({ name: 'settings', machine: machine?.id, section });
@@ -423,7 +419,6 @@ function ListRow({ word, said, warn = false, onClick }: { word: string; said?: s
 function Summaries({ project, open }: { project: string; open: (s: Section) => void }) {
   const s = useSettings(project);
   const supported = useSupported(project);
-  const rules = useRulesSummary(project);
   const hard = howHard(s?.machine);
   const reader = supported?.find((h) => h.harness === judgesIn(s?.machine))?.title;
   const evalSaid = [w(hard === 'custom' ? 'desktop.settings.custom' : `desktop.settings.${hard}`), reader].filter(Boolean).join(' · ');
@@ -432,14 +427,13 @@ function Summaries({ project, open }: { project: string; open: (s: Section) => v
     <>
       <ListRow word={w('settings.general')} onClick={() => open('general')} />
       <ListRow word={w('settings.eval')} said={s ? evalSaid : ''} onClick={() => open('eval')} />
-      <ListRow word={w('settings.rules')} said={rules} onClick={() => open('rules')} />
       <ListRow word={w('settings.apps')} said={apps.said} warn={apps.n > 0} onClick={() => open('apps')} />
     </>
   );
 }
 
 /** Settings: a desktop's list beside the section shown; a phone's list, or one section's page. */
-export function Settings({ login, wide, machine, section, practice }: { login: string; wide: boolean; machine: api.Machine | null; section?: Section; practice?: string }) {
+export function Settings({ login, wide, machine, section }: { login: string; wide: boolean; machine: api.Machine | null; section?: Section }) {
   // Any open project answers for the machine; with none open, the machine
   // answers itself (`''`).
   const project = machine ? (m.tree.value[0]?.project ?? '') : undefined;
@@ -447,9 +441,9 @@ export function Settings({ login, wide, machine, section, practice }: { login: s
   const at: Section | undefined = section ?? (wide ? (machine ? 'general' : 'you') : undefined);
   const title = (sec: Section) => w(sec === 'you' ? 'settings.account' : sec === 'detail' ? 'web.settings.detail' : SECTIONS.find(([x]) => x === sec)?.[1] ?? '');
   // Account detail opens from Account, and goes back to it.
-  const up = at === 'detail' ? w('settings.account') : practice ? w('settings.rules') : w('web.settings.title');
+  const up = at === 'detail' ? w('settings.account') : w('web.settings.title');
   if (!wide) {
-    const page = at && (practice ? domainName(practice.replace(/^practices\//, '')) : title(at));
+    const page = at && title(at);
     return (
       <div class="app">
         <div class={`appbar${more ? ' appbar--advanced' : ''}`}>
@@ -460,7 +454,7 @@ export function Settings({ login, wide, machine, section, practice }: { login: s
         </div>
         <div class={`settings settings--machine${at ? '' : ' set-list'}`}>
           <Saving />
-          {at ? <Shown section={at} login={login} machine={machine} project={project} wide={false} practice={practice} /> : <PhoneList login={login} machine={machine} project={project} />}
+          {at ? <Shown section={at} login={login} machine={machine} project={project} /> : <PhoneList login={login} machine={machine} project={project} />}
         </div>
       </div>
     );
@@ -494,7 +488,7 @@ export function Settings({ login, wide, machine, section, practice }: { login: s
           {at === 'detail' && <button class="set-up" type="button" onClick={back}>{`‹ ${up}`}</button>}
           <h2 class="set-title">{at && title(at)}</h2>
           <Saving />
-          {at && <Shown section={at} login={login} machine={machine} project={project} wide practice={practice} />}
+          {at && <Shown section={at} login={login} machine={machine} project={project} />}
         </div>
       </div>
     </div>

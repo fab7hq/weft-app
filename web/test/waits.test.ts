@@ -20,9 +20,6 @@ beforeEach(() => {
   W.working.value = null;
   W.failed.value = null;
   W.saving.value = 0;
-  W.mine.value = null;
-  W.ended.value = null;
-  W.refused.value = null;
   J.jobs.value = {};
 });
 
@@ -46,14 +43,12 @@ describe('the time a wait has taken', () => {
 describe('an act after a yes', () => {
   it('says its words in the bar while the machine has not answered, and none after', async () => {
     const m = later();
-    const going = W.during({ words: words['wait.sealing'], about: 'health endpoint · accepted', unit: 'u1', row: 'wait.row_sealing' }, () => m.answer);
+    const going = W.during({ words: words['wait.sealing'], about: 'health endpoint · accepted' }, () => m.answer);
     expect(W.working.value?.words).toBe('Sealing…');
     expect(W.working.value?.about).toBe('health endpoint · accepted');
-    expect(W.rowWord('u1', 'weft')).toBe(words['wait.row_sealing']);
     m.give({ type: 'ok' });
     await going;
     expect(W.working.value).toBeNull();
-    expect(W.rowWord('u1', 'weft')).toBeNull();
   });
 
   it('runs once: a second press while it works sends nothing', async () => {
@@ -117,117 +112,19 @@ describe('a read', () => {
 });
 
 describe('an Eval opening', () => {
-  const open = () => W.startOpening({ project: 'weft', unit: 'u1', title: 'health endpoint', asks: 2, harness: 'antigravity' }, 1_000);
-
-  it('shows on its row from the machine\'s job, on every device, and not once it has ended', () => {
-    W.heardProgress(opening());
-    expect(W.rowWord('u1', 'weft')).toBe(words['wait.row_opening_eval']);
-    expect(W.rowWord('u2', 'weft')).toBeNull();
-    expect(W.rowWord('u1', 'other')).toBeNull();
-    W.heardProgress(opening({ end: { ok: true } }));
-    expect(W.rowWord('u1', 'weft')).toBeNull();
-  });
-
-  it('says sealing… on the row of a work a Seal runs on, begun anywhere', () => {
-    W.heardProgress({ type: 'progress', project: 'weft', job: { id: 'job_2', kind: 'seal', on: { work: 'u1' }, steps: [], age_ms: 900 } });
-    expect(W.rowWord('u1', 'weft')).toBe(words['wait.row_sealing']);
-  });
-
-  it('opens its view once the machine answers yes', () => {
-    open();
-    expect(W.mine.value?.since).toBe(1_000);
-    expect(W.rowWord('u1', 'weft')).toBe(words['wait.row_opening_eval']);
-    expect(W.openAnswered({ type: 'ok' })).toBe('open');
-    expect(W.mine.value).toBeNull();
-  });
-
-  it('shows the job its yes began, by its request, before any other on the work', () => {
-    open();
-    W.openSent(Object.assign(Promise.resolve({}), { req: 7 }));
-    expect(W.mine.value?.req).toBe(7);
-    W.heardProgress(opening({ id: 'job_other', age_ms: 9_000 }));
-    W.heardProgress(opening({ id: 'job_mine', req: 7 }));
-    expect(W.openingJob('weft', 'u1')?.id).toBe('job_mine');
-  });
-
-  it('says why RingFrame could not open it, in its words, until the person acts', () => {
-    open();
-    expect(W.openAnswered({ type: 'error', code: 'refused', message: 'the change could not be read (git exited 128).' })).toBe('failed');
-    expect(W.failed.value).toBe('RingFrame could not open the Eval: the change could not be read (git exited 128).');
-    expect(W.mine.value).toBeNull();
-  });
-
-  it('keeps opening when the connection closed before the answer, and opens once its job has ended', () => {
-    open();
-    expect(W.openAnswered({ type: 'error', code: 'unknown', lost: true, message: 'Not known: the connection closed.' })).toBe('kept');
-    expect(W.failed.value).toBeNull();
-    expect(W.mine.value?.lost).toBe(true);
-    // Back: the machine says it still opens.
-    W.welcomedAgain();
-    W.heardJobs({ type: 'jobs', project: 'weft', jobs: [opening().job] });
-    expect(W.mine.value?.unit).toBe('u1');
-    expect(W.ended.value).toBeNull();
-    W.heardProgress(opening({ end: { ok: true } }));
-    expect(W.mine.value).toBeNull();
-    expect(W.ended.value?.unit).toBe('u1');
-  });
-
-  it('has ended, for an open whose answer was lost, when the jobs said after a welcome do not hold it', () => {
-    open();
-    W.openAnswered({ type: 'error', code: 'unknown', lost: true, message: '' });
-    W.welcomedAgain();
-    W.heardJobs({ type: 'jobs', project: 'weft', jobs: [] });
-    expect(W.mine.value).toBeNull();
-    expect(W.ended.value?.unit).toBe('u1');
-  });
-
-  it('says the failure every device hears, once, for a work this device showed opening', () => {
-    open();
-    W.openAnswered({ type: 'error', code: 'unknown', lost: true, message: 'Not known: the connection closed.' });
-    W.heardProgress(opening());
-    W.heardProgress(opening(failedWith('the change could not be read')));
-    expect(W.failed.value).toBe('RingFrame could not open the Eval: the change could not be read');
-    expect(W.mine.value).toBeNull();
-    expect(W.ended.value).toBeNull();
-    expect(W.refused.value).toBe('u1');
-    // Said again after a welcome, kept until its Eval is pressed again: not repeated once read.
-    W.acted();
-    W.welcomedAgain();
-    W.heardJobs({ type: 'jobs', project: 'weft', jobs: [opening(failedWith('the change could not be read')).job] });
-    expect(W.failed.value).toBeNull();
-  });
-
-  it('says the failure of an open another device began, when this device saw it running', () => {
+  it('that fails says why on every device that saw it running, once, until the person acts', () => {
     W.heardProgress(opening());
     W.heardProgress(opening(failedWith('git exited 128')));
     expect(W.failed.value).toBe('RingFrame could not open the Eval: git exited 128');
+    W.acted();
+    J.welcomed();
+    W.heardJobs({ type: 'jobs', project: 'weft', jobs: [opening(failedWith('git exited 128')).job] });
+    expect(W.failed.value).toBeNull();
   });
 
   it('does not say a failure of a job this device never saw running', () => {
     W.heardJobs({ type: 'jobs', project: 'weft', jobs: [opening({ id: 'never-seen', ...failedWith('no') }).job] });
     expect(W.failed.value).toBeNull();
-  });
-
-  it('lets a kept failure go when its Eval is pressed again', () => {
-    W.heardJobs({ type: 'jobs', project: 'weft', jobs: [opening(failedWith('no')).job] });
-    expect(J.jobs.value.job_1).toBeDefined();
-    open();
-    expect(J.jobs.value.job_1).toBeUndefined();
-  });
-
-  it('waits for its job when it was opening already', () => {
-    open();
-    expect(W.openAnswered({ type: 'error', code: 'opening', message: "This work's Eval is already opening" })).toBe('kept');
-    expect(W.failed.value).toBeNull();
-    W.heardProgress(opening({ end: { ok: true } }));
-    expect(W.ended.value?.unit).toBe('u1');
-  });
-
-  it('lets its block go when nothing is said of it after coming back', () => {
-    open();
-    W.openAnswered({ type: 'error', code: 'unknown', lost: true, message: '' });
-    W.notToldAgain();
-    expect(W.mine.value).toBeNull();
   });
 });
 
@@ -269,7 +166,7 @@ describe('a folder Weft prepares', () => {
     expect(W.failed.value).toBe(words['wait.could_not_prepare'].replace('{why}', words['why.git_identity']));
     expect(J.preparing('studio')).toBeNull();
     W.acted();
-    W.welcomedAgain();
+    J.welcomed();
     W.heardJobs({ type: 'jobs', project: 'studio', jobs: [prepare(failedWith('why.git_identity')).job] });
     expect(W.failed.value).toBeNull();
   });

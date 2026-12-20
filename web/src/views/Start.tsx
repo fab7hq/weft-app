@@ -1,80 +1,87 @@
-// Start an agent (M9.7, D9.7): from a project's +, the harnesses it can start,
-// fresh; Start opens the new agent.
+// Start an agent: from a project's +, the agent apps its machine has, the
+// first that can start picked. One that cannot says why. Start opens the new
+// agent.
+import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
+import { restsFor } from '../apps';
 import type { Machine } from '../api';
 import * as m from '../machine';
 import { back, swap } from '../nav';
-import { selected } from './Tree';
-import { fill, w } from '../words';
 import { during, failed, working } from '../waits';
+import { fill, w } from '../words';
+import { useSupported } from './Apps';
+import { Sign } from './Icon';
 
-/** The project an agent starts in when none was chosen: the selection's, else the first. */
-function project(): string | undefined {
-  return selected.value?.project ?? m.tree.value[0]?.project ?? m.harnesses.value[0]?.project;
+/** The agent apps a project can start, the one picked, and choosing another. */
+export function usePick(project: string, first?: string): { starts: m.Start[]; pick: m.Start | undefined; rests: (harness: string) => string | null; choose: (harness: string) => void } {
+  const starts = m.harnesses.value.filter((s) => s.project === project);
+  const supported = useSupported(project);
+  const rests = (h: string) => restsFor(supported, h);
+  const [chosen, choose] = useState(first);
+  const can = starts.filter((s) => !rests(s.harness));
+  return { starts, pick: can.find((s) => s.harness === chosen) ?? can[0], rests, choose };
 }
 
-/** The list and Start: in the right pane on a desktop (D9.7), or under the phone's bar (M9.7). */
-export function StartPanel({ machine, harness, project: chosen, phone = false }: { machine: Machine; harness?: string; project?: string; phone?: boolean }) {
-  // The project is the one whose + was pressed: only its harnesses are chosen here.
-  const at = chosen ?? project();
-  const starts = m.harnesses.value.filter((s) => s.project === at);
-  const [pick, setPick] = useState(Math.max(0, starts.findIndex((s) => s.harness === harness)));
+/** Those apps as a list: one that cannot start says why, and cannot be picked. */
+export function PickApp({ machine, phone, label, of: { starts, pick, rests, choose } }: { machine: Machine; phone: boolean; label: string; of: ReturnType<typeof usePick> }) {
+  if (starts.length === 0) return <p class="start-said" role="status">{fill('web.start.none', { machine: machine.name })}</p>;
+  return (
+    <>
+      {phone && <div class="fab7-group settings-group start-pick">{w('web.start.pick_one')}</div>}
+      <div class="start-list" role="radiogroup" aria-label={label}>
+        {starts.map((s) => {
+          const why = rests(s.harness);
+          return (
+            <button key={s.harness} type="button" role="radio" aria-checked={s === pick} disabled={!!why} class="start-option" onClick={() => choose(s.harness)}>
+              <span class="start-radio" aria-hidden="true" />
+              <span class="start-name">{s.harness}</span>
+              <span class="start-aside">{why}</span>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** The frame of a page that starts an agent: its title and a close sign, or the phone's bar; what it holds; its one button. */
+export function StartFrame({ title, from, phone, can, start, children }: { title: string; from: string; phone: boolean; can: boolean; start: () => void; children: ComponentChildren }) {
+  const said = failed.value && <p class="start-said ask-hint" role="alert">{failed.value}</p>;
+  const go = <button class="tree-act tree-act--go" type="button" disabled={!can} onClick={start}>{w('act.start')}</button>;
+  if (phone) {
+    return (
+      <div class="app">
+        <div class="appbar">
+          <button class="back" type="button" onClick={back}>{`‹ ${from}`}</button>
+          <h1>{title}</h1>
+        </div>
+        <div class="start">{children}{said}</div>
+        <div class="tree-bar"><div class="tree-acts">{go}</div></div>
+      </div>
+    );
+  }
+  return (
+    <>
+      <h2 class="start-head">{title}<span class="spacer" /><Sign icon="close" class="icon-act bare" label={w('act.close')} onClick={back} /></h2>
+      <div class="start start--wide">{children}{said}</div>
+      <div class="start-bar">{go}</div>
+    </>
+  );
+}
+
+/** Start in a project, the one whose + was pressed. */
+export function StartPage({ machine, from, harness, project, wide }: { machine: Machine; from: string; harness?: string; project: string; wide: boolean }) {
+  const of = usePick(project, harness);
   // Starting… in the bar's place until it runs, a second press doing nothing; why not stays here after.
   const start = async () => {
-    const s = starts[pick];
-    if (!s || working.value) return;
-    const answer = await during({ words: fill('wait.starting', { harness: s.harness }), about: s.project }, () => m.request({ type: 'start', project: s.project, harness: s.harness }));
+    if (!of.pick || working.value) return;
+    const answer = await during({ words: fill('wait.starting', { harness: of.pick.harness }), about: project }, () => m.request({ type: 'start', project, harness: of.pick!.harness }));
     if (answer?.type === 'ok' && answer.agent) swap({ name: 'agent', machine: machine.id, agent: String(answer.agent) });
   };
-  const said = failed.value;
-  const acts = (
-    <>
-      <button class="tree-act" type="button" onClick={back}>{w('act.cancel')}</button>
-      <button class="tree-act tree-act--go" type="button" onClick={() => void start()}>{w('act.start')}</button>
-    </>
-  );
   return (
-    <>
-      {!phone && <h2 class="start-head">{at ? fill('web.start.in', { project: at }) : w('start.title')}</h2>}
-      <div class={phone ? 'start' : 'start start--wide'}>
-        <p class="start-lede">{fill('web.start.runs_on', { machine: machine.name })}</p>
-        {starts.length === 0 ? (
-          <p class="start-said" role="status">{fill('web.start.none', { machine: machine.name })}</p>
-        ) : (
-          <>
-            {phone && <div class="fab7-group settings-group start-pick">{w('web.start.pick_one')}</div>}
-            <div class="start-list" role="radiogroup" aria-label={w('start.title')}>
-              {starts.map((s, i) => (
-                <button key={s.harness} type="button" role="radio" aria-checked={i === pick} class="start-option" onClick={() => setPick(i)}>
-                  <span class="start-radio" aria-hidden="true" />
-                  {s.harness}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        {said && <p class="start-said ask-hint" role="alert">{said}</p>}
-      </div>
-      {phone ? (
-        <div class="tree-bar">
-          <div class="tree-acts">{acts}</div>
-        </div>
-      ) : (
-        <div class="start-bar">{acts}</div>
-      )}
-    </>
-  );
-}
-
-/** The phone's page. */
-export function StartPage({ machine, from, harness, project }: { machine: Machine; from: string; harness?: string; project?: string }) {
-  return (
-    <div class="app">
-      <div class="appbar">
-        <button class="back" type="button" onClick={back}>{`‹ ${from}`}</button>
-        <h1>{project ? fill('web.start.in', { project }) : w('start.title')}</h1>
-      </div>
-      <StartPanel machine={machine} harness={harness} project={project} phone />
-    </div>
+    <StartFrame title={fill('web.start.in', { project })} from={from} phone={!wide} can={!!of.pick} start={() => void start()}>
+      <p class="start-lede">{w('web.start.runs_on')}</p>
+      <PickApp machine={machine} phone={!wide} label={w('start.title')} of={of} />
+    </StartFrame>
   );
 }

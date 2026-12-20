@@ -1,6 +1,6 @@
-// The team's coach (card 20.6): its pane, where the person asks it for any
-// change to the team; beside it on a desktop, under it on a phone, what went
-// wrong since its last round, the change it proposes with Drop, Test and Save, and
+// The team's coach: its conversation, where the person asks it for any change
+// to the team; beside it on a desktop, under it on a phone, what went wrong
+// since its last round, the change it proposes with Drop, Test and Save, and
 // every change it made with Undo.
 import { useState } from 'preact/hooks';
 import type { Machine } from '../api';
@@ -8,13 +8,14 @@ import * as m from '../machine';
 import { back, go } from '../nav';
 import { agentOfPane, coachOf, titleOf } from '../weave';
 import { fill, w } from '../words';
-import { Agent } from './Agent';
-import { MessageRow } from './Message';
-import { itemTitle, viewOf } from './Weave';
+import { Conversation } from './Conversation';
+import { Foot } from './Foot';
+import { Sign } from './Icon';
+import { viewOf } from './Weave';
 
 export function CoachScreen({ machine, project, weave, wide }: { machine: Machine; project: string; weave: string; wide: boolean }) {
   const view = viewOf(project, weave);
-  const c = view ? coachOf(view, itemTitle(project), Date.now()) : null;
+  const c = view ? coachOf(view, (item) => view.items?.[item]?.title ?? null, Date.now()) : null;
   const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const doing = async (key: string, act: string, id: string) => {
@@ -37,7 +38,7 @@ export function CoachScreen({ machine, project, weave, wide }: { machine: Machin
       <div class="coach-box">
         {c.wrong.length === 0 && <div class="coach-ln"><span class="coach-text faint">{w('team.nothing_wrong')}</span></div>}
         {c.wrong.map((x, i) => (
-          <button key={i} type="button" class={i === 0 && x.count !== null ? 'coach-ln coach-ln--big' : 'coach-ln'} onClick={() => x.item && go({ name: 'work', machine: machine.id, project, unit: x.item })}>
+          <button key={i} type="button" class={i === 0 && x.count !== null ? 'coach-ln coach-ln--big' : 'coach-ln'} onClick={() => x.item && go({ name: 'team_work', machine: machine.id, project, weave, item: x.item })}>
             <span class="coach-text">{x.title}<small>{x.about}</small></span>
             <span class="coach-n">{x.count ?? ''}</span>
           </button>
@@ -50,7 +51,7 @@ export function CoachScreen({ machine, project, weave, wide }: { machine: Machin
             <span>{c.proposal.line}</span>
             {c.proposal.files.length > 0 && <span class="coach-files">{c.proposal.files.join(' · ')}</span>}
             <div class="coach-acts">
-              {btn('drop', w('team.drop'), 'drop_proposal', c.proposal.id)}
+              <Sign icon="bin" label={w('team.drop')} aria-busy={busy === 'drop' || undefined} onClick={() => void doing('drop', 'drop_proposal', c.proposal!.id)} />
               {btn('test', w(c.proposal.testing ? 'team.testing_button' : 'team.test'), 'test_proposal', c.proposal.id, false, c.proposal.testing)}
               {btn('save', w('team.save'), 'accept', c.proposal.id, true)}
             </div>
@@ -64,7 +65,7 @@ export function CoachScreen({ machine, project, weave, wide }: { machine: Machin
             {c.changes.map((x) => (
               <div key={x.commit} class="coach-ln">
                 <span class={x.undone ? 'coach-text dim' : 'coach-text'}>{x.line}<small>{x.about}</small></span>
-                {!x.undone && btn(x.commit, w('team.undo'), 'undo', x.commit)}
+                {!x.undone && <Sign icon="undo" label={w('team.undo')} aria-busy={busy === x.commit || undefined} onClick={() => void doing(x.commit, 'undo', x.commit)} />}
               </div>
             ))}
           </div>
@@ -72,14 +73,12 @@ export function CoachScreen({ machine, project, weave, wide }: { machine: Machin
       )}
     </div>
   );
-  // The coach's pane, with its own message row to ask it for any change.
   const pane = (
     <div class="coach-pane">
-      <div class="making-pane">{agent && <Agent key={agent} machine={machine} agent={agent} embedded />}</div>
-      {agent && <MessageRow key={agent} agent={agent} wide={wide} />}
+      {agent && <div class="making-talk"><Conversation key={agent} agent={agent} wide={wide} name={w('team.coach_name')} /><Foot key={`${agent} foot`} agent={agent} wide={wide} coachOf={weave} /></div>}
     </div>
   );
-  // On a desktop, a sheet beside the tree: its title, its pane and what it found, and Close back to the team's page.
+  // On a desktop, a page beside the tree, its ✕ back to the team's.
   if (wide) {
     return (
       <div class="team-sheet">
@@ -90,15 +89,12 @@ export function CoachScreen({ machine, project, weave, wide }: { machine: Machin
               <span class="team-sub coach-about">{c?.about}</span>
             </div>
             {state}
+            <Sign icon="close" class="icon-act bare" label={w('team.close')} onClick={back} />
           </div>
           <div class="coach-cols">
             {pane}
             {side}
           </div>
-        </div>
-        <div class="team-sheet-foot">
-          <span class="spacer" />
-          <button type="button" class="team-btn" onClick={back}>{w('team.close')}</button>
         </div>
       </div>
     );

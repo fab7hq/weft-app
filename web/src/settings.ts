@@ -1,4 +1,4 @@
-// A machine's own settings, as it last said them (remote.md §6): what each of
+// A machine's own settings, as it last said them: what each of
 // Settings' switches shows. Nothing here is kept: the machine is asked again.
 
 /** What `settings` carries: config.get's answer for one project. */
@@ -68,10 +68,10 @@ export const KEYS: Record<'turbo' | 'login' | 'notify', string[]> = {
   notify: ['notify'],
 };
 
-/** What a Workflow setting takes. */
-export type Kind = 'act' | 'debate' | 'effort' | 'model';
+/** What one of Eval's settings takes. */
+export type Kind = 'debate' | 'effort' | 'model';
 
-/** One setting Workflow holds, which a project can also set for itself. */
+/** One of Eval's settings, which a project can also set for itself. */
 export interface Entry {
   key: string[];
   /** Its name, as the desktop's layers name it. */
@@ -88,11 +88,8 @@ export const ROLES: [string, string, string][] = [
   ['question', 'Questions', 'desktop.settings.question'],
 ];
 
-/** Every setting Workflow holds, in its order. Turbo is every project's only. */
+/** Every one of Eval's settings, in their order. Turbo is every project's only. */
 export const ENTRIES: Entry[] = [
-  { key: ['routing', 'ask'], name: 'Ask', label: 'act.ask', what: 'desktop.settings.ask_what', kind: 'act' },
-  { key: ['routing', 'eval'], name: 'Eval', label: 'act.eval', what: 'desktop.settings.eval_what', kind: 'act' },
-  { key: ['routing', 'seal'], name: 'Seal', label: 'act.seal', what: 'desktop.settings.seal_what', kind: 'act' },
   { key: ['eval', 'debate', 'harness'], name: 'Runs in', label: 'desktop.settings.runs_in', what: 'desktop.settings.runs_in_what', kind: 'debate' },
   ...ROLES.flatMap(([role, name, word]): Entry[] => [
     { key: ['eval', 'debate', role, 'model'], name: `${name} model`, label: 'desktop.settings.model', role: word, kind: 'model' },
@@ -140,11 +137,6 @@ export function modelChoices(e: JudgeEval | undefined): { models: string[]; type
   return e ? { models: e.models ?? [], typed: e.model_typed } : { models: [], typed: true };
 }
 
-/** The words for what an effort changes in the harness the judges run in. */
-export function reachKey(e: JudgeEval | undefined): string {
-  return e ? `desktop.settings.effort_reaches_${e.effort}` : 'desktop.settings.effort_reaches_unknown';
-}
-
 /** The value at `key` in a settings table, if it holds one. */
 export function at(table: Record<string, unknown> | null | undefined, key: string[]): string | undefined {
   let v: unknown = table;
@@ -156,38 +148,15 @@ export function at(table: Record<string, unknown> | null | undefined, key: strin
  * for what then applies (a key of the words table). */
 export function shownValue(e: Entry, v: string | undefined, titles: { harness: string; title: string }[]): string {
   if (v === undefined) {
-    return { act: 'desktop.settings.agent_you_are_in', debate: 'desktop.settings.where_eval_runs', effort: 'desktop.settings.own_effort', model: 'desktop.settings.own_model' }[e.kind];
+    return { debate: 'desktop.settings.where_eval_runs', effort: 'desktop.settings.own_effort', model: 'desktop.settings.own_model' }[e.kind];
   }
-  if (e.kind === 'act' || e.kind === 'debate') return titles.find((t) => t.harness === v)?.title ?? v;
+  if (e.kind === 'debate') return titles.find((t) => t.harness === v)?.title ?? v;
   return v;
 }
 
-/** What a project sets for itself, in Workflow's order. */
+/** What a project sets for itself, in their order. */
 export function differs(s: Settings | undefined): Entry[] {
   return ENTRIES.filter((e) => at(s?.project, e.key) !== undefined);
-}
-
-type Rule = Record<string, unknown> & { id: string };
-
-/** A rule's field set (or taken out with null) in the list that holds the
- * layer's rules; a rule's id and nothing else is taken out; null when the
- * list is empty. A rule of the person's own gets what RingFrame needs. */
-export function withRule(list: unknown, id: string, field: string | null, value: unknown): Rule[] | null {
-  const rules: Rule[] = Array.isArray(list) ? list.map((r) => ({ ...(r as Rule) })) : [];
-  let at = rules.findIndex((r) => r.id === id);
-  if (field === null) {
-    if (at >= 0) rules.splice(at, 1);
-  } else {
-    if (at < 0) at = rules.push({ id }) - 1;
-    if (value === null) delete rules[at][field];
-    else rules[at][field] = value;
-    if (id.startsWith('own.')) {
-      rules[at].applies_to ??= ['implement'];
-      rules[at].tier ??= 'situational';
-    }
-    if (Object.keys(rules[at]).length === 1) rules.splice(at, 1);
-  }
-  return rules.length ? rules : null;
 }
 
 /** What judges must not do, a line added (`+`) or one taken out by its place;
@@ -198,21 +167,6 @@ export function withDeny(list: unknown, which: '+' | number, value: string | nul
   else if (typeof which === 'number') lines.splice(which, 1);
   return lines;
 }
-
-/** A practice's id as words: `autonomous-trading` is "Autonomous trading". */
-export function domainName(id: string): string {
-  const words = id.replace(/-/g, ' ');
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-/** The practices turned on beside the base one, in the order RingFrame lists
- * them: each whose catalog the layer's deltas set to something. */
-export function practicesOn(domains: { domain: string; base: boolean }[], deltas: Record<string, unknown> | undefined): string[] {
-  return domains.filter((d) => !d.base && Boolean(deltas?.[`practices/${d.domain}`])).map((d) => d.domain);
-}
-
-/** Whether a catalog is a practice's, whose rules carry a tier, tasks and concerns, rather than a harness's. */
-export const isPractice = (catalog: string) => catalog.startsWith('practices/');
 
 /** Whether this project records each Seal as a Git note: its own setting, never every project's. */
 export function gitNoteOn(s: Settings | undefined): boolean {

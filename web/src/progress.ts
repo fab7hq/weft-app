@@ -1,4 +1,4 @@
-// A running Eval as a picture (17.6, 6.7): one ring with an arc per read, each
+// A running Eval as a picture: one ring with an arc per read, each
 // in, under way or still to come, and its steps in quiet text, as the machine
 // says them.
 

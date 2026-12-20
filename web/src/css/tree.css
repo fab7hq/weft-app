@@ -2,30 +2,20 @@
 /* The cards draw in Sora alone, so a symbol (▾ ● ✓ ✗ ⚠ ⚡) comes from the
    browser's own fallback, not the system UI font, and text is not thinned. */
 .tree { flex: 1; overflow: auto; padding: 0; }
-.tree--bare { flex: none; }
 .tree-side { flex: 0 0 341px; width: 341px; box-sizing: border-box; border-right: 1px solid var(--fab7-line); display: flex; flex-direction: column; min-height: 0; }
 .tree-row { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; box-sizing: border-box; border-bottom: 1px solid var(--fab7-line); cursor: pointer; }
-.tree-row--harness { padding-left: 32px; }
 .tree-row[aria-selected="true"] { background: var(--fab7-selected); box-shadow: inset 3px 0 0 var(--fab7-accent); }
 .tree-fold { font-family: inherit; font-size: 12px; line-height: normal; color: var(--fab7-muted); background: none; border: 0; padding: 0; cursor: pointer; }
 .tree-name { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-row--project .tree-name { font-weight: 600; }
 .tree-plus { flex: none; padding: 2px 7px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-muted); font: 400 13px var(--font-mono); cursor: pointer; border-radius: var(--weft-radius-control); }
 .tree-plus:hover { color: var(--fab7-accent); }
-.tree-name--off { color: var(--fab7-muted); }
 .tree-aside { font: 400 11px var(--font-mono); color: var(--fab7-muted); white-space: nowrap; }
 .tree-aside.needs { color: var(--fab7-amber-text); }
 .tree-more { font: 600 16px var(--font-sans); color: var(--fab7-faint); background: none; border: 0; padding: 0 0 0 10px; margin-left: -10px; min-height: 44px; cursor: pointer; }
-/* The empty tree (M2.1, D2.1) and a harness not set up (M2.3, D2.3), under the tree's 8 px. */
-.tree-empty { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 32px 20px 0; box-sizing: border-box; }
-.tree-side .tree-empty { gap: 6px; padding: 28px 20px 0; }
-.tree-empty p { margin: 0; align-self: stretch; }
-.tree-empty-said { font-size: 15px; color: var(--fab7-muted); }
-.tree-empty-why { font-size: 15px; color: var(--fab7-amber-text); }
-.tree-empty-line { font-size: 13px; color: var(--fab7-muted); }
-.tree-empty-line--faint { color: var(--fab7-faint); }
+/* The empty tree and a harness not set up, under the tree's 8 px. */
 .tree-next { margin: 0; padding: 16px 20px; font-size: 13px; color: var(--fab7-muted); }
-/* RingFrame not set up here (M2.4, D2.4): a glyph, what, and how, per line. */
+/* RingFrame not set up here: a glyph, what, and how, per line. */
 .checklist { display: flex; flex-direction: column; gap: 4px; padding: 4px 16px 12px 32px; }
 .checklist-said { margin: 0; padding-bottom: 4px; font-size: 13px; color: var(--fab7-muted); }
 .checklist-said--last { padding: 4px 0 0; }
@@ -34,7 +24,7 @@
 .checklist-mark { flex: none; width: 14px; color: var(--fab7-muted); }
 .checklist-what { flex: none; width: 160px; color: var(--fab7-text); }
 .checklist-how { font: 12px var(--font-mono); color: var(--fab7-muted); }
-/* A folder being prepared (M2.6, D2.6): in the checklist's place, the dot and its words in the accent. */
+/* A folder being prepared: in the checklist's place, the dot and its words in the accent. */
 .tree-preparing { display: flex; align-items: center; gap: 8px; padding: 10px 16px 10px 32px; font-size: 14px; color: var(--fab7-accent); }
 .tree-side .tree-preparing { padding: 8px 16px 8px 32px; font-size: 13px; }
 .tree-bar { flex: none; background: var(--fab7-panel); border-top: 1px solid var(--fab7-line); }
@@ -48,17 +38,13 @@
 .tree-act[aria-busy="true"] { position: relative; overflow: hidden; pointer-events: none; }
 .tree-act[aria-busy="true"]::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent); transform: translateX(-100%); animation: working 1s ease-in-out infinite; }
 @keyframes working { to { transform: translateX(100%); } }
-/* Room from the browser window's rounded bottom corners. */
-.tree-bar--wide .tree-acts { height: 56px; box-sizing: border-box; padding: 0 20px; }
-.tree-bar--wide .tree-act { flex: none; padding: 7px 18px; border: 1px solid var(--fab7-line); font-size: 13px; }
-/* The why above the acts: one panel with them on a phone (M10.1), a line between them on a desktop (D10.1). */
+/* The why above the acts: one panel with them on a phone, a line between them on a desktop. */
 .tree-bar .tree-said { border-bottom: 0; }
-.tree-bar--wide .tree-said { padding: 8px 20px; border-bottom: 1px solid var(--fab7-line); }
 .tree-act.tree-act--go { border: 1px solid var(--fab7-accent); background: var(--fab7-button); color: var(--fab7-on-button); }
 .tree-act.tree-act--warn { border: 1px solid var(--fab7-amber); background: var(--fab7-amber-bg); color: var(--fab7-amber-text); }
 .tree-act--start { flex: none; border: 1px solid var(--fab7-line); }
 .woven { flex: 1; display: flex; flex-direction: column; gap: 16px; align-items: center; justify-content: center; background-color: var(--fab7-void); }
-.woven-said { margin: 0; font-size: 13px; color: var(--fab7-muted); }
+.woven-said { max-width: 300px; margin: 0; text-align: center; font-size: 13px; color: var(--fab7-muted); }
 .woven-mark { display: block; height: 60px; width: auto; }
 .tree-skeleton { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; }
 .tree-side .tree-skeleton { gap: 0; padding: 8px 0; }
@@ -71,7 +57,7 @@
    of work. */
 .tree-section { display: flex; align-items: center; height: 24px; box-sizing: border-box; padding: 0 16px 0 32px; background: var(--fab7-panel); border-bottom: 1px solid var(--fab7-line); }
 .tree-section-name { flex: 1; min-width: 0; font: 600 11px var(--font-mono); letter-spacing: 0.08em; color: var(--fab7-faint); }
-/* An agent's row is two lines (card 11.12): its name, then its harness, state and time. */
+/* An agent's row is two lines: its name, then its harness, state and time. */
 .tree-row--agent { height: auto; min-height: 52px; align-items: flex-start; padding: 8px 16px 8px 32px; gap: 8px; }
 .tree-row--agent .agent-dot { line-height: 18px; }
 .tree-row--agent .tree-more { display: flex; align-items: flex-start; line-height: 18px; }
@@ -91,11 +77,7 @@
 .tree-row--earlier { height: 36px; padding-left: 32px; }
 .tree-row--earlier .tree-name { font-size: 12px; color: var(--fab7-accent); }
 /* Under the shown earlier sessions: Show 50 more, and how many are shown of all. */
-.tree-row--show-more { height: 44px; padding-left: 48px; }
-.tree-row--show-more .tree-name { color: var(--fab7-accent); }
 
-.tree-row--past { padding-left: 48px; }
-.tree-row--work { height: 36px; padding-left: 32px; }
 .work-line { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 4px; overflow: hidden; white-space: nowrap; }
 .work-title { min-width: 0; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
 .tree-row[aria-selected="true"] .work-title { font-weight: 600; }
@@ -105,8 +87,7 @@
 .work-status.needs { color: var(--fab7-amber-text); }
 .blue, .work-status.blue { color: var(--fab7-accent); }
 .faint, .work-status.faint { color: var(--fab7-faint); }
-.tree-selected { font-size: 12px; color: var(--fab7-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* The search (M11.8, D11.8): a pill above the tree, blue once it holds text. */
+/* The search: a pill above the tree, blue once it holds text. */
 .tree-search { flex: none; display: flex; align-items: center; gap: 8px; height: 38px; box-sizing: border-box; padding: 0 16px; border-bottom: 1px solid var(--fab7-line); background: var(--fab7-panel); }
 .tree-search:focus-within, .tree-search--on { border-bottom-color: var(--fab7-accent); }
 .tree-glass { font: 400 13px var(--font-mono); color: var(--fab7-muted); }
@@ -119,27 +100,19 @@
 .tree-side .tree-section-name { font-size: 10px; }
 .tree-side .agent-dot { width: 10px; }
 .tree-side .tree-row--earlier { height: 36px; }
-.tree-side .tree-row--show-more { height: 32px; }
-.tree-side .tree-row--show-more .tree-name { font-size: 12px; }
 .tree-side .work-title { font-size: 13px; }
-/* A project reopened after Weft on the machine ended uncleanly (M13.5). */
+/* A project reopened after Weft on the machine ended uncleanly. */
 .reopened { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 16px 12px 32px; background: var(--fab7-surface); border-bottom: 1px solid var(--fab7-line); }
 .reopened-notice { margin: 0; font-size: 13px; line-height: 19px; color: var(--fab7-text); }
 .reopened-dismiss { padding: 7px 14px; font-size: 13px; }
 
-/* Done (17.18): the sealed units in the tree's place. */
+/* Done: the sealed units in the tree's place. */
 .done-head { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--fab7-line); }
 .done-back { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--fab7-accent); cursor: pointer; }
 .done-title { font-weight: 600; }
 .done-count { font: 400 11px var(--font-mono); color: var(--fab7-faint); }
 .done-row { height: auto; min-height: 44px; padding: 7px 16px 7px 32px; }
 .done-row .tree-more { min-height: 0; }
-/* On a phone, Done is its own page (M17.18): its head in the bar's place, the rows from the edge. */
-.done-page .done { flex: 1; min-height: 0; overflow-y: auto; }
-.done-page .done-head { height: 48px; flex: none; }
-.done-page .done-back { font-size: 15px; }
-.done-page .done-title { font-size: 17px; }
-.done-page .done-row { padding-left: 16px; }
 /* On a desktop the date stands by the title. */
 .done-row:has(> .agent-at:last-child) { align-items: flex-start; }
 .done-row > .agent-at:last-child { margin-top: 3px; }
@@ -147,11 +120,7 @@
 .done-said { font: 400 11px var(--font-mono); color: var(--fab7-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .done-said .good { color: var(--fab7-teal); }
 .done-said .needs { color: var(--fab7-amber-text); }
-/* A unit of work (card 11.10): its line, and while Asks are unsealed, how many since its last Seal. */
-.work-lines { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.work-first { display: flex; align-items: center; gap: 10px; min-width: 0; line-height: 18px; }
-/* Two lines take the height they need; a one-line row keeps its own. */
-.tree-row--work:has(.work-since) { height: auto; padding-top: 8px; padding-bottom: 8px; }
-/* Its › keeps the row's whole height to tap, and adds none. */
-.tree-row--work:has(.work-since) .tree-more { min-height: 0; align-self: stretch; margin-top: -8px; margin-bottom: -8px; }
-.work-since { font: 400 11px/15px var(--font-mono); color: var(--fab7-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.done-page .done-head { height: 48px; flex: none; }
+.done-page .done-back { font-size: 15px; }
+.done-page .done-title { font-size: 17px; }
+.done-page .done-row { padding-left: 16px; }

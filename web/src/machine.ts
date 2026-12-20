@@ -1,19 +1,20 @@
-// One machine, reached through its tunnel (web-app.md §5, remote.md §6): the
+// One machine, reached through its tunnel: the
 // socket, pairing, reconnecting with a backoff, the ping, and what the
 // machine says. The app holds no workflow rule: states, counts and pendings
 // are the machine's words.
+import type { Told } from './session';
+export type { Told };
 import type { Settings } from './settings';
-import { withPending } from './reads';
 import type { Finding, Fix } from './skip';
 import type { Decisions } from './decisions';
 import { w } from './words';
-import { computed, signal } from '@preact/signals';
+import { signal } from '@preact/signals';
 import * as api from './api';
 import { apart } from './judges';
-import { jobs } from './jobs';
+import { jobs, notToldAgain, welcomed as welcomedAgain } from './jobs';
 import * as store from './store';
-import { OPENING_TOLD_WITHIN, heardJobs, heardProgress, notToldAgain, save, welcomedAgain } from './waits';
-import { teamsAsking, withWeave } from './weave';
+import { TOLD_WITHIN, heardJobs, heardProgress, save } from './waits';
+import { withWeave } from './weave';
 
 export interface Agent {
   agent: string;
@@ -24,32 +25,13 @@ export interface Agent {
   /** The agent still runs: `ended` is then its turn, not the agent. */
   running: boolean;
   since: number;
-  /** The person read its current wait; a new wait is unread. */
-  read?: boolean;
-  /** Once its turn has really ended, the act its session's latest work needs next. */
-  next?: 'eval' | 'seal' | null;
   /** The Eval it judges, for a judge the machine started. */
   judge?: string | null;
   /** While Weft opens its pane: the steps, since when, and whether its agent never took what Weft typed. */
   opening?: { steps: import('./jobs').Step[]; since: number; stuck: boolean } | null;
 }
 
-/** Why an act cannot run: a words key, and the harness and work it names. */
-export interface Why {
-  key: string;
-  harness?: string;
-  title?: string;
-}
-
-/** An Ask as a round lists it: its title and harness; ASKED or ASKING only under Open. */
-export interface Ask {
-  unit: string;
-  title: string;
-  harness: string;
-  word?: 'asked' | 'asking';
-}
-
-/** One session weftd holds, as AGENTS lists it (remote.md §6), whichever program runs it. */
+/** One session weftd holds, as AGENTS lists it, whichever program runs it. */
 export interface Session {
   /** Empty for a running agent whose harness has named no session yet. */
   session: string;
@@ -61,12 +43,13 @@ export interface Session {
   asked?: boolean;
   /** Its latest Ask's title; null reads "no Ask yet". */
   title: string | null;
+  started: number;
   at: number;
+  /** Whether its app can go on with it. */
+  resumable: boolean;
   asks: number;
   /** The tab that holds it, while a Weft pane does. */
   agent: string | null;
-  /** Why an Ask cannot go to it, else null. */
-  ask: Why | null;
 }
 
 /** An Eval's report, as counts: what it found, what it could not settle, what the agent declared, what goes against a decision. */
@@ -85,22 +68,6 @@ export type Status =
   | { state: 'evaluated'; report: Report }
   | { state: 'sealed'; decision: string };
 
-/** A unit of work: its root Ask's title and harness, and one status. */
-export interface WorkRow {
-  /** Its root Ask. */
-  unit: string;
-  title: string;
-  harness: string;
-  status: Status;
-  asks: number;
-  /** Its Asks no Seal has closed: the Asks since its last Seal. */
-  open: number;
-  /** Why Eval cannot run on it, else null. */
-  eval: Why | null;
-  /** Why Seal cannot run on it, else null. */
-  seal: Why | null;
-}
-
 /** What a project still needs before RingFrame is set up in it; null where nothing could say. */
 export interface Needs {
   ringframe: boolean;
@@ -111,19 +78,15 @@ export interface Needs {
 /** One project of the tree, as weft_core::tree built it on the machine. */
 export interface Project {
   project: string;
-  open: number;
   needs: number;
-  ask: Why | null;
   /** Null when RingFrame is set up there. */
   setup: Needs | null;
   /** Agents started here from now on run in turbo mode (the header's ⚡ turbo). */
   turbo?: boolean;
-  /** When Weft on the machine reopened it after ending uncleanly (M13.5), until someone acts in it. */
+  /** When Weft on the machine reopened it after ending uncleanly, until someone acts in it. */
   reopened?: number | null;
   /** AGENTS: every running session, then the last 3 ended; `earlier` counts the rest. */
   agents: { running: number; ended: number; rows: Session[]; earlier: number };
-  /** WORK: a row per unit of work, open ones first, then the newest sealed; `earlier` counts the sealed past those. */
-  work: { units: WorkRow[]; earlier: number };
 }
 
 /** A harness a project can start. */
@@ -131,6 +94,8 @@ export interface Start {
   project: string;
   harness: string;
   title: string;
+  /** What a person types for the app's own review, when it has one. */
+  review?: string | null;
 }
 
 export interface Pending {
@@ -141,17 +106,6 @@ export interface Pending {
   text: string;
   /** Its yes button, when not Send. */
   go?: import('./bar').Go | null;
-  /** An Eval's: what it will read. */
-  reads?: import('./reads').Reads | null;
-}
-
-export interface Frame {
-  agent: string;
-  seq: number;
-  full: boolean;
-  rows: number;
-  cols: number;
-  bytes: string;
 }
 
 export type Link = 'connecting' | 'asking' | 'connected' | 'reconnecting' | 'refused';
@@ -162,9 +116,11 @@ export const link = signal<Link>('connecting');
 /** The open machine has welcomed this device since it was opened: there is a tree to show. */
 export const welcomed = signal(false);
 export const refusal = signal<string | null>(null);
-/** The machine has not answered for a while (M13.1): the page says what it waits for. */
+/** The machine has not answered for a while: the page says what it waits for. */
 export const unreachable = signal(false);
-/** A newer Weft installed on the machine, waiting for no agent to run (M13.6). */
+/** When the machine was last heard from. */
+export const heardAt = signal(0);
+/** A newer Weft installed on the machine, waiting for no agent to run. */
 export const update = signal<string | null>(null);
 export const agents = signal<Agent[]>([]);
 /** The judges the machine started for its Evals, which are no agents. */
@@ -173,36 +129,25 @@ export const tree = signal<Project[]>([]);
 export const harnesses = signal<Start[]>([]);
 export const pendings = signal<Pending[]>([]);
 export const vapid = signal<string | null>(null);
-/** Who has the keys of each agent this device drove: `you` or `mac`. */
-export const control = signal<Record<string, 'you' | 'mac'>>({});
+/** Each agent's session, as the machine last told it. */
+export const sessions = signal<Record<string, Told>>({});
 /** Answers to requests, by req. */
 const waiting = new Map<number, (m: Record<string, unknown>) => void>();
-/** The agents whose screens this device watches, one to each of its panes,
- * each with the size this device would draw it at (the machine gives it when
- * nobody is at the Mac, remote.md §9) and who hears its frames. */
-const watching = new Map<string, { size: { rows: number; cols: number } | null; frames: (f: Frame) => void }>();
-/** The most agents the machine shows a device at once: `welcome`'s `panes`;
- * a machine that says only `split` shows two, one that says neither, one. */
+/** The most agents the machine shows a device at once: `welcome`'s `panes`. */
 export const panes = signal(1);
 /** Pendings answered elsewhere, for a sheet that was showing one. */
 export const resolved = signal<{ id: string; yes: boolean } | null>(null);
 
 /** The machine this device has open. */
 export const current = signal<api.Machine | null>(null);
-/** Each open project's settings on this machine, as it last said (remote.md §6). */
+/** Each open project's settings on this machine, as it last said. */
 export const settings = signal<Record<string, Settings>>({});
 /** Each open project's files an Eval should skip, as the machine's read check last found them. */
 export const skips = signal<Record<string, Finding[]>>({});
-/** Each open project's teams, as the machine last said each one's view (remote.md §6 Teams). */
+/** Each open project's teams, as the machine last said each one's view. */
 export const weaves = signal<Record<string, Record<string, any>[]>>({});
-
-/** What waits for the person and they have not read: each agent asking, and each staged step and card of a team. */
-export const needsYou = computed(
-  () => agents.value.filter((a) => a.turn === 'waiting' && a.running && a.read !== true).length + teamsAsking(weaves.value).reduce((n, t) => n + t.n, 0),
-);
-
-/** The remote protocol's version this page speaks (remote.md §6). */
-export const VERSION = 2;
+/** The remote protocol's version this page speaks. */
+export const VERSION = 3;
 
 /** The refusals a machine gives, by the words key that says each. */
 const REFUSED = ['denied', 'expired', 'not_owner', 'busy'];
@@ -210,7 +155,7 @@ const REFUSED = ['denied', 'expired', 'not_owner', 'busy'];
 const OPEN_WITHIN = 10_000;
 /** The longest wait between tries, so a machine back is reached within it. */
 const LONGEST_WAIT = 10;
-/** Not answering for this long, the page says it waits, and since when it was heard (M13.1). */
+/** Not answering for this long, the page says it waits, and since when it was heard. */
 const UNREACHABLE_AFTER = 10_000;
 
 let socket: WebSocket | null = null;
@@ -263,13 +208,13 @@ export function close(): void {
   jobs.value = {};
 }
 
-/** Not reached yet: after a while the page says it is waiting (M13.1). */
+/** Not reached yet: after a while the page says it is waiting. */
 function waiting_(): void {
   if (unreachableTimer !== undefined) return;
   unreachableTimer = window.setTimeout(() => (unreachable.value = true), UNREACHABLE_AFTER);
 }
 
-/** Try again now, after a refusal the person dealt with (M13.2, M13.4). */
+/** Try again now, after a refusal the person dealt with. */
 export function again(): void {
   const m = machine;
   if (!m) return;
@@ -328,15 +273,16 @@ async function greet(s: WebSocket, m: api.Machine, kept: store.Kept): Promise<vo
 }
 
 function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void {
+  if (link.value === 'connected') heardAt.value = Date.now();
   switch (msg.type) {
     case 'welcome': {
       // A machine that started again knows none of what this device holds.
       if (epoch !== msg.epoch) {
         epoch = String(msg.epoch);
-        control.value = {};
       }
       ({ agents: agents.value, judges: judges.value } = apart((msg.agents as Agent[]) ?? []));
       tree.value = (msg.tree as Project[]) ?? [];
+      sessions.value = Object.fromEntries(((msg.sessions as ({ agent: string } & Told)[]) ?? []).map((t) => [t.agent, t]));
       harnesses.value = (msg.harnesses as Start[]) ?? [];
       pendings.value = (msg.pendings as Pending[]) ?? [];
       // Each open project's are said again after it.
@@ -344,7 +290,7 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       weaves.value = {};
       vapid.value = (msg.vapid as string | null) ?? null;
       update.value = (msg.update as { version?: string } | null)?.version ?? null;
-      panes.value = typeof msg.panes === 'number' ? msg.panes : msg.split === true ? 2 : 1;
+      panes.value = typeof msg.panes === 'number' ? msg.panes : 1;
       link.value = 'connected';
       welcomed.value = true;
       refusal.value = null;
@@ -355,12 +301,11 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       clearInterval(pinger);
       pinger = window.setInterval(() => ping(s), 20_000);
       void store.get<store.Kept>('macs', m.id).then((k) => store.set('macs', m.id, { ...k, address: reached ?? undefined }));
-      if (watching.size) sendWatch();
       sendSeen();
       // What the machine is doing is said again after a welcome; what is not said by then has ended.
       welcomedAgain();
       clearTimeout(toldAgain);
-      toldAgain = window.setTimeout(notToldAgain, OPENING_TOLD_WITHIN);
+      toldAgain = window.setTimeout(notToldAgain, TOLD_WITHIN);
       break;
     }
     case 'asking':
@@ -378,8 +323,8 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
         // Removed on the machine, or never allowed: ask to be allowed again.
         void store.get<store.Kept>('macs', m.id).then((k) => store.set('macs', m.id, { ...k, token: undefined }));
       } else {
-        // A version or a sign-in refusal says what to do (M13.2–M13.4); the
-        // rest are the person's answers to a pair (M8.2–M8.4).
+        // A version or a sign-in refusal says what to do; the
+        // rest are the person's answers to a pair.
         const code = String(msg.code);
         refusal.value =
           code === 'version' ? (msg.newer === 'machine' ? 'web.refused.reload' : 'web.refused.update')
@@ -393,6 +338,9 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       break;
     case 'agents':
       ({ agents: agents.value, judges: judges.value } = apart(msg.agents as Agent[]));
+      break;
+    case 'session':
+      heardSession(String(msg.agent), msg as unknown as Told);
       break;
     case 'tree':
       tree.value = msg.tree as Project[];
@@ -410,7 +358,7 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       settings.value = { ...settings.value, [String(msg.project)]: msg.settings as Settings };
       break;
     case 'pending':
-      pendings.value = withPending(pendings.value, msg as unknown as Pending);
+      pendings.value = [...pendings.value.filter((p) => p.id !== msg.id), msg as unknown as Pending];
       break;
     case 'weaves':
       weaves.value = { ...weaves.value, [String(msg.project)]: (msg.weaves as Record<string, any>[]) ?? [] };
@@ -428,12 +376,6 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       pendings.value = pendings.value.filter((p) => p.id !== msg.id);
       resolved.value = { id: String(msg.id), yes: Boolean(msg.yes) };
       break;
-    case 'control':
-      control.value = { ...control.value, [String(msg.agent)]: msg.by as 'you' | 'mac' };
-      break;
-    case 'screen':
-      watching.get(String(msg.agent))?.frames(msg as unknown as Frame);
-      break;
     case 'conversation':
       for (const heard of hearing) heard(msg);
       break;
@@ -448,6 +390,24 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       break;
     }
   }
+}
+
+/** An agent's session as it stands now; one closed is gone. */
+function heardSession(agent: string, told: Told): void {
+  const { [agent]: _, ...others } = sessions.value;
+  sessions.value = told.session.runs === 'closed' ? others : { ...others, [agent]: told };
+}
+
+/** What the person does to one agent's session; its answer, or why not, said by whom asked. */
+export async function onSession(agent: string, verb: Record<string, unknown>): Promise<{ answer: Record<string, any> } | { why: string }> {
+  return answered(await request({ type: 'session', agent, verb }));
+}
+
+/** A machine's answer: what it gave, or why not. */
+export function answered(r: Record<string, unknown> | null): { answer: Record<string, any> } | { why: string } {
+  if (!r) return { why: w('web.why.not_connected') };
+  if (r.type !== 'ok') return { why: String(r.message ?? r.code ?? '') };
+  return { answer: (r.answer as Record<string, any>) ?? {} };
 }
 
 function ping(s: WebSocket): void {
@@ -478,7 +438,7 @@ function later(): void {
     if (!m || machine !== m) return;
     try {
       const fresh = (await api.machines()).find((x) => x.id === m.id);
-      // When the service last heard from it, for the page that waits (M13.1).
+      // When the service last heard from it, for the page that waits.
       if (fresh && machine === m) current.value = fresh;
       if (fresh?.address) {
         machine = fresh;
@@ -532,9 +492,8 @@ export async function askSettings(project: string): Promise<void> {
 /** What Settings reads of RingFrame through the machine: its `rules`, a
  * `preview` (`<host>|<route>|<task>`) or a harness's `profile`; or, when
  * RingFrame would not say, `refused` with its reason. */
-export async function readSettings(project: string, what: 'rules' | 'preview' | 'profile' | 'harnesses' | 'ask', unit: string, agent?: string): Promise<unknown> {
-  // An Ask sheet names the agent it goes to: the plans of the folder it works in.
-  const r = await request({ type: 'settings', project, what, unit, ...(agent ? { agent } : {}) });
+export async function readSettings(project: string, what: 'rules' | 'preview' | 'profile' | 'harnesses', unit: string): Promise<unknown> {
+  const r = await request({ type: 'settings', project, what, unit });
   if (r?.type === 'error') return { refused: String(r.message ?? r.code) };
   return r?.type === 'ok' ? (r.settings as Record<string, unknown>) : null;
 }
@@ -578,10 +537,7 @@ function skipAnswered(project: string, r: Record<string, unknown> | null): strin
 
 /** A team's verb, as the person's (start, stop, check, test, new, save, fix): the machine's answer, or why not. */
 export async function weaveVerb(project: string, verb: Record<string, unknown>): Promise<{ answer: Record<string, any> } | { why: string }> {
-  const r = await request({ type: 'weave', project, verb });
-  if (!r) return { why: w('web.why.not_connected') };
-  if (r.type !== 'ok') return { why: String(r.message ?? r.code ?? '') };
-  return { answer: (r.answer as Record<string, any>) ?? {} };
+  return answered(await request({ type: 'weave', project, verb }));
 }
 
 /** The person's answer to a team's card or staged step: null once taken, else why not. */
@@ -591,23 +547,7 @@ export async function weaveAct(project: string, act: string, id: string, text?: 
   return r.type === 'ok' ? null : String(r.message ?? r.code ?? '');
 }
 
-/** Mark an agent's wait read; why not, else null. */
-export async function noticeRead(agent: string): Promise<string | null> {
-  const r = await request({ type: 'act', act: 'notice.read', agent });
-  if (!r) return w('web.why.not_connected');
-  return r.type === 'ok' ? null : String(r.message ?? r.code ?? '');
-}
-
-/** Mark everything the bell lists read: every agent's wait and every team's notice, in each open project. */
-export async function readAll(): Promise<string | null> {
-  const answers = await Promise.all(tree.value.map((p) => request({ type: 'act', act: 'notice.read_all', project: p.project })));
-  const r = answers.find((a) => !a || a.type !== 'ok');
-  if (r === undefined) return null;
-  if (!r) return w('web.why.not_connected');
-  return String(r.message ?? r.code ?? '');
-}
-
-/** Who hears what a followed agent's conversation adds (remote.md §6d). */
+/** Who hears what a followed agent's conversation adds. */
 const hearing = new Set<(msg: Record<string, unknown>) => void>();
 
 /** Hear `conversation` messages until the returned function is called. */
@@ -635,27 +575,16 @@ function sendFollow(): void {
   send(first ? { type: 'follow', ...first, ...(also.length > 0 && { also }) } : { type: 'follow', agent: null });
 }
 
-/** Watch an agent's screen, beside those already watched in the other panes. */
-export function watch(agent: string, frames: (f: Frame) => void, size: { rows: number; cols: number } | null = null): void {
-  watching.set(agent, { size, frames });
-  sendWatch();
-}
-
-/** Watch this agent's screen no more. */
-export function unwatch(agent: string): void {
-  if (watching.delete(agent)) sendWatch();
-}
-
-function sendWatch(): void {
-  const [first, ...rest] = [...watching].map(([agent, w]) => ({ agent, ...w.size }));
-  // One beside it is sent as one, as a machine that shows two reads it.
-  const also = rest.length === 1 ? rest[0] : rest.length ? rest : null;
-  send({ type: 'watch', ...(first ?? { agent: null }), ...(also && { also }) });
+/** The agent in front on this device, whose waits it needs no notification of. */
+let front: string | null = null;
+export function inFront(agent: string | null): void {
+  if (front === agent) return;
+  front = agent;
   sendSeen();
 }
 
 function sendSeen(): void {
-  send({ type: 'seen', foreground: document.visibilityState === 'visible', agent: watching.keys().next().value ?? null });
+  send({ type: 'seen', foreground: document.visibilityState === 'visible', agent: front });
 }
 
 // Hidden: say so, and close after 30 seconds; shown: reconnect, or look at

@@ -1,57 +1,23 @@
-// An agent's two views (ADR-0031; M12.1–M12.4, D12.1–D12.3): Terminal, its
-// screen, and Conversation, only the person's messages and the agent's
-// replies, read from the harness's own transcript while shown and kept
-// nowhere. The choice is this device's, the last one made.
-import { signal } from '@preact/signals';
+// An agent's conversation: the person's messages and its replies, read from
+// its app's own transcript while shown and kept nowhere, with what else
+// happened in it: requests answered, Evals done, messages on their way, what
+// stopped, and what it asks now.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import * as m from '../machine';
-import { clock } from '../bar';
+import { clockHere } from '../bar';
 import { Markdown } from './Markdown';
-import { Held, type Item, type Laid, type Place, type Row, type Step, gone, placeOf, rows, scrollFor, spans } from '../conversation';
+import { Held, type Item, type Laid, type Place, type Row, type Step, amid, gone, placeOf, rows, scrollFor, spans } from '../conversation';
+import type { AgentSession } from '../session';
+import { remaining, talkOf } from '../talks';
 import { fill, w } from '../words';
 import { readOf } from '../waits';
 import { go } from '../nav';
 import { GLYPH, nameOf, sizeWord, type Ref } from '../viewer/kinds';
+import { Request } from './Request';
 import { Coming, ReadFailed } from './Wait';
-
-type View = 'terminal' | 'conversation';
-
-/** Where the choice is kept: in this browser only. */
-const VIEW = 'weft.view';
 
 /** Where each agent's conversation was left on this device, while the page is open. */
 const places = new Map<string, Place>();
-
-/** The view an agent opens in on this device. */
-export const view = signal<View>(((): View => {
-  try {
-    return localStorage.getItem(VIEW) === 'conversation' ? 'conversation' : 'terminal';
-  } catch {
-    return 'terminal';
-  }
-})());
-
-export function choose(v: View): void {
-  view.value = v;
-  try {
-    localStorage.setItem(VIEW, v);
-  } catch {
-    // Not kept: Terminal opens next time.
-  }
-}
-
-/** Terminal | Conversation: full width under the header on a phone, beside the layout button on a desktop. */
-export function ViewSwitch({ wide }: { wide: boolean }) {
-  return (
-    <div class={wide ? 'view-switch view-switch--wide' : 'view-switch'} role="tablist" aria-label={`${w('web.view.terminal')} | ${w('web.view.conversation')}`}>
-      {(['terminal', 'conversation'] as const).map((v) => (
-        <button key={v} type="button" role="tab" class="view-seg" aria-selected={view.value === v} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(v)}>
-          {w(`web.view.${v}`)}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /** A message's words, its code spans in mono. */
 function Said({ text }: { text: string }) {
@@ -120,25 +86,26 @@ function Steps({ id, steps, wide }: { id: string; steps: Step[]; wide: boolean }
   );
 }
 
-function Message({ row, agent, harness, waiting }: { row: Extract<Row, { kind: 'person' | 'agent' }>; agent: string; harness: string; waiting: boolean }) {
-  const at = row.at === null ? null : clock(row.at);
-  if (row.kind === 'person') {
-    return (
-      <div class="convo-you" data-row={row.id}>
-        <div class="convo-who">
-          <span class="convo-you-name">{w('word.you')}</span>
-          {at && <span class="convo-time">{at}</span>}
-        </div>
-        <div class="convo-text"><Said text={row.text} /></div>
+/** A message of the person's; `beside`, its time, or that it is on its way. */
+function Yours({ id, text, beside }: { id?: string; text: string; beside: string | null }) {
+  return (
+    <div class="convo-you" data-row={id}>
+      <div class="convo-who">
+        <span class="convo-you-name">{w('word.you')}</span>
+        {beside && <span class="convo-time">{beside}</span>}
       </div>
-    );
-  }
-  // The last thing the agent said leads with its state: the square while it waits for you.
+      <div class="convo-text"><Said text={text} /></div>
+    </div>
+  );
+}
+
+/** The last thing an agent that works said leads with the circle that says so. */
+function Theirs({ row, agent, harness, works }: { row: Extract<Row, { kind: 'agent' }>; agent: string; harness: string; works: boolean }) {
   return (
     <div class="convo-agent" data-row={row.id}>
       <div class="convo-who">
-        <span class={waiting ? 'convo-name needs' : 'convo-name good'}>{`${waiting ? '■' : '●'} ${harness}`}</span>
-        {at && <span class="convo-time">{at}</span>}
+        <span class={works ? 'convo-name good' : 'convo-name'}>{works ? `● ${harness}` : harness}</span>
+        {row.at !== null && <span class="convo-time">{clockHere(row.at)}</span>}
       </div>
       <div class="convo-text convo-md"><Markdown text={row.text} /></div>
       {row.refs && <Files agent={agent} refs={row.refs} />}
@@ -146,17 +113,49 @@ function Message({ row, agent, harness, waiting }: { row: Extract<Row, { kind: '
   );
 }
 
-/** How far down the chat is, for a phone's scroll bar (M3.14): the thumb's top and height, in parts of the bar. */
+/** What ended before the turn did, or a turn that ended on an error. */
+function Stopped({ s }: { s: AgentSession }) {
+  const harness = s.harness;
+  if (s.stopped === null && !s.error) return null;
+  return (
+    <div class="convo-stopped" role="status">
+      <div>
+        <span class="bad">{fill(s.stopped !== null ? 'session.stopped_turn' : 'session.failed_turn', { harness })}</span>
+        <small>{s.stopped !== null ? fill('session.stopped_what', { at: clockHere(s.stopped) }) : s.error}</small>
+      </div>
+    </div>
+  );
+}
+
+/** What is kept of a conversation besides what was said in it. */
+type Kept = { at: number; kept: 'note'; text: string } | { at: number; kept: 'eval'; n: number; id: string; found: string };
+
+function KeptRow({ k, agent }: { k: Kept; agent: string }) {
+  if (k.kept === 'note') return <p class="convo-note">{k.text}</p>;
+  const open = () => {
+    const [machine, project] = [m.current.value, m.agents.value.find((a) => a.agent === agent)?.project];
+    if (machine && project) go({ name: 'eval', machine: machine.id, project, eval: k.id });
+  };
+  return <button class="evrec" type="button" onClick={open}>{`${w('evline.eval')} ${k.n} · ${clockHere(k.at)} · ${k.found} ›`}</button>;
+}
+
+/** How far down the chat is, for a phone's scroll bar: the thumb's top and height, in parts of the bar. */
 type Thumb = { top: number; size: number };
 
 /**
  * The conversation, opened at its end. Older pages come as the person
  * scrolls up; what the file adds comes while it is shown. Unread, or
- * unreadable, it says so in one line.
+ * unreadable, it says so in one line. An ended session's is read by its
+ * project and its `harness/id`, which is then its `agent`.
  */
-export function Conversation({ agent, wide }: { agent: string; wide: boolean }) {
-  const a = m.agents.value.find((x) => x.agent === agent);
-  const harness = a?.harness ?? '';
+export function Conversation({ agent, wide, past, name }: { agent: string; wide: boolean; past?: string; name?: string }) {
+  const a = [...m.agents.value, ...m.judges.value].find((x) => x.agent === agent);
+  const told = m.sessions.value[agent];
+  const s = told?.session ?? null;
+  const talk = talkOf(agent);
+  const harness = s?.harness ?? a?.harness ?? (past ? agent.split('/')[0] : '');
+  const read = (more: Record<string, unknown> = {}) => m.request({ type: 'read', what: 'conversation', ...(past ? { project: past, session: agent } : { agent }), ...more });
+  const works = m.link.value === 'connected' && (told ? told.stands.mark === 'works' : a?.running === true && a.turn === 'working');
   const held = useMemo(() => new Held(), [agent]);
   const [items, setItems] = useState<Item[]>([]);
   const [readable, setReadable] = useState<boolean | null>(null);
@@ -183,7 +182,7 @@ export function Conversation({ agent, wide }: { agent: string; wide: boolean }) 
     if (!connected) return;
     let gone = false;
     const newest = async () => {
-      const answer = await m.request({ type: 'read', what: 'conversation', agent });
+      const answer = await read();
       if (gone) return;
       // A read that failed is not a conversation that cannot be shown: it says why.
       const r = readOf<Record<string, unknown>>(answer, 'conversation');
@@ -202,7 +201,7 @@ export function Conversation({ agent, wide }: { agent: string; wide: boolean }) 
       setItems(held.all());
       setReadable(true);
       setFailed(null);
-      if (typeof page.after === 'string') m.follow(agent, page.after);
+      if (!past && typeof page.after === 'string') m.follow(agent, page.after);
     };
     const stop = m.hear((msg) => {
       if (msg.agent !== agent) return;
@@ -217,14 +216,19 @@ export function Conversation({ agent, wide }: { agent: string; wide: boolean }) 
       stop();
       m.unfollow(agent);
     };
-  }, [agent, connected, tries]);
+  }, [agent, connected, tries, s?.session]);
+
+  // Its app writes nothing of a session until something is said in it: read again as the session moves.
+  useEffect(() => {
+    if (readable === false && s) setTries((n) => n + 1);
+  }, [s]);
 
   // A page that failed is read again only on Try again (`retry`).
   const older = async (retry = false) => {
     if (reading.current || !before.current || (failed && !retry)) return;
     reading.current = true;
     setPaging(true);
-    const answer = await m.request({ type: 'read', what: 'conversation', agent, before: before.current });
+    const answer = await read({ before: before.current });
     reading.current = false;
     setPaging(false);
     const r = readOf<Record<string, unknown>>(answer, 'conversation');
@@ -276,7 +280,25 @@ export function Conversation({ agent, wide }: { agent: string; wide: boolean }) 
       el.scrollTop = el.scrollHeight;
     }
     measure();
-  }, [items, readable, a?.turn]);
+  }, [items, readable, s, talk]);
+
+  // Its end stays in sight as what is under it grows: the words typed, a request, an Eval to start.
+  const room = useRef(0);
+  const scrolled = () => {
+    // Its room has just changed: that is no scroll of the person's, and its end is kept next.
+    if (atEnd.current && box.current?.clientHeight !== room.current) return;
+    measure();
+  };
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const seen = new ResizeObserver(() => {
+      room.current = el.clientHeight;
+      if (atEnd.current) el.scrollTop = el.scrollHeight;
+    });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [readable]);
 
   const again = () => {
     const was = failed;
@@ -284,13 +306,22 @@ export function Conversation({ agent, wide }: { agent: string; wide: boolean }) 
     if (was?.older) void older(true);
     else setTries((n) => n + 1);
   };
+  // What the conversation does not have yet, and what stands at its end.
+  const tail = s && (
+    <>
+      {remaining(talk.landed, items).map((x) => <Yours key={x.id} text={x.text} beside={clockHere(x.at)} />)}
+      {s.sending.map((x) => <Yours key={x.id} text={x.text} beside={w('session.sending')} />)}
+      <Stopped s={s} />
+      <Request agent={agent} />
+    </>
+  );
   const failure = failed && <ReadFailed text={fill('wait.could_not_read', { why: failed.why })} again={again} />;
   // The first page still coming, or failed: said where the chat will be.
   if (readable === null) {
     return (
       <div class={wide ? 'convo convo--wide' : 'convo'}>
         <div class="convo-scroll">
-          <div class="convo-column">{failure || <Coming />}</div>
+          <div class="convo-column">{failure || (s && !s.session ? null : <Coming />)}{tail}</div>
         </div>
       </div>
     );
@@ -298,25 +329,31 @@ export function Conversation({ agent, wide }: { agent: string; wide: boolean }) 
   if (readable === false) {
     return (
       <div class={wide ? 'convo convo--wide' : 'convo'}>
-        <p class="convo-unreadable">{fill('web.conversation.unreadable', { harness })}</p>
+        <div class="convo-scroll">
+          <div class="convo-column">{s ? tail : <p class="convo-unreadable">{fill('web.conversation.unreadable', { harness })}</p>}</div>
+        </div>
       </div>
     );
   }
-  const waiting = a?.running && a.turn === 'waiting';
-  const all = rows(items);
-  const lastAgent = all.filter((r) => r.kind === 'agent').at(-1)?.id;
+  const kept: Kept[] = [
+    ...talk.answered.map((x) => ({ at: x.at, kept: 'note' as const, text: x.text })),
+    ...(told?.evals ?? []).map((e, i) => ({ at: e.at, kept: 'eval' as const, n: i + 1, id: e.id, found: e.found })),
+  ];
+  const drawn = rows(items);
+  const lastAgent = drawn.filter((r) => r.kind === 'agent').at(-1)?.id;
   return (
     <div class={wide ? 'convo convo--wide' : 'convo'}>
-      <div class="convo-scroll" ref={box} onScroll={measure}>
+      <div class="convo-scroll" ref={box} onScroll={scrolled}>
         <div class="convo-column">
           {paging && <Coming lines={[60, 40]} />}
           {failed?.older && failure}
-          {all.map((row) =>
-            row.kind === 'steps' ? (
-              <Steps key={row.id} id={row.id} steps={row.steps} wide={wide} />
-            ) : <Message key={row.id} row={row} agent={agent} harness={harness} waiting={Boolean(waiting) && row.id === lastAgent} />,
+          {amid(drawn, kept).map((row) =>
+            'kept' in row ? <KeptRow key={`${row.kept} ${row.at}`} k={row} agent={agent} />
+            : row.kind === 'steps' ? <Steps key={row.id} id={row.id} steps={row.steps} wide={wide} />
+            : row.kind === 'person' ? <Yours key={row.id} id={row.id} text={row.text} beside={row.at === null ? null : clockHere(row.at)} />
+            : <Theirs key={row.id} row={row} agent={agent} harness={name ?? harness} works={works && row.id === lastAgent} />,
           )}
-          {waiting && <p class="convo-waiting">{w('web.waiting.for_you')}</p>}
+          {tail}
         </div>
       </div>
       {away && (
@@ -325,7 +362,7 @@ export function Conversation({ agent, wide }: { agent: string; wide: boolean }) 
         </button>
       )}
       {!wide && (
-        // Every phone agent screen has its scroll bar (M3.3, M3.14); its thumb shows where the chat is.
+        // Every phone agent screen has its scroll bar; its thumb shows where the chat is.
         <div class="convo-bar" aria-hidden="true">
           {thumb && <span style={{ top: `${thumb.top * 100}%`, height: `${thumb.size * 100}%` }} />}
         </div>

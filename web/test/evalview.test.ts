@@ -2,7 +2,7 @@
 // shape and colour per kind, on its mark and dots only; the item chosen; where
 // an item stands among the others; and a running Eval's ring of reads.
 import { describe, expect, it } from 'vitest';
-import { COLOUR, MARK, aside, chosen, pageOf, place, ruleOf, sections, toItem, toLines, windowsOf, type Item, type Kind, type Payload } from '../src/evalview';
+import { COLOUR, MARK, aside, chosen, pageOf, place, quoteInto, ruleOf, sections, toItem, toLines, windowsOf, type Item, type Kind, type Payload } from '../src/evalview';
 import { evalLines } from '../src/jobs';
 import { arcs } from '../src/progress';
 
@@ -17,20 +17,22 @@ const ITEMS: Item[] = [
   item('w|w_log', 'look', { dots: [true, true] }),
   item('r|ask_2/f0', 'look', { dots: [true] }),
   item('r|ask_1/f0', 'unsettled', { dots: [false, false, false], windows: ['w_form'] }),
+  item('r|ask_2/f3', 'unchecked'),
   item('r|ask_1/f1', 'settled', { dots: [true] }),
   item('settled|explained', 'settled', { count: 3 }),
 ];
 
 describe('the Eval view', () => {
-  it('lists what to look at first, then what is settled, each in the order sent', () => {
-    const { look, settled } = sections(ITEMS);
+  it('lists what to look at first, then what could not be checked, then what is settled, each in the order sent', () => {
+    const { look, unchecked, settled } = sections(ITEMS);
+    expect(unchecked.map((i) => i.key)).toEqual(['r|ask_2/f3']);
     expect(look.map((i) => i.key)).toEqual(['c|sel_1/d2', 'w|w_sess', 'w|w_log', 'r|ask_2/f0', 'r|ask_1/f0']);
     expect(settled.map((i) => i.key)).toEqual(['r|ask_1/f1', 'settled|explained']);
   });
 
   it('gives each kind one mark and one colour', () => {
-    expect(MARK).toEqual({ before: '↺', look: '■', unsettled: '◆', settled: '●' });
-    expect(COLOUR).toEqual({ before: 'teal', look: 'amber', unsettled: 'accent', settled: 'muted' });
+    expect(MARK).toEqual({ before: '↺', look: '■', unsettled: '◆', unchecked: '?', settled: '●' });
+    expect(COLOUR).toEqual({ before: 'teal', look: 'amber', unsettled: 'accent', unchecked: 'text', settled: 'muted' });
   });
 
   it('chooses the item asked for, else the first', () => {
@@ -44,7 +46,12 @@ describe('the Eval view', () => {
     expect(place(ITEMS, ITEMS[0])).toEqual({ k: 1, n: 5 });
     expect(place(ITEMS, ITEMS[2])).toEqual({ k: 3, n: 5 });
     expect(place(ITEMS, ITEMS[4])).toEqual({ k: 5, n: 5 });
-    expect(place(ITEMS, ITEMS[6])).toEqual({ k: 7, n: 7 });
+    expect(place(ITEMS, ITEMS[7])).toEqual({ k: 8, n: 8 });
+  });
+
+  it('quotes a finding into the message after what is there, a line to go on from under it', () => {
+    expect(quoteInto('', 'One.\nTwo.')).toBe('> One.\n> Two.\n');
+    expect(quoteInto('Look at this \n', 'One.')).toBe('Look at this\n\n> One.\n');
   });
 
   it('shows the dots, or says it is being read again, or nothing', () => {

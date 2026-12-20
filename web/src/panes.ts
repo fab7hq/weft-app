@@ -1,4 +1,4 @@
-// This browser's panes (web-app.md, "Agents across projects"): a tree of
+// This browser's panes: a tree of
 // them, each with its own tab bar, as many as the machine shows a device at
 // once, four at most. The open agent is the one the pane you are in shows.
 // The layout and the tab order are this browser's, kept in localStorage by
@@ -7,7 +7,7 @@ import { batch, computed, effect, signal } from '@preact/signals';
 import * as L from './layout';
 import * as m from './machine';
 import { here, swap } from './nav';
-import { said } from './views/Bar';
+import { failed } from './waits';
 import { w } from './words';
 
 const KEPT = 'weft.layout';
@@ -37,18 +37,18 @@ export const room = signal<L.Room>({ width: 0, height: 0 });
 /** The most panes: what the machine shows a device, four at most. */
 export const most = computed(() => Math.min(4, m.panes.value));
 
-/** The running agents in the tree's order: its projects in turn, each one's in the order the machine lists them. */
+/** The agents in the tree's order: its projects in turn, each one's in the order the machine lists them. One that ended is among them while the machine has its session. */
 const inTree = computed(() => {
   const order = m.tree.value.map((p) => p.project);
   const at = (project: string) => (order.includes(project) ? order.indexOf(project) : order.length);
-  return m.agents.value.filter((a) => a.running).sort((a, b) => at(a.project) - at(b.project));
+  return m.agents.value.filter((a) => a.running || a.agent in m.sessions.value).sort((a, b) => at(a.project) - at(b.project));
 });
 
-/** The running agents in this device's tab order: pane by pane, each pane's tabs in the person's order. */
+/** The agents in this device's tab order: pane by pane, each pane's tabs in the person's order, then those running in none. */
 export const tabbed = computed(() => {
   const order = L.order(layout.value);
   const known = order.flatMap((id) => inTree.value.filter((a) => a.agent === id));
-  return [...known, ...inTree.value.filter((a) => !order.includes(a.agent))];
+  return [...known, ...inTree.value.filter((a) => a.running && !order.includes(a.agent))];
 });
 
 const same = (a: L.Layout, b: L.Layout) => JSON.stringify(a) === JSON.stringify(b);
@@ -66,11 +66,12 @@ effect(() => {
   });
 });
 
-// Its tabs, the agents running; known only once the machine has said.
+// Its tabs, the agents the machine has; known only once it has said.
 effect(() => {
-  const running = inTree.value.map((a) => a.agent);
+  const held = inTree.value.map((a) => a.agent);
+  const running = inTree.value.filter((a) => a.running).map((a) => a.agent);
   if (!m.welcomed.value) return;
-  const next = L.sync(layout.peek(), running);
+  const next = L.sync(layout.peek(), running, held);
   if (!same(next, layout.peek())) layout.value = next;
 });
 
@@ -93,7 +94,7 @@ effect(() => {
 function change(machine: string, how: (l: L.Layout) => L.Layout | L.Refusal): void {
   const next = how(layout.peek());
   if (typeof next === 'string') {
-    said.value = w(next);
+    failed.value = w(next);
     return;
   }
   const agent = L.showing(L.active(next));

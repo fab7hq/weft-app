@@ -1,12 +1,11 @@
-// A team, as its screens show it, from the machine's view of it (remote.md
-// §6 Teams): its head, what it puts in front of the person (NEEDS YOU), its
+// A team, as its screens show it, from the machine's view of it:
+// its head, what it puts in front of the person (NEEDS YOU), its
 // rows (the lead, each step, the run's Eval and Seal, and the lines between
 // them, as the machine lays them out), what starts it, and its work (WORK).
 // Nothing is decided again here: the states and the rows are the machine's.
 // And the side panel of the pane that makes or changes a team. As Weft's
 // desktop app.
-import { clock, dayTime } from './bar';
-import type { Report } from './machine';
+import { clock, dayOf, dayTime, shortTime } from './bar';
 import { fill, w } from './words';
 
 /** A team's view as the machine says it. */
@@ -17,7 +16,7 @@ export type Standing = 'working' | 'waits' | 'held' | 'stopping' | 'stopped';
 export type Tone = 'plain' | 'muted' | 'faint' | 'teal' | 'amber' | 'accent' | 'orange';
 
 /** The one button of a NEEDS YOU row. */
-export type NeedAct = 'send' | 'restart' | 'open' | 'resume' | 'coach';
+export type NeedAct = 'send' | 'restart' | 'open' | 'resume' | 'coach' | 'eval';
 
 /** A NEEDS YOU row: a staged step, or a card. */
 export interface Need {
@@ -37,9 +36,9 @@ export interface Need {
   /** The staged step's words. */
   text: string;
   act: NeedAct | null;
-  /** ✕: it asks nothing and is not read yet, so it can be dismissed. */
+  /** Close puts it away. */
   dismiss: boolean;
-  /** The person read it: it no longer counts, and keeps its button. */
+  /** The person closed it: it no longer counts, and keeps its button. */
   read: boolean;
   /** What the machine calls it: `staged`, or the card's kind. */
   type: string;
@@ -135,6 +134,38 @@ export interface Work {
   when: string;
   /** Ready, it waits for the person's Eval or Seal: an amber edge. */
   review: boolean;
+  /** Its team waits for the person before it goes on with it. */
+  held: boolean;
+  /** It is over, as far as its agents go: it can be read. */
+  over: boolean;
+  /** When it started, with its day. */
+  since: string;
+  given: Given[];
+  /** Its last Eval, once one was asked for. */
+  eval: ItemEval | null;
+}
+
+/** An agent a work was given to, or will be: what it was asked or said, and how that went, its tries in it. */
+export interface Given {
+  agent: string;
+  text: string;
+  tone: Tone;
+  asides: string[];
+  /** Its pane, or the session it had, as `harness/id`. */
+  pane: number | null;
+  session: string | null;
+  done: boolean;
+}
+
+/** How the last Eval of a work stands, in the machine's words, and the decision on it. */
+export interface ItemEval {
+  id: string;
+  found: string | null;
+  at: number | null;
+  reading: boolean;
+  eval: string;
+  seal: string;
+  may_seal: boolean;
 }
 
 export interface Team {
@@ -171,6 +202,9 @@ const s = (v: unknown) => (typeof v === 'string' ? v : '');
 const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
 const num = (v: unknown) => (typeof v === 'number' ? v : null);
 
+/** Words that follow a name, as they stand on their own. */
+export const capital = (said: string) => said.charAt(0).toUpperCase() + said.slice(1);
+
 /** A team's name as the screens say it: `release-notes` is "release notes". */
 export const titleOf = (name: string) => name.replaceAll('-', ' ');
 
@@ -187,12 +221,6 @@ export function when(every: string): string {
     default:
       return every;
   }
-}
-
-/** Its day alone, as the coach's screen says when: `Today`, `Yesterday`, `Nov 28`. */
-function dayOf(at: number, now: number, offset: number): string {
-  const said = dayTime(at, now, offset);
-  return said.slice(0, said.lastIndexOf(' ')) || said;
 }
 
 /** How long since `from`, short: `4m`, `3h`, `2d`. */
@@ -230,6 +258,54 @@ function minutes(every: string): string {
   }
 }
 
+/** The unit an Eval of a work reads. */
+export const unitOf = (item: string) => `item:${item}`;
+
+/** `2 of 5 steps done`. */
+export const stepsDone = (x: Work) => fill('team.steps_done', { n: String(x.given.filter((g) => g.done).length), of: String(x.given.length) });
+
+/** One entry of a run's `assigned`, in words. */
+function givenOf(g: View, now: number, offset: number): Given {
+  const first = (v: unknown) => s(v).split('\n').map((l) => l.trim()).find((l) => l !== '');
+  const [said, title] = [first(g.said), first(g.title)];
+  const at = (v: unknown) => (num(v) === null ? null : shortTime(num(v)!, now, offset));
+  const failed = list(g.failed_at).map(at).filter((x): x is string => x !== null);
+  const after = list(g.after).map(s);
+  const tries = num(g.try) ?? 1;
+  const [text, tone, aside] = ((): [string, Tone, string | null] => {
+    switch (g.state) {
+      case 'working': {
+        const sent = at(g.sent_at);
+        return [`● ${title ?? w('team.working')}`, 'teal', sent && (tries > 1 ? fill('team.try_since', { n: String(tries), at: sent }) : fill('team.since', { at: sent }))];
+      }
+      case 'failed': {
+        const cause = first(g.cause);
+        return [said ?? title ?? w('team.failed'), 'amber', `${fill('team.failed_at', { n: String(num(g.failed) ?? 0), at: failed.at(-1) ?? '' }).trimEnd()}${cause ? `, ${cause}` : ''}`];
+      }
+      case 'done': {
+        const done = at(g.reported_at);
+        return [said ?? title ?? w('team.done'), 'plain', done && fill('team.done_at', { at: done })];
+      }
+      case 'stopped':
+        return [title ?? w('team.stopped'), 'muted', w('team.stopped')];
+      default:
+        return [after.length === 1 ? fill('team.after_agent', { agent: after[0] })
+          : after.length > 1 ? fill('team.waits_for_all', { n: String(after.length) })
+          : w(g.state === 'queued' ? 'team.queued' : 'team.not_asked'), 'faint', null];
+    }
+  })();
+  const line = [s(g.app), aside].filter(Boolean).join(' · ');
+  const session = s(g.session?.session);
+  return {
+    agent: s(g.agent), text, tone,
+    // Each try but the last one, which the line over it says.
+    asides: [line, ...failed.slice(0, tries - 1).map((x, i) => fill('team.try_failed', { n: String(i + 1), at: x }))].filter(Boolean),
+    pane: num(g.pane),
+    session: session ? `${s(g.session.harness)}/${session}` : null,
+    done: g.state === 'done',
+  };
+}
+
 /** What a team puts in front of the person and they have not read: each staged step, and each card but a proposal;
  * nothing of a test round. */
 // An agent app that asks its person is counted as its agent, where it waits.
@@ -237,12 +313,6 @@ export const needsYou = (view: View) =>
   view.trial === true ? 0
   : list(view.staged).filter((st) => st?.read !== true).length
     + list(view.cards).filter((c) => c?.kind !== 'proposal' && c?.kind !== 'asks_you' && c?.read !== true).length;
-
-/** Each team, of every open project, that puts something in front of the person, and how many. */
-export const teamsAsking = (all: Record<string, View[]>) =>
-  Object.entries(all).flatMap(([project, views]) =>
-    views.map((v) => ({ project, weave: String(v.weave), n: needsYou(v) })).filter((t) => t.n > 0),
-  );
 
 /** The days of the week, in order, as a trigger names them. */
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -301,16 +371,18 @@ function coachState(view: View): 'proposing' | 'coaching' | null {
 
 /** A run's stage line, and a phone's, from the machine's groups: each step with its mark and its copies, then what
  * comes next, its Eval waiting, or what it waits on its own for. */
-function stageOf(groups: View[][], next: View | null, review: boolean, wake: string, held = false): [Seg[][], Seg[][]] {
+function stageOf(groups: View[][], next: View | null, review: 'eval' | 'seal' | null, wake: string, held = false): [Seg[][], Seg[][]] {
   const entry = (e: View): Seg & { done: number } => {
     const copies = num(e.copies) ?? 1;
     const [mark, tone]: [string, Tone] = e.mark === 'working' ? ['●', 'teal'] : e.mark === 'failed' ? ['■', 'amber'] : ['✓', 'muted'];
-    return { text: `${s(e.agent)} ${mark}${copies > 1 ? ` ×${copies}` : ''}`, tone, done: mark === '✓' ? copies : 0 };
+    const tries = num(e.try) ?? 1;
+    return { text: `${s(e.agent)} ${mark}${tries > 1 ? ` ${fill('team.try_n', { n: String(tries) })}` : ''}${copies > 1 ? ` ×${copies}` : ''}`, tone, done: mark === '✓' ? copies : 0 };
   };
   const sent = groups.map((g) => list(g).map(entry));
   const after = next ? list(next.after).map(s) : [];
   const tail = (phone: boolean): Seg[][] =>
     next ? [[{ text: `${s(next.agent)} ◌${held ? ` ${w('team.held')}` : after.length ? (phone ? '' : ` ${fill('team.after_agent', { agent: after.join(', ') })}`) : ` ${w('team.next')}`}`, tone: 'muted' }]]
+    : review === 'seal' ? [[{ text: `${w('act.eval')} ✓`, tone: 'muted' }], [{ text: `${w('act.seal')} ■`, tone: 'amber' }]]
     : review ? [[{ text: `${w('act.eval')} ■`, tone: 'amber' }]]
     : wake ? [[{ text: wake, tone: 'muted' }]]
     : [];
@@ -323,10 +395,10 @@ function stageOf(groups: View[][], next: View | null, review: boolean, wake: str
   return [desk, phone];
 }
 
-/** The team its view says, its work named by `title` (an item's root Ask to
- * its work's title), at `now` (milliseconds); `evaluated`, whether a run's Eval ran. */
+/** The team its view says, a work of an older team named by `title`, at `now` (milliseconds); `asks`, what the agent
+ * in a pane asks of the person: `asks to run git push`. */
 export function teamOf(view: View, title: (item: string) => string | null, now: number,
-  offset: number = -new Date(now).getTimezoneOffset() * 60_000, evaluated: (item: string) => boolean = () => false): Team {
+  offset: number = -new Date(now).getTimezoneOffset() * 60_000, asksFor: (pane: number) => string | null = () => null): Team {
   const name = s(view.weave);
   const team: View = view.team ?? {};
   const running = view.running === true;
@@ -335,8 +407,10 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
   const leadGone = cards.some((c) => c.kind === 'lead_gone');
   const held = view.held === true;
   const standing: Standing = !running ? 'stopped' : view.stopping === true ? 'stopping' : leadGone ? 'waits' : held ? 'held' : 'working';
-  const titleOfItem = (item: string) => title(item) ?? item;
   const items: [string, View][] = Object.entries(view.items ?? {});
+  const titleOfItem = (item: string) => s(view.items?.[item]?.title) || (title(item) ?? item);
+  // A work's last Eval; judged, it waits for the person's Seal.
+  const evalOf = (item: string): ItemEval | null => view.evals?.[item] ?? null;
   const steps = items.flatMap(([, i]) => list(i.steps));
   const changed = changedFiles(view);
   const settings = { auto_eval: team.auto_eval === true, auto_coach: team.auto_coach === true };
@@ -357,7 +431,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
   const coachName = s(list(view.agents).find((a) => a.role === 'coach')?.name) || s(list(view.rows?.rows).find((r) => r.kind === 'coach')?.agent) || 'coach';
 
   // What needs the person: each staged step and each card, newest first, each with whom it is about.
-  type Owner = { agent: string } | { lead: true } | { watch: string };
+  type Owner = { agent: string } | { lead: true } | { watch: string } | { run: true };
   const asks: (Need & { owner: Owner })[] = [];
   for (const st of list(view.staged)) {
     const text = s(st.text);
@@ -387,6 +461,9 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
       case 'stalled':
         row = [fill('team.silent', { n: silent }), onItem(), 'open'];
         break;
+      case 'not_started':
+        row = [w('team.not_started'), onItem(), null];
+        break;
       case 'watch_failed':
         row = [fill('team.watch_failed', { watch: s(c.watch) }), s(c.why), null];
         break;
@@ -397,7 +474,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
         continue;
       // An agent app that asks its person: answered in its pane, gone once answered, or left be.
       case 'asks_you':
-        asks.push({ id: s(c.id), kind: 'card', ...at, title: fill('team.app_asks_of', { agent: s(c.agent) }), bell: w('team.app_asks'), about: item ? onItem() : '', step: '', item, pane, text: '', act: pane === null ? null : 'open', dismiss: !at.read, owner: { agent: s(c.agent) } });
+        asks.push({ id: s(c.id), kind: 'card', ...at, ...((said) => (said ? { title: `${s(c.agent)} ${said}`, bell: capital(said) } : { title: fill('team.app_asks_of', { agent: s(c.agent) }), bell: w('team.app_asks') }))(pane === null ? null : asksFor(pane)), about: item ? onItem() : '', step: '', item, pane, text: '', act: pane === null ? null : 'open', dismiss: !at.read, owner: { agent: s(c.agent) } });
         continue;
       // A step that failed holds the team until Resume types each failed step again; the lead's has no step.
       case 'failed': {
@@ -411,11 +488,18 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
         row = [w('team.unproven'), onItem(), 'open'];
     }
     const [t, about, act] = row;
-    // Every card may go unanswered: no Eval wanted, no fix needed. Once read, it keeps its button and loses ✕.
+    // Every card may go unanswered: no Eval wanted, no fix needed. Once closed, it keeps its button.
     const owner: Owner = c.kind === 'lead_gone' ? { lead: true } : c.kind === 'watch_failed' ? { watch: s(c.watch) } : { agent: agentOf(c) };
     asks.push({ id: s(c.id), kind: 'card', ...at, title: t, bell: t, about, step: '', item, pane, text: '', act: act === 'open' && pane === null ? null : act, dismiss: !at.read, owner });
   }
   asks.sort((a, b) => b.at - a.at);
+  // What the person's Eval of a run found, until they decide.
+  const judged = list(view.work).map((x) => s(x.item)).filter((id) => list(view.work).some((x) => x.item === id && x.state === 'review') && evalOf(id)?.may_seal);
+  for (const id of judged) {
+    const e = evalOf(id)!;
+    const said = fill('team.eval_found', { found: e.found ?? '' });
+    asks.push({ id: e.id, kind: 'card', title: said, bell: said, about: '', step: '', when: time(e.at), at: e.at ?? 0, item: id, pane: null, text: '', act: 'eval', dismiss: false, read: false, type: 'judged', who: null, agent: null, under: null, owner: { run: true } });
+  }
 
   // What starts the work: each trigger; in a test round, the first says when Test started it.
   const since = view.lead?.since;
@@ -471,14 +555,16 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const kind: TeamRow['kind'] = r.kind === 'lead' || r.kind === 'eval' || r.kind === 'seal' || r.kind === 'coach' ? r.kind : 'step';
     const base = { kind, lane: num(r.lane) ?? 0, pane: num(r.pane), changed: r.changed === true, missing: r.missing === true };
     if (kind === 'eval' || kind === 'seal') {
-      // The runs that wait for your Eval, the oldest named.
-      const waiting = kind === 'eval' && !trial ? num(r.waiting) ?? 0 : 0;
+      // The runs that wait for your Eval, the oldest named; those your Eval read wait for your Seal.
+      const unread = list(r.items).map(s).filter((id) => !judged.includes(id));
+      const waits = trial ? [] : kind === 'seal' ? judged : unread;
+      const waiting = trial ? 0 : kind === 'seal' ? judged.length : Math.max(0, (num(r.waiting) ?? 0) - judged.length);
       return {
         ...base, name: w(kind === 'eval' ? 'act.eval' : 'act.seal'),
         app: w(trial ? 'team.not_in_test' : 'team.whole_run'),
         // A Seal is always the person's.
-        note: trial ? '' : w(kind === 'eval' && r.auto === true ? 'team.on_its_own' : 'team.you_start_it'),
-        on: waiting > 0 ? titleOfItem(s(list(r.items)[0])) : '',
+        note: trial ? '' : w(kind === 'seal' ? 'team.ends_with_yours' : r.auto === true ? 'team.on_its_own' : 'team.you_start_it'),
+        on: waiting > 0 ? titleOfItem(waits[0] ?? '') : '',
         state: waiting > 0 ? { said: `■ ${fill('team.eval_waits', { n: String(waiting) })}`, tone: 'amber' }
           : ends ? { said: `○ ${w(kind === 'eval' ? 'team.after_run' : 'team.after_eval')}`, tone: 'faint' } : null,
         dot: 'end', faint: trial,
@@ -531,11 +617,11 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const i: View = view.items?.[id] ?? {};
     const atWork = num(x.at_work) ?? 0;
     // Its leaves not read yet.
-    const n = asks.filter((a) => a.item === id && !a.read).length;
+    const n = asks.filter((a) => a.item === id && !a.read && a.act !== 'eval').length;
     const wake = num(x.wake);
     const [status, tone]: [string, Tone] =
       x.state === 'trial' ? [w('team.test_run'), 'muted']
-      : x.state === 'review' ? [`■ ${w(evaluated(id) ? 'team.waits_seal' : 'team.waits_eval')}`, 'amber']
+      : x.state === 'review' ? [`■ ${w(judged.includes(id) ? 'team.waits_seal' : 'team.waits_eval')}`, 'amber']
       : x.state === 'done' ? [`✓ ${w('team.done')}`, 'teal']
       // Its team stopped before it was ready: Start goes on with it.
       : x.state === 'stopped' ? [w('team.stopped'), 'faint']
@@ -545,10 +631,11 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
       : atWork > 1 ? [`● ${fill('team.n_at_work', { n: String(atWork) })}`, 'teal']
       : [`● ${[w('team.working'), (() => { const t = atWorkSince([i]); return t !== null ? lasted(t, now) : ''; })()].filter(Boolean).join(' · ')}`, 'teal'];
     const wakeText = wake !== null ? s(list(view.wakes).find((k) => k?.item === id && k.at === wake)?.text) : '';
-    const [stage, phone] = stageOf(list(x.stage), x.next ?? null, x.state === 'review', wakeText, x.state === 'held' || x.next?.why === 'held');
+    const [stage, phone] = stageOf(list(x.stage), x.next ?? null, x.state === 'review' ? (judged.includes(id) ? 'seal' : 'eval') : null, wakeText, x.state === 'held' || x.next?.why === 'held');
     return {
       item: id, title: titleOfItem(id), status, tone, stage, phone,
-      when: time(i.at), review: x.state === 'review',
+      when: time(i.at), review: x.state === 'review', held: x.state === 'held' && n > 0, over: x.state === 'review' || x.state === 'done', since: time(i.at),
+      given: list(x.assigned).map((g) => givenOf(g, now, offset)), eval: evalOf(id),
     };
   });
 
@@ -722,10 +809,12 @@ export function withWeave(views: View[], view: View): View[] {
 }
 
 /** The tree's row of a team: its shape, and what it says at its end. A draft says so, and a test round. */
-export function teamRow(view: View): { shape: string; tone: Tone; said: string; saidTone: Tone } {
+export function teamRow(view: View, lost = false): { shape: string; tone: Tone; said: string; saidTone: Tone } {
   if (view.trial === true) return { shape: '●', tone: 'teal', said: w('team.testing'), saidTone: 'muted' };
   if (view.draft === true) return { shape: '○', tone: 'muted', said: w('team.draft'), saidTone: 'muted' };
   const t = teamOf(view, () => null, 0);
+  // Nothing is known of a running team while its machine is away.
+  if (lost && t.standing !== 'stopped') return { shape: '?', tone: 'muted', said: w('session.unknown'), saidTone: 'muted' };
   const [shape, tone]: [string, Tone] = t.standing === 'working' ? ['●', 'teal'] : t.standing === 'waits' || t.standing === 'held' ? ['■', 'amber'] : t.standing === 'stopping' ? ['◌', 'muted'] : ['○', 'muted'];
   // What needs you, and the runs waiting for your review.
   if (t.needs + t.review > 0) return { shape, tone, said: `■ ${t.needs + t.review}`, saidTone: 'amber' };
@@ -818,16 +907,6 @@ export function roundOf(t: Team): { line: string; working: boolean } {
   return { line: t.decided ? fill('team.decided', { said: t.decided }) : '', working: false };
 }
 
-/** A tree WORK row of a team's work: its mark, its tone and when it started; none for work no team has. */
-export function teamWork(views: View[], unit: string, now: number): { mark: string; tone: Tone; when: string } | null {
-  const view = views.find((v) => v.items?.[unit]);
-  if (!view) return null;
-  const x = teamOf(view, () => null, now).work.find((i) => i.item === unit);
-  if (!x) return null;
-  const [mark, tone]: [string, Tone] = x.tone === 'amber' ? ['■', 'amber'] : x.tone === 'orange' ? ['◆', 'orange'] : x.tone === 'faint' ? ['○', 'faint'] : x.status.startsWith('✓') ? ['✓', 'teal'] : ['●', 'teal'];
-  return { mark, tone, when: x.when };
-}
-
 /** A team's agent in a pane: the team, the agent, and its place in the team, the lead first. */
 export interface TeamPane {
   weave: string;
@@ -856,8 +935,8 @@ export function teamOfAgent(all: Record<string, View[]>, project: string, agent:
   return pane === null ? null : teamOfPane(all[project] ?? [], pane);
 }
 
-/** A team agent's pane as its title names it: `game-ideas · scout`. */
-export const teamPaneName = (t: TeamPane) => `${t.weave} · ${t.agent}`;
+/** A team agent's pane as its title names it: `game ideas · scout`. */
+export const teamPaneName = (t: TeamPane) => `${titleOf(t.weave)} · ${t.agent}`;
 
 /** Agents in order, with each team's panes moved together where its first one is, the lead first. */
 export function byTeam<T extends { agent: string; project: string }>(agents: T[], all: Record<string, View[]>): T[] {

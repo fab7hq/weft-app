@@ -1,46 +1,25 @@
-/* ask: the Ask sheet and panel (M4.1–M4.4, D4.1–D4.4), and the bar (M4.5–M4.14, D4.5–D4.14).
+/* ask: the Ask sheet and panel, and the bar.
    Sizes are the cards' own, content-box: a width or height leaves out padding and border. */
 
 /* Ask: a sheet over the backdrop on a phone, a panel docked under the main column's view on a desktop. */
-.ask-backdrop { background: rgba(0, 0, 0, 0.55); }
-.ask-panel { display: flex; flex-direction: column; gap: 12px; background: var(--fab7-panel); box-sizing: border-box; }
-.ask-sheet { padding: 18px 16px calc(30px + env(safe-area-inset-bottom, 0px)); border: 0; box-shadow: none; border-radius: var(--weft-radius-panel) var(--weft-radius-panel) 0 0; }
-.sheet-backdrop.ask-backdrop { padding-bottom: 0; }
-.ask-panel--docked { flex: none; padding: 16px; border-top: 2px solid var(--fab7-accent); }
-.ask-title { font-size: 16px; font-weight: 600; }
 .ask-eyebrow { font: 600 11px var(--font-mono); letter-spacing: 0.08em; color: var(--fab7-faint); }
-.ask-text { height: 134px; box-sizing: border-box; padding: 12px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-text); font: 400 15px var(--font-sans); resize: none; outline: none; border-radius: var(--weft-radius-control); }
-.ask-text:focus, .ask-text--said { border-color: var(--fab7-accent); }
-.ask-panel--docked .ask-text { height: 72px; }
-.ask-acts { display: flex; gap: 10px; }
-.ask-row { display: flex; gap: 10px; align-items: flex-start; }
-.ask-row .tree-act { flex: none; padding: 9px 18px; }
-/* The view above gives the panel its place: the message row goes while it is open, as on D4.1. */
-main:has(> .ask-panel--docked) .message-foot, main:has(> .ask-panel--docked) .detail-acts, main:has(> .ask-panel--docked) .detail-foot { display: none; }
-main:has(> .ask-panel--docked) > :not(.ask-panel) { flex: 1; min-height: 0; height: auto !important; }
 
-/* SEND TO: the picked agent and ▾; open, the list in its place with the picked one ✓ (M4.3, D4.3). */
+/* SEND TO: the picked agent and ▾; open, the list in its place with the picked one ✓. */
 .ask-to { display: flex; align-items: center; gap: 8px; box-sizing: border-box; margin: 0; padding: 11px 12px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-text); font: 400 15px var(--font-sans); text-align: left; cursor: pointer; border-radius: var(--weft-radius-control); }
 .ask-to:focus-visible { outline: none; border-color: var(--fab7-accent); }
 .ask-to-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ask-to-arrow { font-size: 13px; color: var(--fab7-muted); }
 .ask-to--open { flex-direction: column; align-items: stretch; gap: 0; padding: 4px 0 6px; border-radius: var(--weft-radius-panel); list-style: none; border-color: var(--fab7-accent); outline: none; cursor: default; }
 .ask-to-option { display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; }
 .ask-to-option--active { background: var(--fab7-selected); color: var(--fab7-accent); }
 .ask-to-option[aria-selected="true"]::after { content: '✓'; content: '✓' / ''; margin-left: auto; font-size: 13px; color: var(--fab7-accent); }
 /* START AN AGENT, between the agents and the new ones; "wrote it" beside the agent that wrote it. */
 .ask-to-heading { padding: 10px 12px 4px; border-top: 1px solid var(--fab7-line); font: 600 11px var(--font-mono); letter-spacing: 0.08em; color: var(--fab7-faint); }
-.ask-to-wrote { font-size: 13px; color: var(--fab7-muted); }
 .ask-to-option .ask-to-name { flex: 1; }
-.ask-row .ask-to { width: 220px; box-sizing: content-box; flex: none; gap: 10px; padding: 9px 12px; }
-.ask-row .ask-to--open { gap: 0; padding: 4px 0; }
-.ask-row .ask-to-option { padding: 9px 12px; }
 
-/* The bar: in the place of the message row or the tree's bar, the view above it shrinking to make room (M4.5, D4.5). */
+/* The bar: in the place of the message row or the tree's bar, the view above it shrinking to make room. */
 #app:has(> .pending-bar) { display: flex; flex-direction: column; }
 #app:has(> .pending-bar) > .app { flex: 1; min-height: 0; height: auto; padding-bottom: 0; }
-#app:has(> .pending-bar) .message-foot, #app:has(> .pending-bar) .tree-bar,
-#app:has(> .pending-bar) .detail-foot, #app:has(> .pending-bar) .detail-acts { display: none; }
+#app:has(> .pending-bar) .message-foot, #app:has(> .pending-bar) .tree-bar, #app:has(> .pending-bar) .detail-acts { display: none; }
 .pending-bar { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px calc(30px + env(safe-area-inset-bottom, 0px)); background: var(--fab7-panel); border-top: 2px solid var(--fab7-accent); }
 .pending-head { display: flex; gap: 8px; align-items: center; }
 .pending-what { font-size: 15px; font-weight: 600; }
@@ -51,11 +30,6 @@ main:has(> .ask-panel--docked) > :not(.ask-panel) { flex: 1; min-height: 0; heig
 .pending-read { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 13px; }
 .pending-read-label { color: var(--fab7-muted); }
 /* Who reads: a pill, its name bold and ▾; the list under it opens on a tap. */
-.pending-read-box { position: relative; display: inline-flex; max-width: 100%; }
-.pending-read-pick { max-width: 100%; field-sizing: content; margin: 0; padding: 5px 26px 5px 10px; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); color: var(--fab7-text); font: 600 13px var(--font-sans); appearance: none; -webkit-appearance: none; text-overflow: ellipsis; cursor: pointer; }
-.pending-read-pick:focus-visible { outline: none; border-color: var(--fab7-accent); }
-.pending-read-arrow { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--fab7-muted); pointer-events: none; }
-.pending-read-note { min-width: 0; font-size: 12px; color: var(--fab7-faint); overflow-wrap: anywhere; }
 @media (min-width: 768px) {
   .pending-read-label { flex: none; width: 64px; }
 }
@@ -63,22 +37,13 @@ main:has(> .ask-panel--docked) > :not(.ask-panel) { flex: 1; min-height: 0; heig
 @media (max-width: 767px) {
   .pending-read { flex-wrap: nowrap; min-height: 44px; padding: 0 12px; font-size: 14px; background: var(--fab7-surface); border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); }
   .pending-read::after { content: '▾'; flex: none; margin-left: auto; color: var(--fab7-muted); }
-  .pending-read-box { display: contents; }
-  .pending-read-arrow { display: none; }
-  .pending-read .pending-read-pick { flex: none; max-width: 50%; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 600; }
-  .pending-read-note { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 /* An Eval's Reads: what it reads and since when; what is counted, not read, under it. */
 .pending-reads { font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .pending-reads-label { margin-right: 10px; color: var(--fab7-muted); }
 .pending-reads-what { min-width: 0; overflow-wrap: anywhere; }
 .pending-reads-since { color: var(--fab7-muted); }
-.pending-reads-skipped { display: block; font-size: 12px; color: var(--fab7-faint); }
-.pending-reads-before { color: var(--fab7-faint); }
 /* A large change: amber, where most of it is, and what makes the next one smaller. */
-.pending-large { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--fab7-amber-bg); border: 1px solid var(--fab7-amber); border-radius: var(--weft-radius-control); font-size: 13px; line-height: 1.45; }
-.pending-large-title { font-weight: 600; color: var(--fab7-amber-text); }
-.pending-large-line { color: var(--fab7-muted); overflow-wrap: anywhere; }
 .pending-how { display: flex; flex-direction: column; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-canvas); font-size: 13px; line-height: 1.45; }
 .pending-how-opt { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; min-height: 44px; cursor: pointer; }
 .pending-how-opt + .pending-how-opt { border-top: 1px solid var(--fab7-line); }
@@ -89,7 +54,7 @@ main:has(> .ask-panel--docked) > :not(.ask-panel) { flex: 1; min-height: 0; heig
 .pending-how-opt input:checked { background: radial-gradient(circle closest-side, var(--fab7-accent) 3.5px, transparent 4px, transparent calc(100% - 1.5px), var(--fab7-accent) calc(100% - 1px), var(--fab7-accent) calc(100% - 0.5px), transparent 100%); }
 .pending-how-opt input:focus-visible { outline: 1px solid var(--fab7-accent); outline-offset: 2px; }
 /* Paths and file names in the dialog are the size of the words around them. */
-.pending-reads .mono, .pending-large .mono, .pending-how .mono { font-size: inherit; }
+.pending-reads .mono, .pending-how .mono { font-size: inherit; }
 .pending-how-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pending-how-name { font-weight: 500; }
 .pending-how-opt--on .pending-how-name { font-weight: 600; }
@@ -105,8 +70,6 @@ main:has(> .ask-panel--docked) > :not(.ask-panel) { flex: 1; min-height: 0; heig
 .pending-acts { display: flex; gap: 10px; align-items: center; }
 .pending-acts .spacer { display: none; }
 .pending-acts .tree-act { flex: 1; }
-.pending-acts:has(> .pending-warn) { flex-wrap: wrap; }
-.pending-warn { flex-basis: 100%; }
 .pending-bar--answered { gap: 6px; padding: 18px 16px calc(34px + env(safe-area-inset-bottom, 0px)); }
 .pending-answered { margin: 0; font-size: 15px; color: var(--fab7-teal); }
 @media (min-width: 768px) {
@@ -116,74 +79,15 @@ main:has(> .ask-panel--docked) > :not(.ask-panel) { flex: 1; min-height: 0; heig
   .pending-head::after { content: ''; flex: 1; }
   .pending-acts .spacer { display: block; }
   .pending-acts .tree-act { flex: none; padding: 9px 18px; }
-  .pending-acts:has(> .pending-warn) { flex-wrap: nowrap; }
-  .pending-warn { flex-basis: auto; }
   .pending-reads { display: flex; gap: 10px; line-height: normal; }
   .pending-reads-label { flex: none; width: 64px; margin-right: 0; }
-  .pending-reads-skipped { display: inline; margin-left: 10px; }
-  .pending-reads-skipped::before { content: "· "; }
 }
 
-/* The draft (17.1): ROUTE and PLAN, then the route's rules and the practices, each a line. */
-.ask-draft { display: flex; flex-direction: column; gap: 12px; }
-.ask-picks { display: flex; gap: 10px; }
-.ask-pick { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
-.ask-pick--plan { flex: 1.4; }
-.ask-pick--to { flex: none; }
-.ask-select { position: relative; display: flex; flex: 1; min-width: 0; }
-.ask-select::after { content: '▾'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--fab7-muted); pointer-events: none; }
-.ask-pick select { flex: 1; width: 100%; height: 40px; padding: 0 28px 0 12px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-text); font: 400 15px var(--font-sans); border-radius: var(--weft-radius-control); min-width: 0; appearance: none; -webkit-appearance: none; text-overflow: ellipsis; }
-.ask-rules-row { display: flex; flex-direction: column; gap: 6px; }
-.ask-rules { margin: 0; padding: 0; list-style: none; border: 1px solid var(--fab7-line); background: var(--fab7-surface); border-radius: var(--weft-radius-control); }
-.ask-rule { display: flex; gap: 8px; align-items: baseline; padding: 8px 12px; border-bottom: 1px solid var(--fab7-line); font-size: 13px; }
-.ask-rule:last-child { border-bottom: 0; }
-.ask-rule b { font-weight: 600; flex-shrink: 0; }
-.ask-rule-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fab7-muted); }
-.ask-rule-meta { flex-shrink: 0; color: var(--fab7-faint); }
-.ask-rule-out, .ask-rule-more, .ask-rule-add { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
-.ask-rule-out { color: var(--fab7-faint); flex-shrink: 0; }
-.ask-rule-more, .ask-rule-add { color: var(--fab7-accent); font-size: 13px; }
-.ask-practices { display: flex; align-items: baseline; }
-.ask-practices .ask-rule-add { margin-left: auto; font: 400 13px var(--font-sans); letter-spacing: 0; }
-.ask-rule--out b, .ask-rule--out .ask-rule-text { opacity: 0.6; }
-.ask-pick select.ask-pick--unpicked { border-color: var(--fab7-amber); color: var(--fab7-amber-text); }
+/* The draft: ROUTE and PLAN, then the route's rules and the practices, each a line. */
 .ask-hint { color: var(--fab7-amber-text); font-size: 13px; }
-.ask-sensing-wrap { display: flex; flex-direction: column; gap: 10px; }
-.ask-sensing { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 150px; padding: 0 16px; text-align: center; border: 1px solid var(--fab7-accent); border-radius: var(--weft-radius-panel); background: var(--fab7-surface); }
-.ask-sensing::before { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, var(--fab7-selected) 50%, transparent 70%); background-size: 220% 100%; animation: ask-sweep 1.8s linear infinite; }
-.ask-sensing > * { position: relative; }
-.ask-sensing b { font-size: 15px; font-weight: 600; }
-.ask-sensing-line { color: var(--fab7-muted); font-size: 13px; }
-.ask-sensing-dots { display: flex; gap: 6px; }
-.ask-sensing-dots i { width: 8px; height: 8px; border-radius: var(--weft-radius-control); background: var(--fab7-accent); animation: ask-pulse 1.2s ease-in-out infinite; }
-.ask-sensing-dots i:nth-child(2) { animation-delay: 0.2s; }
-.ask-sensing-dots i:nth-child(3) { animation-delay: 0.4s; }
-.ask-sensing-bars { display: flex; gap: 10px; }
-.ask-sensing-bars i { width: 80px; height: 6px; border-radius: var(--weft-radius-control); background: var(--fab7-line); }
-.ask-follow-act { text-transform: uppercase; }
 .tree-act--waiting { opacity: 0.4; }
 @keyframes ask-sweep { 0% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
 @keyframes ask-pulse { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
-@media (min-width: 768px) {
-  .ask-picks { gap: 20px; align-items: center; }
-  .ask-pick { flex-direction: row; align-items: center; gap: 12px; }
-  .ask-pick .ask-eyebrow { flex: none; }
-  .ask-pick > .ask-eyebrow:first-child { min-width: 64px; }
-  .ask-pick + .ask-pick > .ask-eyebrow:first-child { min-width: 0; }
-  .ask-pick select { height: 38px; font-size: 15px; }
-  .ask-pick--to .ask-to { width: 194px; box-sizing: content-box; padding: 9px 12px; }
-  .ask-pick--to .ask-to--open { padding: 4px 0; }
-  .ask-pick--to .ask-to-option { padding: 9px 12px; }
-  .ask-pick--plan { flex: 1.3; }
-  .ask-row { align-items: center; }
-  .ask-row > .ask-rule-add { margin-left: 76px; }
-  .ask-rules-row { flex-direction: row; align-items: flex-start; gap: 12px; }
-  .ask-rules-row > .ask-eyebrow { width: 64px; flex: none; padding-top: 9px; }
-  .ask-rules-row .ask-rules { flex: 1; min-width: 0; }
-  .ask-rule { padding: 7px 12px; gap: 10px; }
-  .ask-rule b { width: 120px; }
-}
-.pending-command { color: var(--fab7-accent); }
 /* The Seal's dialog when its Eval asked nothing: DECISION and WHY a row each, the label beside its options. */
 .seal-kv { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 .seal-kv > .ask-eyebrow { width: 64px; flex: none; }
@@ -204,7 +108,7 @@ main:has(> .ask-panel--docked) > :not(.ask-panel) { flex: 1; min-height: 0; heig
 @media (min-width: 768px) { .seal-records { flex: 1; } }
 /* Above the acts when a warning takes its place there. */
 .seal-bar > .seal-records { flex: none; }
-#app:has(> .seal-bar) .message-foot, #app:has(> .seal-bar) .tree-bar, #app:has(> .seal-bar) .detail-foot, #app:has(> .seal-bar) .detail-acts { display: none; }
+#app:has(> .seal-bar) .message-foot, #app:has(> .seal-bar) .tree-bar, #app:has(> .seal-bar) .detail-acts { display: none; }
 .seal-kv .seal-seg { flex: 1 1 100%; }
 
 /* The decision and its reason, in the colours of the answers' scale: a
@@ -225,7 +129,7 @@ main:has(> .ask-panel--docked) > :not(.ask-panel) { flex: 1; min-height: 0; heig
   .seal-opt { min-height: 34px; padding: 0 14px; }
 }
 
-/* The Seal's questions, one at a time (17.4), then the review (17.5): they
+/* The Seal's questions, one at a time, then the review: they
    take the screen below the bar. On a phone, Back and Next or Seal sit at
    the foot; on a desktop, a column in the middle. */
 .seal-asks { position: absolute; left: 0; right: 0; bottom: 0; top: calc(48px + env(safe-area-inset-top, 0px)); z-index: 30; overflow-y: auto; background: var(--fab7-panel); color: var(--fab7-text); font-size: 14px; line-height: 1.5; }
@@ -300,13 +204,13 @@ main:has(> .ask-panel--docked) > :not(.ask-panel) { flex: 1; min-height: 0; heig
   .seal-key { width: 72px; flex: none; }
 }
 
-/* Turning a project's Git note on (17.19): its one dialog, at the foot of the page. */
+/* Turning a project's Git note on: its one dialog, at the foot of the page. */
 .export-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; }
 
-/* Undo (17.17): the commits from where the work started, newest first, in a
+/* Undo: the commits from where the work started, newest first, in a
    list that scrolls; the label above it on a phone, beside it on a desktop. */
 .undo-bar { border-top-color: var(--fab7-amber); }
-#app:has(> .undo-bar) .message-foot, #app:has(> .undo-bar) .tree-bar, #app:has(> .undo-bar) .detail-foot, #app:has(> .undo-bar) .detail-acts { display: none; }
+#app:has(> .undo-bar) .message-foot, #app:has(> .undo-bar) .tree-bar, #app:has(> .undo-bar) .detail-acts { display: none; }
 .undo-put { display: flex; flex-direction: column; gap: 6px; }
 .undo-label { display: flex; gap: 8px; align-items: baseline; }
 .undo-count { font-size: 12px; color: var(--fab7-faint); }
@@ -339,7 +243,5 @@ main:has(> .ask-panel--docked) > :not(.ask-panel) { flex: 1; min-height: 0; heig
   .undo-started { grid-column: 4; grid-row: 1; margin-left: 0; }
   .undo-when { grid-column: 5; grid-row: 1; }
 }
-@media (min-width: 768px) { .ask-rules-row > .ask-practices { display: block; } }
-/* A dialog that stops something is amber at its top (17.10); a prompt's section heads are dim (17.2). */
+/* A dialog that stops something is amber at its top; a prompt's section heads are dim. */
 .pending-bar--warn { border-top-color: var(--fab7-amber); }
-.pending-head-line { color: var(--fab7-faint); }

@@ -1,5 +1,5 @@
 // The confirmation over the page that every act that leaves asks first with
-// (M1.6, D1.6, M9.4–M9.6, D9.4): the question, what it does, Cancel and
+//: the question, what it does, Cancel and
 // Proceed, coloured by what it costs. Cancel, Esc or a press outside closes it.
 import { useLayoutEffect, useState } from 'preact/hooks';
 import { w } from '../words';

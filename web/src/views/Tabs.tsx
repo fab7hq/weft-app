@@ -1,27 +1,19 @@
-// A pane's tabs (web-app.md, "Agents across projects"): its running agents,
-// in the person's order, named `project · harness`, a team's agent
-// `team · agent`. One that needs its
-// person carries an amber ●; one whose harness is not set up for RingFrame
-// carries ⚠. A click shows it; a drag moves it; its ✕ hides it, the agent
-// running on. The tabs scroll sideways. The bar ends in the layout button,
-// the web's form of the desktop app's layout bar. The tab in front is always
-// the agent the pane shows: one opened that has no tab of its own, such as an
-// Eval's reader or an agent that ended, gets one at the end while it is shown.
-// A right click on a tab opens a browser's tab menu: close it, the others, or
-// those to its right, each hidden while its agent runs on.
+// A pane's tabs: its agents, in the person's order, each led by how it
+// stands and named `project · harness`, a team's agent `team · agent`. A
+// click shows it; a drag moves it; its ✕ hides it, the agent running on. The
+// tabs scroll sideways, and the bar ends in the layout button. The tab in
+// front is always the agent the pane shows: one opened that has no tab of its
+// own, such as an Eval's reader, gets one at the end while it is shown. A
+// right click on a tab opens what a person rarely needs for its agent.
 import { signal } from '@preact/signals';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import * as L from '../layout';
 import * as m from '../machine';
 import { dropTab, held, hideTab, hideTabs, joinAll, most, nextPane, over, show, splitPane } from '../panes';
-import { selectAgent } from './Tree';
+import { SHAPE, TONE, standsOf } from '../stands';
 import { teamOfAgent, teamPaneName } from '../weave';
 import { w } from '../words';
-import { ViewSwitch } from './Conversation';
-
-/** Whether the agent's harness is not set up for RingFrame in its project, as the tree says. */
-export const notSetUp = (a: m.Agent) =>
-  m.tree.value.some((p) => p.project === a.project && p.ask?.key === 'why.not_set_up' && p.ask.harness === a.harness);
+import { AgentItems, Item, keepFocus, useMenu } from './AgentMenu';
 
 /** A pane's title: a team agent's is `<team> · <agent>`, any other's `<project> · <harness>`. */
 export function tabTitle(a: m.Agent): string {
@@ -29,15 +21,13 @@ export function tabTitle(a: m.Agent): string {
   return t ? teamPaneName(t) : `${a.project} · ${a.harness}`;
 }
 
-/** A tab's name and marks. */
+/** A tab's shape and name. */
 export function TabName({ a }: { a: m.Agent }) {
+  const { mark, said } = standsOf(a.agent);
   return (
     <>
-      {/* Every tab leads with its agent's status: ● running, ■ needs you, □ ended. */}
-      <span class={a.turn === 'waiting' && a.running ? 'tab-shape needs' : a.running ? 'tab-shape good' : 'tab-shape'} aria-hidden="true">
-        {a.turn === 'waiting' && a.running ? '■' : a.running ? '●' : '□'}
-      </span>
-      {`${tabTitle(a)}${notSetUp(a) ? ' ⚠' : ''}`}
+      <span class={`tab-shape${TONE[mark]}`} role="img" aria-label={said}>{SHAPE[mark]}</span>
+      {tabTitle(a)}
       {m.tree.value.some((p) => p.project === a.project && p.turbo) && <span class="tab-turbo"> ⚡</span>}
     </>
   );
@@ -53,41 +43,32 @@ export function dropped(machine: string, e: DragEvent): void {
   if (agent && to) dropTab(machine, agent, to);
 }
 
-/** A press on the layout button or its menu leaves the keys where they were: in the pane you are in. */
-const keepFocus = (e: MouseEvent) => e.preventDefault();
-
 /** The tab menu open: its pane's tabs, the one right-clicked, and where. */
 export const tabMenu = signal<{ pane: number; tabs: string[]; agent: string; x: number; y: number } | null>(null);
 
 /** A tab's right-click menu, at the pointer: an item that would close nothing is left out. */
 export function TabMenu({ machine, pane }: { machine: string; pane: number }) {
   const open = tabMenu.value?.pane === pane ? tabMenu.value : null;
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => !(e.target as Element).closest?.('.tab-menu') && (tabMenu.value = null);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && (tabMenu.value = null);
-    addEventListener('pointerdown', close);
-    addEventListener('keydown', key);
-    addEventListener('blur', close);
-    return () => (removeEventListener('pointerdown', close), removeEventListener('keydown', key), removeEventListener('blur', close));
+  const shut = () => (tabMenu.value = null);
+  useMenu(open !== null, '.tab-menu', shut);
+  // Kept inside the window, whatever it holds.
+  const box = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState({ left: 0, top: 0 });
+  useLayoutEffect(() => {
+    if (!open || !box.current) return;
+    const { offsetWidth: w_, offsetHeight: h } = box.current;
+    setAt({ left: Math.max(0, Math.min(open.x, innerWidth - w_ - 4)), top: Math.max(0, Math.min(open.y, innerHeight - h - 4)) });
   }, [open]);
   if (!open) return null;
-  const at = open.tabs.indexOf(open.agent);
+  const i = open.tabs.indexOf(open.agent);
   const items = ([
     ['tab.close', [open.agent]],
     ['tab.close_others', open.tabs.filter((t) => t !== open.agent)],
-    ['tab.close_right', open.tabs.slice(at + 1)],
+    ['tab.close_right', open.tabs.slice(i + 1)],
   ] as [string, string[]][]).filter(([, agents]) => agents.length > 0);
-  // Kept inside the window.
-  const x = Math.max(0, Math.min(open.x, innerWidth - 240));
-  const y = Math.max(0, Math.min(open.y, innerHeight - 40 * items.length - 12));
   return (
-    <div class="tab-menu layout-menu" role="menu" style={{ left: `${x}px`, top: `${y}px` }}>
-      {items.map(([word, agents]) => (
-        <button key={word} type="button" role="menuitem" onMouseDown={keepFocus} onClick={() => ((tabMenu.value = null), hideTabs(machine, agents))}>
-          {w(word)}
-        </button>
-      ))}
+    <div ref={box} class="tab-menu layout-menu" role="menu" style={{ left: `${at.left}px`, top: `${at.top}px` }}>
+      <AgentItems machine={machine} agent={open.agent} shut={shut} amid={items.map(([word, agents]) => <Item key={word} act={() => (shut(), hideTabs(machine, agents))}>{w(word)}</Item>)} />
     </div>
   );
 }
@@ -104,12 +85,7 @@ const Icon = () => (
 /** The layout button and its menu: an item that cannot apply says why above the bar. */
 export function LayoutMenu({ machine, pane }: { machine: string; pane: number }) {
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: PointerEvent) => !(e.target as Element).closest('.layout-at') && setOpen(false);
-    addEventListener('pointerdown', close);
-    return () => removeEventListener('pointerdown', close);
-  }, [open]);
+  useMenu(open, '.layout-at', () => setOpen(false));
   if (most.value < 2) return null;
   const items: [string, () => void][] = [
     ['web.layout.split_right', () => splitPane(machine, pane, 'right')],
@@ -156,25 +132,26 @@ export function Tabs({ machine, pane, current, controls = true, loose = null }: 
     });
     over.value = { bar: pane.id, at: at < 0 ? tabs.length : at };
   };
-  // The pane's tabs as they are drawn: its running agents.
-  const running = pane.tabs.filter((id) => m.agents.value.some((x) => x.agent === id && x.running));
+  // The pane's tabs as they are drawn.
+  const drawn = pane.tabs.filter((id) => m.agents.value.some((x) => x.agent === id));
   const menu = (e: MouseEvent, agent: string) => {
     e.preventDefault();
-    tabMenu.value = { pane: pane.id, tabs: running, agent, x: e.clientX, y: e.clientY };
+    tabMenu.value = { pane: pane.id, tabs: drawn, agent, x: e.clientX, y: e.clientY };
   };
   return (
     <div class={bar ? 'tab-row tab-row--drop' : 'tab-row'}>
       <nav ref={strip} class="tabs" aria-label="Tabs" onDragOver={along} onDrop={(e) => dropped(machine, e)}>
         {pane.tabs.map((id, i) => {
-          const a = m.agents.value.find((x) => x.agent === id && x.running);
+          const a = m.agents.value.find((x) => x.agent === id);
           if (!a) return null;
+          const needs = standsOf(id).mark === 'needs';
           const shown = !loose && i === pane.shown;
           return (
             // The tab and its ✕ are two buttons side by side: a control inside a button has no name of its own.
             <div
               key={id}
               draggable
-              class={a.turn === 'waiting' ? 'tab tab--needs-you' : 'tab'}
+              class={needs ? 'tab tab--needs-you' : 'tab'}
               data-held={held.value === id ? 'true' : undefined}
               onDragStart={(e) => {
                 e.dataTransfer?.setData('text/plain', id);
@@ -186,10 +163,10 @@ export function Tabs({ machine, pane, current, controls = true, loose = null }: 
               <button
                 type="button"
                 class="tab-name"
-                data-needs-you={a.turn === 'waiting' ? 'true' : undefined}
+                data-needs-you={needs ? 'true' : undefined}
                 data-shown={shown ? 'true' : undefined}
                 aria-current={shown && current ? 'page' : undefined}
-                onClick={() => (show(machine, id), selectAgent(id))}
+                onClick={() => show(machine, id)}
               >
                 <TabName a={a} />
               </button>
@@ -201,7 +178,7 @@ export function Tabs({ machine, pane, current, controls = true, loose = null }: 
         })}
         {own && (
           // Not in the layout: it cannot be dragged, and its ✕ goes back to the pane's own tab.
-          <div key={own.agent} class={own.turn === 'waiting' && own.running ? 'tab tab--needs-you' : 'tab'}>
+          <div key={own.agent} class={standsOf(own.agent).mark === 'needs' ? 'tab tab--needs-you' : 'tab'}>
             <button type="button" class="tab-name" data-shown="true" aria-current={current ? 'page' : undefined}>
               <TabName a={own} />
             </button>
@@ -211,8 +188,7 @@ export function Tabs({ machine, pane, current, controls = true, loose = null }: 
           </div>
         )}
       </nav>
-      {/* Split, the view switch and the layout are once above the panes. */}
-      {controls && <ViewSwitch wide />}
+      {/* Split, the layout is once above the panes. */}
       {controls && <LayoutMenu machine={machine} pane={pane.id} />}
       <TabMenu machine={machine} pane={pane.id} />
     </div>

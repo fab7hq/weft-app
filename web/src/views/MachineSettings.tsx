@@ -1,6 +1,6 @@
 // The parts of a machine's settings that Settings' sections share (its name, a
 // setting's control, a reader's row, how long finished sessions stay), and a
-// project's own settings (M9.12, D9.12), from its row's ⋯: what differs from
+// project's own settings, from its row's ⋯: what differs from
 // every project's. Each is the machine's, changed there at once; every device
 // is told.
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -9,7 +9,7 @@ import * as m from '../machine';
 import { back } from '../nav';
 import { ENTRIES, type Entry, type JudgeEval, KEEP_CHOICES, KEEP_FOREVER, KEEP_KEY, at, differs, digitsOnly, effortChoices, keepChoice, keepDays, keepValue, machineName, modelChoices, shownValue, gitNoteOn } from '../settings';
 import { fill, w } from '../words';
-import { ProjectRingFrame, ringFrameAddable, useProjectRules } from './RingFrameSettings';
+import { ProjectNever } from './Never';
 import { Mark } from './Tree';
 import { Coming, Saving } from './Wait';
 import { DecisionsSection } from './Decisions';
@@ -230,7 +230,6 @@ export function ProjectSettings({ machine, project, wide }: { machine: api.Machi
   const s = useSettings(project);
   const titles = m.harnesses.value.filter((h) => h.project === project);
   const [adding, setAdding] = useState<string | null>(null);
-  const rules = useProjectRules(project);
   const shown = [...differs(s), ...ENTRIES.filter((e) => e.name === adding && at(s?.project, e.key) === undefined)];
   const addable = ENTRIES.filter((e) => !shown.includes(e));
   const named = { project };
@@ -242,17 +241,16 @@ export function ProjectSettings({ machine, project, wide }: { machine: api.Machi
         <p class="settings-sub settings-differs">{w('desktop.project.differs')}</p>
         <Saving />
         {!s && <Coming />}
-        {s && shown.length === 0 && <p class="settings-sub">{fill('desktop.project.none', named)}</p>}
+        {s && shown.length === 0 && <p class="settings-sub settings-none">{fill('desktop.project.none', named)}</p>}
         {shown.map((e) => {
           const every = at(s?.machine, e.key);
           const said = shownValue(e, every, titles);
           return <Row key={e.name} e={e} s={s?.project} project={project} scope="project" every={every === undefined ? w(said) : said} />;
         })}
-        <ProjectRingFrame project={project} rules={rules} adding={adding?.startsWith('ringframe:') ? adding.slice('ringframe:'.length) : null} done={() => setAdding(null)} />
+        <ProjectNever project={project} />
         <select class="settings-select settings-add" value="" onChange={(ev) => setAdding((ev.target as HTMLSelectElement).value || null)}>
           <option value="">{w('desktop.project.add')}</option>
           {addable.map((e) => <option key={e.name} value={e.name}>{label(e)}</option>)}
-          {ringFrameAddable(project, rules).map(([v, words]) => <option key={v} value={v}>{words}</option>)}
         </select>
         <DecisionsSection project={project} />
         <SkipSection project={project} />
@@ -266,7 +264,7 @@ export function ProjectSettings({ machine, project, wide }: { machine: api.Machi
   );
 }
 
-/** A project's Git note of each Seal (17.19): off unless turned on here.
+/** A project's Git note of each Seal: off unless turned on here.
  * Turning it on asks once, showing what a note holds; off needs no dialog. */
 function GitNote({ project, on }: { project: string; on: boolean }) {
   const [asking, setAsking] = useState(false);

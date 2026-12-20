@@ -118,13 +118,6 @@ export function notToldAgain(): void {
   jobs.value = kept;
 }
 
-/** The person acted on a failed job: it is let go. */
-export function letGo(id: string): void {
-  if (!jobs.value[id]) return;
-  const { [id]: _gone, ...rest } = jobs.value;
-  jobs.value = rest;
-}
-
 const running = (j: Held) => !j.end;
 
 /** The job this device's request began, while it runs. */
@@ -138,15 +131,6 @@ export function byOn(project: string, on: On, kinds?: string[]): Held | null {
   const parts = Object.entries(on).filter(([, v]) => v !== undefined) as [keyof On, unknown][];
   const all = Object.values(jobs.value).filter(
     (j) => running(j) && j.project === project && (!kinds || kinds.includes(j.kind)) && parts.every(([k, v]) => j.on[k] === v),
-  );
-  return all.sort((a, b) => b.since - a.since)[0] ?? null;
-}
-
-/** A job of a project about `on`, running or ended, the newest. */
-export function lastOn(project: string, on: On, kinds?: string[]): Held | null {
-  const parts = Object.entries(on).filter(([, v]) => v !== undefined) as [keyof On, unknown][];
-  const all = Object.values(jobs.value).filter(
-    (j) => j.project === project && (!kinds || kinds.includes(j.kind)) && parts.every(([k, v]) => j.on[k] === v),
   );
   return all.sort((a, b) => b.since - a.since)[0] ?? null;
 }
@@ -232,12 +216,4 @@ export function failedWords(j: Held): string {
   if (j.kind === 'seal_check') return fill('wait.could_not_check_receipt', { why });
   if (j.kind === 'prepare') return fill('wait.could_not_prepare', { why: w(why) });
   return why;
-}
-
-/** An Eval's opening while its work's agent marks data and output: that agent, by its first step. */
-export function marking(job: Job): { agent: string } | null {
-  if (job.end) return null;
-  const now = job.steps.find((s) => s.state === 'now');
-  if (now?.key !== 'step.asked_agent' && now?.key !== 'step.marking') return null;
-  return { agent: job.steps[0]?.args?.agent ?? '' };
 }

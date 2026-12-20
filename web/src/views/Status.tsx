@@ -9,11 +9,11 @@ export function LinkPill() {
   return <span class="link-pill" role={l === 'reconnecting' ? 'status' : undefined}>{w(`web.link.${l}`)}</span>;
 }
 
-/** The header's right side (M1.7, M1.8, M2.6, M2.9): while the machine is not
- * connected its pill takes the bell's place. */
-export function HeaderPills({ machine }: { machine: Machine }) {
-  // Turbo shows on each agent's title, never in the bar.
-  return m.link.value === 'connected' ? <Bell machine={machine} /> : <LinkPill />;
+/** The header's right side: the bell; while the machine is not connected, its
+ * pill, beside the bell where there is room. */
+export function HeaderPills({ machine, both = false }: { machine: Machine; both?: boolean }) {
+  const lost = m.link.value !== 'connected';
+  return <>{lost && <LinkPill />}{(both || !lost) && <Bell machine={machine} />}</>;
 }
 
 /** When the service last heard from a machine, in this device's time: today a
@@ -25,7 +25,7 @@ export function heardAt(at: number, now = Date.now()): string {
   return `${d.toLocaleString('en-US', { month: 'short' })} ${d.getDate()}, ${time}`;
 }
 
-/** The lines under the bar (M13.1, M13.6): what the page waits for while the
+/** The lines under the bar: what the page waits for while the
  * machine does not answer, and an update the machine waits to start. */
 export function Strips({ machine }: { machine: Machine }) {
   const name = machine.name;

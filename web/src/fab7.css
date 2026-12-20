@@ -1,6 +1,6 @@
 /* The Fab7 design system (https://claude.ai/artifact/5W3p2W5EYHCzyp1NYhbBtd):
    its tokens as CSS variables, then its component classes as they are. */
-/* The Atlas's type, as Google Fonts serves it to the cards: Sora and JetBrains
+/* The type, as Google Fonts serves it to the cards: Sora and JetBrains
    Mono in their latin subsets, so symbols outside them (▾ ● ✓ ✗ ╸┃╺) come from
    the system's fonts, as on the cards. */
 @font-face { font-family: 'Sora'; src: url('/fonts/sora-latin.woff2') format('woff2'); font-weight: 100 800; font-style: normal; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }

@@ -14,10 +14,10 @@ body { font-family: var(--font-sans); color: var(--fab7-text); }
 .appbar { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; box-sizing: border-box; border-bottom: 1px solid var(--fab7-line); flex: none; }
 .appbar h1 { margin: 0; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 768px) { .appbar { gap: 12px; } }
-/* The list's toggle (D15.1, D15.7): lit while the list is shown. */
+/* The list's toggle: lit while the list is shown. */
 .list-toggle { flex: none; display: flex; align-items: center; padding: 6px 8px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-muted); cursor: pointer; border-radius: var(--weft-radius-control); }
 .list-toggle--on { border-color: var(--fab7-accent); background: var(--fab7-selected); color: var(--fab7-accent); }
-/* The header's pills (M1.7, M2.6, M2.9): filled, sentence case, at the right. */
+/* The header's pills: filled, sentence case, at the right. */
 .link-pill { padding: 3px 10px; background: var(--fab7-surface); color: var(--fab7-muted); font: 400 11px var(--font-mono); white-space: nowrap; border-radius: var(--weft-radius-control); }
 .spacer { flex: 1; }
 .back { flex: none; color: var(--fab7-accent); font: inherit; font-size: 15px; white-space: nowrap; background: none; border: 0; padding: 0; min-height: 44px; cursor: pointer; }
@@ -25,14 +25,12 @@ body { font-family: var(--font-sans); color: var(--fab7-text); }
 .page h2 { margin: 0; font-size: 19px; line-height: normal; font-weight: 600; }
 .lede { margin: 0; font-size: 15px; line-height: normal; color: var(--fab7-muted); }
 .note { margin: 0; font-size: 13px; line-height: normal; color: var(--fab7-muted); }
-.as-spelled { text-transform: none; }
 .label { margin: 0; font: 600 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fab7-faint); }
 a { color: var(--fab7-accent); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .sheet-backdrop { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(9, 13, 22, 0.7); padding-bottom: env(safe-area-inset-bottom, 0px); }
 .sheet-backdrop .fab7-sheet { max-width: 640px; width: 100%; margin: 0 auto; box-sizing: border-box; }
 /* 16 px, not the cards' 15: iOS zooms the page into a smaller field on focus. */
-.field { box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-text); font: 400 16px var(--font-sans); border-radius: var(--weft-radius-control); }
 .mark { display: block; flex: none; height: 24px; width: auto; }
 .menu { display: flex; align-items: center; justify-content: flex-end; background: none; border: 0; padding: 0; color: var(--fab7-text); font: 600 18px var(--font-sans); cursor: pointer; }
 /* ☰ takes the glyph's room, as the cards draw it; its press reaches 8 px around. */
@@ -41,12 +39,11 @@ a { color: var(--fab7-accent); }
 .bad { color: var(--fab7-danger); }
 .loading { flex: 1; display: flex; align-items: center; justify-content: center; }
 .loading .mark { height: 60px; }
-@media (min-width: 768px) { .phone-only { display: none; } }
-/* Details (M5.x, D5.x): chips, provenance, sections that fold, the acts under them. */
-/* The Eval view (M6.x, D6.x): pages of rows you drill into. */
-/* Connecting (M1.7, D1.7): the tree's shape, and the mark weaving. */
-/* Settings (M9.1, D9.2) and the desktop's menu (D9.1). */
-/* A page of its own on a tablet or a desktop (D1.x, D8.x, D9.2): one column,
+/* Details: chips, provenance, sections that fold, the acts under them. */
+/* The Eval view: pages of rows you drill into. */
+/* Connecting: the tree's shape, and the mark weaving. */
+/* Settings and the desktop's menu. */
+/* A page of its own on a tablet or a desktop: one column,
    520 px, centred under the bar, as the cards draw it. */
 @media (min-width: 768px) {
   .page, .settings { flex: 1; width: 520px; max-width: calc(100% - 40px); margin: 0 auto; padding: 70px 0 32px; gap: 16px; justify-content: flex-start !important; }
@@ -54,12 +51,12 @@ a { color: var(--fab7-accent); }
 /* Your machines: a row opens its machine; Remove sits at its end (always on a
    desktop, after a swipe left on a phone). */
 
-/* Remote that survives (M13.1, M13.6, D13.1, D13.6): a line under the bar. */
+/* Remote that survives: a line under the bar. */
 .strip { display: flex; flex-direction: column; gap: 3px; padding: 10px 16px; background: var(--fab7-surface); border-bottom: 1px solid var(--fab7-line); }
 .strip-main { font-size: 13px; color: var(--fab7-text); }
 .strip-main--update { color: var(--fab7-teal); }
 .strip-aside { font-size: 12px; color: var(--fab7-muted); }
 @media (min-width: 768px) { .strip { flex-direction: row; align-items: baseline; gap: 10px; padding: 9px 20px; } }
-/* The refusals that need the person (M13.2–M13.4): the act, then the way on. */
+/* The refusals that need the person: the act, then the way on. */
 .refused-acts { display: flex; gap: 10px; align-self: stretch; }
 @media (max-width: 767px) { .refused-acts .start-button { flex: 1; } }

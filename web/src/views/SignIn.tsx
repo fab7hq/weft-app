@@ -1,4 +1,4 @@
-// Sign in (M1.3, D1.3): what Weft on the web is, and GitHub to sign in.
+// Sign in: what Weft on the web is, and GitHub to sign in.
 // Its words stay here: they show before the words are fetched.
 import { Mark } from './Tree';
 

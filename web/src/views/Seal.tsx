@@ -1,31 +1,24 @@
-// A Seal's one dialog. When its Eval left questions, they come first, one at
-// a time (17.4), each answered before the next, then a review of every answer
-// with the decision and its optional reason (17.5), and only there Seal; they
-// take the screen below the bar. With none, it stays in the bar's place: the
-// work it seals, the decision (accepted unless another is picked) and, for
-// the others, an optional reason. Picking sends nothing; Seal records it all
-// at once, and nothing is typed into an agent.
+// The decision on an Eval, in one dialog. When the Eval left questions, they
+// come first, one at a time, each answered before the next, then a review of
+// every answer with the decision and its optional reason, and only there
+// Seal; they take the screen below the bar. With none, it stays in the bar's
+// place: the decision (accepted unless another is picked) and, for the
+// others, an optional reason. Picking sends nothing; Seal records it all at
+// once, and nothing is sent to an agent.
 import { signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import * as m from '../machine';
 import * as A from '../answering';
-import { DISPOSITIONS, questionsRead, reasonsFor, sealMessage, type Disposition } from '../seal';
+import { DISPOSITIONS, decidedAt, questionsRead, reasonsFor, sealMessage, type Disposition } from '../seal';
 import { fill, w } from '../words';
 import { act } from './Asked';
+import { Sign } from './Icon';
 import { RuleBlock } from './Rule';
+import { PhoneBar } from './Tree';
 import { Dot } from './Wait';
 
-/** The Seal being decided: the work or the Eval it seals, and what the dialog says of it. */
-export const sealing = signal<{
-  project: string; unit?: string; eval?: string;
-  title: string; asks: number;
-  /** What Weft read of the harness's setup: said here, and the Seal can still go. */
-  warning?: string | null;
-} | null>(null);
-
-/** The work as the dialogs name it: `health endpoint · 2 Asks`. */
-export const workName = (title: string, asks: number) =>
-  asks === 1 ? fill('dialog.eval.work_one', { title }) : fill('dialog.eval.work', { title, n: String(asks) });
+/** The Seal being decided: its Eval, the work's title, and what the Eval covered and whose work it is, where that is known. */
+export const sealing = signal<{ project: string; eval: string; title: string; scope?: string; agent?: string } | null>(null);
 
 /** A tone's colours, as CSS properties: its fill, its text on a tinted ground, and that ground. */
 const TONES: Record<A.Tone, [string, string, string]> = {
@@ -46,7 +39,7 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** The questions as far as they are known: being read, none, being answered, or why they could not be read. */
 type Questions = 'reading' | null | A.Answering | { failed: string };
 
-export function SealDialog() {
+export function SealDialog({ wide }: { wide: boolean }) {
   const on = sealing.value;
   const [disposition, setDisposition] = useState<Disposition>('accepted');
   const [reason, setReason] = useState<string | null>(null);
@@ -87,7 +80,7 @@ export function SealDialog() {
     let gone = false;
     setQuestions('reading');
     // Not connected: nothing to ask, and the Seal says why it cannot go.
-    const read = m.request(questionsRead(on.project, on.eval ?? on.unit ?? '')) ?? Promise.resolve(null);
+    const read = m.request(questionsRead(on.project, on.eval)) ?? Promise.resolve(null);
     void read.then((answer) => {
       if (gone || sealing.value !== on) return;
       // A read that failed says why, and is never taken for no questions.
@@ -101,21 +94,22 @@ export function SealDialog() {
     };
   }, [on, tries]);
   if (!on) return null;
-  const { project, unit, eval: eval_ } = on;
   const answers = questions && questions !== 'reading' && !('failed' in questions) ? A.sealAnswers(questions) : null;
   const seal = async () => {
     // The Seal goes with every answer, or not at all.
     if (questions === 'reading' || (questions && !answers)) return;
     close();
-    // Sealing… in the bar's place, and on its work's row, until the machine answers; why not, there, after.
-    const shows = { words: w('wait.sealing'), about: `${on.title} · ${w(`seal.d.${disposition}`)}`, unit, row: 'wait.row_sealing' };
-    await act(sealMessage({ project, ...(unit ? { unit } : {}), ...(eval_ ? { eval: eval_ } : {}) }, disposition, reason, answers), null, undefined, shows);
+    // Sealing… in the bar's place until the machine answers; why not, there, after.
+    await act(sealMessage(on.project, on.eval, disposition, reason, answers), { words: w('wait.sealing'), about: `${on.title} · ${w(`seal.d.${disposition}`)}` });
+    decidedAt.value = Date.now();
   };
   const pick = (d: Disposition) => {
     setDisposition(d);
     setReason(null);
   };
-  const work = workName(on.title, on.asks);
+  const work = on.title;
+  const agent = on.agent ?? w('dialog.seal.agent');
+  const leave = <Sign icon="close" class="icon-act bare" label={w('act.close')} onClick={close} />;
 
   if (questions === 'reading') {
     return (
@@ -123,12 +117,10 @@ export function SealDialog() {
         <div class="pending-head">
           <span class="pending-what">{w('dialog.seal.title')}</span>
           <span class="pending-into">{work}</span>
+          <span class="spacer" />
+          {leave}
         </div>
         <p class="pending-why wait-inline" aria-busy="true"><Dot />{w('seal.q.reading')}</p>
-        <div class="pending-acts">
-          <span class="spacer" />
-          <button type="button" class="tree-act" onClick={close}>{w('act.cancel')}</button>
-        </div>
       </div>
     );
   }
@@ -139,11 +131,12 @@ export function SealDialog() {
         <div class="pending-head">
           <span class="pending-what">{w('dialog.seal.title')}</span>
           <span class="pending-into">{work}</span>
+          <span class="spacer" />
+          {leave}
         </div>
         <p class="pending-why ask-hint" role="alert">{questions.failed}</p>
         <div class="pending-acts">
           <span class="spacer" />
-          <button type="button" class="tree-act" onClick={close}>{w('act.cancel')}</button>
           <button type="button" class="tree-act tree-act--go" onClick={() => (setQuestions('reading'), setTries((n) => n + 1))}>{w('wait.try_again')}</button>
         </div>
       </div>
@@ -155,30 +148,34 @@ export function SealDialog() {
     const q = A.shown(questions);
     return (
       <div class="seal-asks" role="dialog" aria-label={title}>
+        {!wide && m.current.value && <PhoneBar machine={m.current.value} />}
         <div class={`seal-col${q ? '' : ' seal-col--review'}`}>
           <div class="seal-top">
-            <span class="seal-title">{title}</span>
+            <span class="seal-title">{title}{on.scope && <span class="seal-of">{` · ${on.scope}`}</span>}</span>
             <span class="spacer" />
             <span>{q ? A.counter(questions) : fill('seal.q.all_answered', { n: String(questions.questions.length) })}</span>
-            <button type="button" class="seal-quiet" onClick={close}>{w('act.cancel')}</button>
+            {leave}
           </div>
           <div class="seal-progress" role="progressbar" aria-valuemin={0} aria-valuemax={questions.questions.length} aria-valuenow={Math.min(questions.at + 1, questions.questions.length)}>
             <div style={{ width: `${(100 * Math.min(questions.at + 1, questions.questions.length)) / questions.questions.length}%` }} />
           </div>
+          {on.scope && <p class="seal-scope">{on.scope}</p>}
           {q
             ? <Asking a={questions} q={q} words={words} setWords={setWords} open={open} setOpen={setOpen} show={show} setQuestions={setQuestions} shownAt={shownAt.current} />
-            : <Review a={questions} show={show} disposition={disposition} reason={reason} pick={pick} setReason={setReason} warning={on.warning ?? null} seal={() => void seal()} />}
+            : <Review a={questions} show={show} disposition={disposition} reason={reason} pick={pick} setReason={setReason} agent={agent} seal={() => void seal()} />}
         </div>
       </div>
     );
   }
 
-  const records = fill(reason ? 'dialog.seal.records_why' : 'dialog.seal.records', { disposition: w(`seal.d.${disposition}`), work });
+  const records = fill(reason ? 'dialog.seal.records_why' : 'dialog.seal.records', { disposition: w(`seal.d.${disposition}`), work, agent });
   return (
     <div class="pending-bar seal-bar" role="dialog" aria-label={w('dialog.seal.title')}>
       <div class="pending-head">
         <span class="pending-what">{w('dialog.seal.title')}</span>
         <span class="pending-into">{work}</span>
+        <span class="spacer" />
+        {leave}
       </div>
       <div class="seal-kv">
         <span class="ask-eyebrow">{w('dialog.seal.decision')}</span>
@@ -191,13 +188,8 @@ export function SealDialog() {
           <span class="seal-optional seal-optional--after">{w('dialog.seal.optional')}</span>
         </div>
       )}
-      {/* What Weft read of the harness's setup takes the note's place by the acts, as the Ask's does; the note goes above. */}
-      {on.warning && <p class="pending-why seal-records">{records}</p>}
       <div class="pending-acts">
-        {on.warning
-          ? <><span class="pending-why ask-hint pending-warn">{on.warning}</span><span class="spacer" /></>
-          : <span class="pending-why seal-records">{records}</span>}
-        <button type="button" class="tree-act" onClick={close}>{w('act.cancel')}</button>
+        <span class="pending-why seal-records">{records}</span>
         <button type="button" class="tree-act tree-act--go" onClick={() => void seal()}>{w('act.seal')}</button>
       </div>
     </div>
@@ -313,9 +305,9 @@ function Asking({ a, q, words, setWords, open, setOpen, show, setQuestions, show
 }
 
 /** Every answer, each with Change; the decision and its reason; Back and Seal. */
-function Review({ a, show, disposition, reason, pick, setReason, warning, seal }: {
+function Review({ a, show, disposition, reason, pick, setReason, agent, seal }: {
   a: A.Answering; show: (a: A.Answering) => void; disposition: Disposition; reason: string | null;
-  pick: (d: Disposition) => void; setReason: (r: string | null) => void; warning: string | null; seal: () => void;
+  pick: (d: Disposition) => void; setReason: (r: string | null) => void; agent: string; seal: () => void;
 }) {
   const back = A.back(a);
   return (
@@ -335,7 +327,7 @@ function Review({ a, show, disposition, reason, pick, setReason, warning, seal }
               <div class="seal-row-answer">
                 <span class="seal-pill" style={tone(A.answerTone(answer))}><i class="seal-dot" aria-hidden="true" />{A.answerWords(answer, g?.words)}</span>
                 <span class="spacer" />
-                <button type="button" class="seal-quiet" aria-label={`${w('seal.q.change')}: ${q.behaviour}`} onClick={() => show(A.change(a, i))}>{w('seal.q.change')}</button>
+                <Sign icon="edit" class="seal-quiet is-icon" label={`${w('seal.q.change')}: ${q.behaviour}`} onClick={() => show(A.change(a, i))} />
               </div>
             </li>
           );
@@ -355,7 +347,7 @@ function Review({ a, show, disposition, reason, pick, setReason, warning, seal }
       <div class="seal-acts seal-acts--review">
         <button type="button" class="seal-quiet seal-back" data-waits={!back || undefined} onClick={() => back && show(back)}>{w('seal.q.back')}</button>
         <span class="spacer" />
-        {warning ? <span class="seal-records ask-hint pending-warn">{warning}</span> : <span class="seal-records">{w('seal.q.records')}</span>}
+        <span class="seal-records">{fill('seal.q.records', { agent })}</span>
         {A.maySeal(a) && <button type="button" class="seal-go" onClick={seal}>{w('act.seal')}</button>}
       </div>
     </>

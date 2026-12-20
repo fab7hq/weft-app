@@ -63,17 +63,14 @@ describe('a job heard', () => {
     J.heardProgress(progress({ end: { ok: true } }), 2_000);
     expect(J.byReq(4)).toBeNull();
     expect(J.byOn('weft', { work: 'ask_3' })).toBeNull();
-    expect(J.lastOn('weft', { work: 'ask_3' })?.end?.ok).toBe(true);
     J.heardProgress(progress({ id: 'job_9' }), 2_000 + J.KEEP_ENDED + 1);
     expect(J.jobs.value.job_7).toBeUndefined();
   });
 
-  it('that failed is kept until the person acts on it', () => {
+  it('that failed is kept', () => {
     J.heardProgress(progress({ end: { ok: false, why: 'the record moved' } }), 1_000);
     J.heardProgress(progress({ id: 'job_9' }), 60_000);
     expect(J.jobs.value.job_7?.end).toEqual({ ok: false, why: 'the record moved' });
-    J.letGo('job_7');
-    expect(J.jobs.value.job_7).toBeUndefined();
   });
 });
 
@@ -218,23 +215,5 @@ describe('a running Eval\'s steps', () => {
   it('take only the count under way when the job lists its steps otherwise', () => {
     const job = J.heardProgress({ type: 'progress', project: 'weft', job: { ...READERS, steps: [READERS.steps[1]] } }, 0)!;
     expect(J.evalLines(STEPS, job, 0).map((l) => [l.time, l.count])).toEqual([[null, null], ['4:31', '3 of 7 read'], [null, null], [null, null]]);
-  });
-});
-
-describe('an Eval held while its work\'s agent marks', () => {
-  const job = (now: string, end?: { ok: boolean }): J.Job => ({
-    id: 'job_1', kind: 'eval_open', on: { work: 'ask_1' }, age_ms: 0, end,
-    steps: ['step.asked_agent', 'step.marking', 'step.reading_change'].map((key, i, all) => ({
-      key, args: i === 0 ? { agent: 'Claude Code' } : {},
-      state: key === now ? 'now' : all.indexOf(now) > i ? 'done' : 'next',
-    })),
-  });
-  it('names its agent while it is asked and while it marks', () => {
-    expect(J.marking(job('step.asked_agent'))).toEqual({ agent: 'Claude Code' });
-    expect(J.marking(job('step.marking'))).toEqual({ agent: 'Claude Code' });
-  });
-  it('is over once the Eval reads, or the job ended', () => {
-    expect(J.marking(job('step.reading_change'))).toBeNull();
-    expect(J.marking(job('step.marking', { ok: true }))).toBeNull();
   });
 });

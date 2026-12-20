@@ -1,0 +1,84 @@
+// What this device holds of each agent besides what its machine tells: what
+// the person has chosen of its request, what they answered, the messages it
+// took that its conversation does not show yet, and the draft. A draft is kept
+// in this browser, so a page opened again has it.
+import { signal } from '@preact/signals';
+import { type AgentSession, type Answering, type Message, answeringOf, choose, landed, write as written } from './session';
+
+export interface Talk {
+  answering: Answering | null;
+  /** Each permission answered here, as its conversation keeps it. */
+  answered: { at: number; text: string }[];
+  /** What its agent took, until its conversation has it. */
+  landed: Message[];
+  draft: string;
+}
+
+const KEPT = 'weft.drafts';
+const NONE: Talk = { answering: null, answered: [], landed: [], draft: '' };
+
+function keptDrafts(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(KEPT) ?? '{}');
+  } catch {
+    return {};
+  }
+}
+
+const start = () => Object.fromEntries(Object.entries(keptDrafts()).map(([agent, draft]) => [agent, { ...NONE, draft }]));
+const talks = signal<Record<string, Talk>>(start());
+
+export const talkOf = (agent: string): Talk => talks.value[agent] ?? NONE;
+const set = (agent: string, to: Partial<Talk>) => (talks.value = { ...talks.peek(), [agent]: { ...(talks.peek()[agent] ?? NONE), ...to } });
+/** Keep a permission answered here in its conversation. */
+export const answeredNow = (agent: string, text: string, at: number) => set(agent, { answered: [...talkOf(agent).answered, { at, text }] });
+/** For tests: nothing held. */
+export const reset = () => void (talks.value = {});
+
+const same = (a: Answering | null, b: Answering | null) => JSON.stringify(a?.need) === JSON.stringify(b?.need);
+
+/** The machine told of a session: what was chosen stands while it asks the same. */
+export function heardOf(agent: string, was: AgentSession | null, now: AgentSession): void {
+  const had = talks.peek()[agent] ?? NONE;
+  const asks = answeringOf(now);
+  const took = was ? landed(was, now) : [];
+  if (same(had.answering, asks) && took.length === 0) return;
+  set(agent, { answering: same(had.answering, asks) ? had.answering : asks, landed: [...had.landed, ...took] });
+}
+
+const change = (agent: string, how: (a: Answering) => Answering) => {
+  const a = talkOf(agent).answering;
+  if (a) set(agent, { answering: how(a) });
+};
+export const pick = (agent: string, part: number, option: number, many: boolean) => change(agent, (a) => choose(a, part, option, many));
+export const write = (agent: string, part: number, text: string, many: boolean) => change(agent, (a) => written(a, part, text, many));
+/** Put away: its agent still waits. */
+export const close = (agent: string) => change(agent, (a) => ({ ...a, closed: true }));
+
+/** Back with the person: the request put away, or the words of a message that did not go, before what the field holds. */
+export function back(agent: string, words?: string): void {
+  if (words === undefined) return change(agent, (a) => ({ ...a, closed: false }));
+  const held = talkOf(agent).draft;
+  setDraft(agent, held ? `${words}\n${held}` : words);
+}
+
+export function setDraft(agent: string, draft: string): void {
+  set(agent, { draft });
+  try {
+    const { [agent]: _, ...others } = keptDrafts();
+    localStorage.setItem(KEPT, JSON.stringify(draft ? { ...others, [agent]: draft } : others));
+  } catch {
+    // A private window keeps it for this page only.
+  }
+}
+
+/**
+ * What its agent took that its conversation does not show yet. What the
+ * conversation has from the person since then is these, in their order: an app
+ * may keep a command in other words, and its clock may be a little behind.
+ */
+export function remaining(landed: Message[], items: { kind: string; at: number | null }[]): Message[] {
+  if (landed.length === 0) return landed;
+  const from = landed[0].at - 2000;
+  return landed.slice(items.filter((i) => i.kind === 'person' && (i.at === null || i.at >= from)).length);
+}

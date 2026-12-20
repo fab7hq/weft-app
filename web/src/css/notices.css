@@ -15,15 +15,12 @@
 }
 
 /* Mark all as read: the double check, and on a desktop its words. */
-.notices-all { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid transparent; background: none; color: var(--fab7-accent); font: 600 13px var(--font-sans); white-space: nowrap; cursor: pointer; border-radius: var(--weft-radius-control); }
-.notices-all-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.notices-said { margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--fab7-line); font-size: 13px; color: var(--fab7-amber-text); }
 
 /* A desktop's Notifications: under the bell, its right edge on the bell's, the screen under the bar dimmed; the list
    scrolls. */
 .notices-dim { position: fixed; left: 0; right: 0; bottom: 0; top: calc(48px + env(safe-area-inset-top, 0px)); z-index: 19; background: rgba(9, 13, 22, 0.55); }
 .notices-pop { position: absolute; top: calc(100% + 12px); right: 0; z-index: 20; width: 440px; display: flex; flex-direction: column; overflow: hidden; background: var(--fab7-surface); border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-panel); }
-.notices-head { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--fab7-line); }
+.notices-head { min-height: 36px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--fab7-line); }
 .notices-head h3 { margin: 0; flex: 1; font-size: 15px; font-weight: 600; }
 .notices-pop .notices-list { max-height: 420px; overflow-y: auto; }
 
@@ -36,18 +33,13 @@
 .notice-title { font-size: 14px; }
 .notice-when { font: 11px var(--font-mono); color: var(--fab7-faint); white-space: nowrap; padding-top: 2px; }
 .notice-go { color: var(--fab7-faint); padding-top: 1px; }
-.notice--read .notice-mark { color: var(--fab7-faint); }
-.notice--read .notice-title { color: var(--fab7-muted); }
 
 /* A phone's Notifications fill it, as Settings do: unread rows on their surface, when under what. */
 .notices-page .appbar { padding: 0 8px 0 16px; gap: 12px; }
 .notices-page .back { font-size: 16px; }
 .notices-title { flex: 1; font-size: 17px !important; }
-.notices-all--icon { width: 40px; height: 36px; padding: 0; justify-content: center; }
-.notices-all--icon .notices-all-icon { width: 20px; height: 20px; }
 .notices-page .notices-list { flex: 1; min-height: 0; overflow-y: auto; }
 .notices-page .notice { grid-template-columns: 14px minmax(0, 1fr) 12px; padding: 12px 16px; background: var(--fab7-surface); }
-.notices-page .notice--read { background: none; }
 .notices-page .notice-mark { padding-top: 5px; }
 .notices-page .notice-text { gap: 3px; }
 .notices-page .notice-where { font-size: 11.5px; }

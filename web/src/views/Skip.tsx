@@ -1,11 +1,10 @@
-// Files an Eval should skip: the findings under the Eval dialog's Reads row
-// (17.28), a project's settings section (9.13, 9.14), and an Eval's "Not
-// read" (11.16). Each finding shows its path, what it holds, the exact line
+// Files an Eval should skip, in a project's settings, and what an Eval did
+// not read, under its findings. Each finding shows its path, what it holds, the exact line
 // that keeps it out and one button; nothing is written until it is pressed.
 import { Fragment } from 'preact';
 import { useState } from 'preact/hooks';
 import * as m from '../machine';
-import { addedLabel, findingWhat, fixLabel, inSettings, left, lineWords, noLongerRead, notRead, type Finding, type Fix, type NotRead } from '../skip';
+import { findingWhat, fixLabel, inSettings, lineWords, notRead, type Finding, type Fix, type NotRead } from '../skip';
 import { w } from '../words';
 import { Dot } from './Wait';
 
@@ -19,46 +18,16 @@ function Line({ fix }: { fix: Fix }) {
   );
 }
 
-/** One finding: found (amber, its line and its button), taken (teal), or a nested repository (muted, nothing to take). */
-function Row({ f, take, busy }: { f: Finding; take: ((fix: Fix) => void) | null; busy: boolean }) {
-  if (f.kind === 'sub_repo') {
-    return (
-      <div class="skip-row skip-row--sub">
-        <span class="skip-mark" aria-hidden="true">○</span>
-        <div class="skip-body">
-          <div class="skip-what"><span class="skip-path">{f.path}</span>{' '}{findingWhat(f)}</div>
-        </div>
-      </div>
-    );
-  }
-  if (f.added) {
-    return (
-      <div class="skip-row skip-row--added">
-        <span class="skip-mark" aria-hidden="true">✓</span>
-        <div class="skip-body">
-          <div class="skip-what">
-            <span class="skip-added">{addedLabel(f.fix)}</span>{' '}
-            <span class="skip-about">
-              {'· '}
-              <span class="skip-path skip-added-path">{f.path}</span>
-              {f.fix && <span class="skip-path skip-added-line">{f.fix.line}</span>}
-              <span class="skip-gone-sep">{' — '}</span>
-              <span class="skip-gone">{noLongerRead(f)}</span>
-            </span>
-          </div>
-          {f.fix && <Line fix={f.fix} />}
-        </div>
-      </div>
-    );
-  }
+/** One finding: what it is, the line that keeps it out, and the button that takes it. */
+function Row({ f, take, busy }: { f: Finding; take: (fix: Fix) => void; busy: boolean }) {
   return (
     <div class="skip-row">
       <span class="skip-mark" aria-hidden="true">■</span>
       <div class="skip-body">
-        <div class="skip-what"><span class="skip-path">{f.path}</span>{' '}<span class="skip-about"><span class="skip-dash">{'— '}</span>{findingWhat(f)}</span></div>
+        <div class="skip-what"><span class="skip-path">{f.path}</span>{' '}<span class="skip-about">{`— ${findingWhat(f)}`}</span></div>
         {f.fix && <Line fix={f.fix} />}
       </div>
-      {f.fix && take && (
+      {f.fix && (
         <button class="skip-take" type="button" aria-busy={busy || undefined} onClick={() => take(f.fix!)}>{busy && <Dot />}{fixLabel(f.fix)}</button>
       )}
     </div>
@@ -66,10 +35,9 @@ function Row({ f, take, busy }: { f: Finding; take: ((fix: Fix) => void) | null;
 }
 
 /** Take a finding's line: one at a time; what the machine would not do stays said until the next press. */
-function useTake(project: string | null): [take: ((fix: Fix) => void) | null, busy: string | null, refused: string | null] {
+function useTake(project: string): [take: (fix: Fix) => void, busy: string | null, refused: string | null] {
   const [busy, setBusy] = useState<string | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
-  if (!project) return [null, busy, refused];
   const take = (fix: Fix) => {
     if (busy) return;
     setBusy(fix.line);
@@ -82,26 +50,7 @@ function useTake(project: string | null): [take: ((fix: Fix) => void) | null, bu
   return [take, busy, refused];
 }
 
-/** The Eval dialog's findings, under its Reads row (17.28): those taken first, in teal, and how many are left. */
-export function CheckBeforeReads({ findings, project }: { findings: Finding[]; project: string | null }) {
-  const [take, busy, refused] = useTake(project);
-  if (findings.length === 0) return null;
-  const count = left(findings);
-  return (
-    <div class="skip-check" role="group" aria-label={w('skip.check_before')}>
-      <div class="skip-check-head">
-        <span class="skip-check-title">{w('skip.check_before')}</span>
-        {count && <span class="skip-check-left">{count}</span>}
-      </div>
-      <div class="skip-list skip-list--dialog">
-        {findings.map((f) => <Row key={`${f.kind}:${f.path}`} f={f} take={take} busy={busy !== null && busy === f.fix?.line} />)}
-      </div>
-      {refused && <p class="pending-why ask-hint" role="alert">{refused}</p>}
-    </div>
-  );
-}
-
-/** A project's settings section (9.13): every finding with its line and button, and Check again; none, a quiet ✓ (9.14). */
+/** A project's settings section: every finding with its line and button, and Check again; none, a quiet ✓. */
 export function SkipSection({ project }: { project: string }) {
   const [take, busy, refused] = useTake(project);
   const [checking, setChecking] = useState(false);
@@ -139,7 +88,7 @@ export function SkipSection({ project }: { project: string }) {
   );
 }
 
-/** What an Eval counted and did not read, by kind and folder (11.16). */
+/** What an Eval counted and did not read, by kind and folder. */
 export function NotReadSection({ rows }: { rows: NotRead[] }) {
   const said = notRead(rows);
   if (!said) return null;

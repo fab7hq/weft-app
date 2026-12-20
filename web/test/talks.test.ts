@@ -1,0 +1,61 @@
+// What this device holds of each agent: what was chosen, what was said and is
+// on its way, and the draft; kept as the machine tells of the session again.
+import { readFileSync } from 'node:fs';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { AgentSession, Message } from '../src/session';
+import { back, close, heardOf, pick, remaining, reset, setDraft, talkOf, write } from '../src/talks';
+import { use } from '../src/words';
+
+beforeAll(() => use(JSON.parse(readFileSync('web/public/words.json', 'utf8'))));
+beforeEach(reset);
+
+const session = (more: Partial<AgentSession> = {}): AgentSession => ({
+  pane: 1, harness: 'claude', folder: '/w', session: 's', runs: 'headless', turn: false, asks: [], model: 'opus', models: [], effort: null,
+  efforts: [], signed_out: false, hooks_to_review: 0, error: null, stopped: null, judge: null, unit: 'session:s', eval: null, sending: [], inbox: [], ...more,
+});
+const ask = (id: number) => ({ id, child: null, tool: 'Bash', command: 'cargo build', for_session: true });
+const message = (id: string, at = 1000): Message => ({ id, text: id, at, state: 'handed', team: false });
+
+describe('what an agent asks', () => {
+  it('keeps what was chosen while the session is told again, and starts over at the next request', () => {
+    heardOf('a', null, session({ asks: [ask(4)] }));
+    pick('a', 0, 1, false);
+    heardOf('a', session({ asks: [ask(4)] }), session({ asks: [ask(4), ask(5)], turn: true }));
+    expect(talkOf('a').answering?.picked).toEqual([[1]]);
+    heardOf('a', session({ asks: [ask(4)] }), session({ asks: [ask(5)] }));
+    expect(talkOf('a').answering).toMatchObject({ need: { is: 'ask', id: 5 }, picked: [[]] });
+    heardOf('a', session({ asks: [ask(5)] }), session());
+    expect(talkOf('a').answering).toBeNull();
+  });
+
+  it('is put away by Close and answers nothing', () => {
+    heardOf('a', null, session({ asks: [ask(4)] }));
+    write('a', 0, 'the tests first', false);
+    close('a');
+    expect(talkOf('a').answering).toMatchObject({ closed: true, own: ['the tests first'] });
+    back('a');
+    expect(talkOf('a').answering).toMatchObject({ closed: false, own: ['the tests first'] });
+  });
+});
+
+describe('a message on its way', () => {
+  it('shows after its agent took it, until the conversation has it', () => {
+    heardOf('a', session({ sending: [message('one'), message('two', 5000)] }), session({ sending: [message('two', 5000)] }));
+    expect(talkOf('a').landed.map((x) => x.id)).toEqual(['one']);
+    heardOf('a', session({ sending: [message('two', 5000)] }), session());
+    const landed = talkOf('a').landed;
+    const said = (at: number) => ({ kind: 'person' as const, at });
+    expect(remaining(landed, [said(-5000)]).map((x) => x.id)).toEqual(['one', 'two']);
+    expect(remaining(landed, [said(0), { kind: 'agent', at: 1500 }]).map((x) => x.id)).toEqual(['two']);
+    expect(remaining(landed, [said(0), said(5000)])).toEqual([]);
+  });
+
+  it('gives its words back before the draft when it could not be taken', () => {
+    setDraft('a', 'and then');
+    back('a', 'run the tests');
+    expect(talkOf('a').draft).toBe('run the tests\nand then');
+    setDraft('a', '');
+    back('a', 'run the tests');
+    expect(talkOf('a').draft).toBe('run the tests');
+  });
+});

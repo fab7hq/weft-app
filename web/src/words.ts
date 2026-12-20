@@ -1,7 +1,7 @@
 // The words this app shares with Weft's desktop app, by key, from /words.json: its
 // language pack, fetched at start and never cached, so a replaced file shows
 // on the next refresh. Words only the web app has stay where they are used.
-import type { Report, Session, Status } from './machine';
+import type { Report, Status } from './machine';
 
 let table: Record<string, string> = {};
 
@@ -30,32 +30,8 @@ export function fill(key: string, values: Record<string, string>): string {
   return Object.entries(values).reduce((s, [name, value]) => s.replaceAll(`{${name}}`, value), w(key));
 }
 
-/** A turn: a tab's (`ended`, its turn) or a session's (`turn_ended`), both said "turn ended". */
-export type Turn = 'ready' | 'working' | 'waiting' | 'ended' | 'turn_ended';
-export type Word = 'asking' | 'asked' | 'evaled' | 'sealed' | 'cancelled';
-
-export const turnWord = (t: Turn) => w(`turn.${t === 'ended' ? 'turn_ended' : t}`);
-export const stateWord = (s: Word) => w(`word.${s}`);
-
-/** An agreement as the record writes it: `0.67`, `1.0`. */
-export function score(v: number): string {
-  const two = v.toFixed(2);
-  return two.endsWith('0') ? two.slice(0, -1) : two;
-}
-
 /** A Seal's decision as a person reads it. */
 export const decision = (d: string) => (d === 'deferred' ? 'parked' : d === 'abandoned' ? 'dropped' : d);
-
-/** An agent's second line (card 11.12): its harness when its name is not, its state, its time. */
-/** An agent as the tree names it: the first line it was asked, else its harness. */
-export const agentName = (s: { title: string | null; harness: string }) => s.title?.split('\n')[0].trim() || s.harness;
-
-export function agentAbout(s: Session, time: string): string {
-  const said: string[] = s.title ? [s.harness] : [];
-  if (s.state === 'quiet') return [...said, fill('state.last_active', { time })].join(' · ');
-  const state = s.state === 'ended' ? w('state.ended') : s.turn === 'waiting' || s.asked ? w('turn.waiting') : w('state.running');
-  return [...said, state, time].join(' · ');
-}
 
 /** A report's counts in plain words: `2 found · 1 not settled`, or `nothing found`. Never done, met or aligned. */
 export function reportWord(r: Report): string {
@@ -97,3 +73,6 @@ export function statusTone(s: Status): string {
       return '';
   }
 }
+
+/** An agent as the tree names it: the first line it was asked, else its harness. */
+export const agentName = (s: { title: string | null; harness: string }) => s.title?.split('\n')[0].trim() || s.harness;

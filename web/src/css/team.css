@@ -1,14 +1,14 @@
-/* Teams (cards 20.1, 20.4–20.14): a team's screen and its Settings, the panel of the pane that makes or changes one, its coach, To review, and TEAMS in the tree. */
+/* Teams: a team's screen and its Settings, the panel of the pane that makes or changes one, its coach, To review, and TEAMS in the tree. */
 
 /* TEAMS in the tree. */
-.tree-row--team { height: 36px; padding: 0 16px 0 32px; font-size: 13px; }
+.tree-row--team { font-size: 13px; }
 .tree-row--team .tree-name { font-size: 13px; }
 .tree-row--team[aria-selected="true"] .tree-name { font-weight: 600; }
 .tree-row--new-team .tree-name, .tree-row--new-team[aria-selected="true"] .tree-name { color: var(--fab7-accent); font-weight: 400; }
 .team-dot { flex: none; font: 11px var(--font-mono); }
 .team-dot.dim { color: var(--fab7-faint); }
 .tree-row--team .tree-more { min-height: 0; }
-/* Under its team, its lead, each pane its agents work in, then its coach (card 20.7): one line, its agent and where
+/* Under its team, its lead, each pane its agents work in, then its coach: one line, its agent and where
    it stands. A click opens the pane. */
 .tree-row--team-agent { height: 30px; padding-left: 52px; gap: 10px; font-size: 12.5px; }
 .tree-row--team-agent .agent-dot { font-size: 10px; }
@@ -153,7 +153,7 @@
 /* A work pending until a set time. */
 .team-wk-status.pending, .team-dot.pending { color: var(--fab7-orange); }
 
-/* The pane that makes or changes a team (20.5, 20.9): on a desktop, the agent and the team beside it. */
+/* The pane that makes or changes a team: on a desktop, the agent and the team beside it. */
 .making { flex: 1; min-height: 0; display: flex; gap: 16px; padding: 16px 20px; background: var(--fab7-canvas); }
 .making-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-void); overflow: hidden; }
 .making-side { flex: none; width: 340px; display: flex; flex-direction: column; gap: 8px; padding: 0; overflow-y: auto; }
@@ -177,14 +177,7 @@
 .making-sheet .team-sec { padding: 4px 0 0; }
 .making-foot { margin-top: 12px; }
 
-/* Pick the agent that makes or changes a team (20.4): the options one under another, a line between them. */
-.start--team .start-list { padding: 0; }
-.start--team .start-option { height: 44px; padding: 0 14px; gap: 12px; border-bottom: 1px solid var(--fab7-line); font-size: 16px; }
-.start--team .start-option:last-child { border-bottom: 0; }
-.start--team.start--wide .start-option { height: 43px; }
-.start--team .fab7-group.start-pick { padding: 6px 0 0; margin-bottom: -4px; }
-
-/* A team's Settings (20.11): on a phone, the rows on their surface between lines; on a desktop, a sheet beside the tree,
+/* A team's Settings: on a phone, the rows on their surface between lines; on a desktop, a sheet beside the tree,
  * its title in its head and Close in its foot. */
 /* A team's sheet on a desktop (its Settings, its coach): what it shows, then Close in its foot. */
 .team-sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -204,7 +197,7 @@
   .team-settings .settings-text > span:first-child { font-size: 15px; }
 }
 
-/* The coach (20.6): its pane, and beside it on a desktop, under it on a phone, what went wrong, its proposed change and
+/* The coach: its pane, and beside it on a desktop, under it on a phone, what went wrong, its proposed change and
  * every change. */
 .coach { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: 16px; }
 .coach--wide { overflow: hidden; gap: 12px; padding: 16px 20px; }

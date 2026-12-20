@@ -1,7 +1,4 @@
-/* agent: the agent's screen (M3.x, D3.x, M10.2, D10.2), drawn to the cards. */
-
-/* Ask into this agent, at the header's right (M3.11). */
-.appbar-ask { flex: none; padding: 7px 16px; }
+/* agent: the agent's screen, drawn to the cards. */
 
 /* A pane's tabs: the one shown in the pane you are in framed blue,
    one shown in another pane framed, the rest plain; amber ● while their
@@ -53,77 +50,31 @@
 .drop-zone--right { inset: 52px 12px 58px 50%; }
 .drop-tab { padding: 6px 12px; color: var(--fab7-accent); border: 1px solid var(--fab7-accent); background: var(--fab7-selected); border-radius: var(--weft-radius-control); }
 
-/* The pane, and what is said under it (M3.6, M3.8). */
+/* The pane, and what is said under it. */
 .pane-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--fab7-void); }
 .pane { position: relative; flex: 1; min-height: 0; padding: 14px; border: 0; background: var(--fab7-void); overflow: hidden; outline: none; }
 .agent--wide .pane { padding: 16px 20px; }
 /* Active: a 2 px blue border, the screen where it was. */
 /* Alone, the pane needs no frame; split, the one you are in is framed. */
-/* The agent's screen, at the agent's own size: a wider one scrolls sideways; a
-   vertical drag is the app's (the history), never the page's, so it never reloads it.
-   Its own stacking context: xterm.js's layers (WebGL's link canvas among them)
-   stay under the history and the scroll bars drawn over it. */
-.pane-screen { width: 100%; height: 100%; overflow: auto hidden; touch-action: pan-x; overscroll-behavior: contain; scrollbar-width: thin; isolation: isolate; }
-/* A phone's scroll bars (M3.3, M3.14): up and down at the right, sideways at the bottom. */
-.pane-bar { position: absolute; z-index: 2; background: var(--fab7-surface); touch-action: none; }
-.pane-bar span { position: absolute; background: var(--fab7-line-hover); }
-.pane[data-active="true"] .pane-bar span { background: var(--fab7-accent); }
-.pane-bar--v { right: 3px; top: 12px; bottom: 12px; width: 4px; }
-.pane-bar--v span { left: 0; right: 0; }
-.pane-bar--h { left: 12px; right: 12px; bottom: 3px; height: 4px; }
-.pane-bar--h span { top: 0; bottom: 0; }
-/* A finger needs more than 4 px to hold: the bar's reach is wider than it looks. */
-.pane-bar::before { content: ''; position: absolute; inset: -10px; }
-.pane-said { margin: 0; flex: none; padding: 8px 14px; font: 400 13px var(--font-sans); color: var(--fab7-amber-text); }
-/* The history, inside the pane: its lines where the screen's are. */
-.pane-history { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 11px; background: var(--fab7-void); }
-.pane-history pre { flex: 1; min-height: 0; margin: 0; padding: 0; overflow: auto; -webkit-overflow-scrolling: touch; font: 400 12px/18px var(--font-mono); color: var(--fab7-text); white-space: pre-wrap; }
 
-/* An ended agent (M3.7, D3.7). */
+/* An ended agent. */
 .ended { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; padding: 24px 20px; }
 .agent--wide .ended { padding: 20px; }
-.ended-said { margin: 0; align-self: stretch; font-size: 15px; color: var(--fab7-muted); }
 .ended .tree-act { flex: none; align-self: center; white-space: nowrap; padding: 11px 16px; border: 1px solid var(--fab7-line); }
 
-/* A key, as the cards draw every key: a bevelled cap, the full width of its row's share. */
-.agent-key { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; padding: 7px 0; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-text); font: 400 11px/18px var(--font-mono); white-space: nowrap; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; border-radius: var(--weft-radius-control); }
-.agent-key:active { background: var(--fab7-selected); }
-.key-lit { background: var(--fab7-selected); border-color: var(--fab7-accent); color: var(--fab7-accent); font-weight: 600; }
-
-/* The message row: the pill and a round ▶ (M3.1, D3.1); a send that did
-   not go says why above it (M10.2, D10.2). The key bar under it, when there
-   is one, takes the room at the bottom. */
+/* The message row: the box and ▶; a send that did not go says why above it. */
 .message-foot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 30px; background: var(--fab7-panel); border-top: 1px solid var(--fab7-line); }
-.message-foot--said { padding: 10px 16px 30px; }
-.message-foot.message-foot--keys { padding-bottom: 8px; }
-/* A desktop has no home bar to leave room for (D15.1). */
+/* A desktop has no home bar to leave room for. */
 .message-foot.message-foot--wide { padding: 8px 12px; }
-.message-foot .message-said { margin: 0; padding: 0; border: 0; font-size: 13px; color: var(--fab7-amber-text); }
-.message-row { display: flex; gap: 8px; align-items: flex-end; }
 .message-input { flex: 1; min-width: 0; box-sizing: border-box; margin: 0; padding: 10px 14px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-text); font: 400 13px/18px var(--font-sans); outline: none; resize: none; overflow-y: auto; max-height: calc(5lh + 22px); border-radius: var(--weft-radius-control); }
 .message-input::placeholder { color: var(--fab7-faint); opacity: 1; }
-.message-field { position: relative; flex: 1; min-width: 0; display: flex; }
 .message-input:focus { border-color: var(--fab7-accent); }
-/* A phone zooms into a box under 16 px when it takes the focus: the words
-   typed are drawn at 16, the placeholder at the card's 13. */
-@media (pointer: coarse) { .message-input { font-size: 16px; } .message-input::placeholder { font-size: 13px; } }
+/* A phone zooms into a box under 16 px when it takes the focus. */
+@media (pointer: coarse) { .message-input { font-size: 16px; } }
 .send-key { flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 8px 13px; border: 1px solid var(--fab7-accent); background: var(--fab7-button); color: var(--fab7-on-button); font: 400 13px var(--font-sans); cursor: pointer; border-radius: var(--weft-radius-control); }
 .send-key:hover { background: var(--fab7-accent); }
 .agent--wide .message-foot { gap: 0; padding: 0; }
-.agent--wide .message-foot .message-said { padding: 8px 14px; }
-.agent--wide .message-row { padding: 10px 14px; }
-.agent--wide .message-foot--said .message-row { border-top: 1px solid var(--fab7-line); }
 .agent--wide .message-input { padding: 9px 14px; }
-
-/* The key bar: two rows under the message row, row two opened by Fn; on the
-   on-screen keyboard while typing, else over the home bar's room. */
-.keys-on-keyboard { flex: none; background: var(--fab7-panel); border-top: 1px solid var(--fab7-line); }
-.agent-keys { display: flex; flex-direction: column; gap: 5px; padding: 7px 8px; }
-.keys-at-rest .agent-keys { padding-bottom: 24px; }
-.key-row { display: flex; gap: 4px; align-items: stretch; }
-/* A desktop has its own keyboard, and its bar's Keys (D10.2, D3.11); a
-   tablet's on-screen keyboard still gets the bar on top of it. */
-@media (pointer: fine) { .agent--wide .keys-on-keyboard { display: none; } }
 
 /* A phone: the agent named in the header, the dots under it, the list of agents. */
 .agent-head { flex: none; touch-action: none; }
@@ -152,12 +103,11 @@
 .split-bar { flex: none; display: flex; align-items: center; gap: 8px; height: 36px; box-sizing: border-box; padding: 0 12px; background: var(--fab7-panel); border-bottom: 1px solid var(--fab7-line); }
 .split-said { flex: 1; min-width: 0; font: 600 11px var(--font-mono); letter-spacing: 0.08em; color: var(--fab7-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .split-focused { font-weight: 600; color: var(--fab7-accent); }
-.split-bar .view-switch--wide { margin-left: 0; }
 .panes-grid { flex: 1; min-height: 0; display: flex; }
 /* In a pane, the agent fills it, on the terminal's well. */
 .pane-box > .agent { flex: 1 1 0; min-height: 0; background: var(--fab7-void); }
 
-/* Over a pane scrolled away from its newest line, bottom right: the way back to it (cards 3.5, 12.5). */
+/* Over a pane scrolled away from its newest line, bottom right: the way back to it. */
 .to-end { position: absolute; right: 20px; bottom: 14px; z-index: 2; width: 32px; height: 32px; padding: 0; display: flex; align-items: center; justify-content: center; background: var(--fab7-surface); border: 1px solid var(--fab7-line-hover); border-radius: var(--weft-radius-control); color: var(--fab7-text); font: 400 16px/1 var(--font-sans); cursor: pointer; }
 .to-end--wide { bottom: 20px; }
 /* A tab's right-click menu, at the pointer. */

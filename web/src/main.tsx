@@ -17,12 +17,13 @@ import './css/skip.css';
 import './css/viewer.css';
 import './css/team.css';
 import './css/notices.css';
+import './css/session.css';
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
-// The app fits what is visible above the on-screen keyboard, so the key bar
-// and the message row sit on top of it (web-app.md §6). Safari keeps the page
+// The app fits what is visible above the on-screen keyboard, so the
+// message field sits on top of it. Safari keeps the page
 // its full height under the keyboard and scrolls what is visible down to the
 // box that took the focus: the app follows what is visible, where it is.
 const fit = () => {

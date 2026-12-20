@@ -23,8 +23,6 @@ export interface Finding {
   kinds_of_files: [string, number][];
   /** Null when no line keeps it out. */
   fix: Fix | null;
-  /** In an Eval dialog: its line was taken while the dialog was open. */
-  added?: boolean;
 }
 
 /** What an Eval counted and did not read, of one kind, in one folder. */
@@ -55,33 +53,17 @@ export function findingWhat(f: Finding): string {
       return fill('skip.media', { n });
     case 'large_text':
       return fill('skip.large_text', { size: megabytes(f.bytes) });
+    // Not listed: nothing there is part of this project's Evals.
     case 'sub_repo':
-      if (f.files === 0 && f.commits > 0) return f.commits === 1 ? w('skip.sub_repo_commit') : fill('skip.sub_repo_commits', { n: num(f.commits) });
-      return f.files === 1 ? w('skip.sub_repo_one') : fill('skip.sub_repo', { n });
+      return '';
   }
 }
 
 /** The button that takes a finding's line, by the file it goes in. */
 export const fixLabel = (fix: Fix) => w(fix.file === '.gitignore' ? 'skip.add_ignore' : 'skip.mark_generated');
 
-/** What a finding whose line was taken says, in teal. */
-export const addedLabel = (fix: Fix | null) => w(fix?.file === '.gitignore' ? 'skip.added_ignore' : 'skip.added_generated');
-
-/** How many files a taken line keeps from the readers. */
-export const noLongerRead = (f: Finding) => (f.files === 1 ? w('skip.no_longer_read_one') : fill('skip.no_longer_read', { n: num(f.files) }));
-
 /** What a project's settings list: never a nested repository. */
 export const inSettings = (findings: Finding[]) => findings.filter((f) => f.kind !== 'sub_repo');
-
-/** `1 of 2 left`: the findings with a line not yet taken, out of all with one; null when none has one. */
-export function left(findings: Finding[]): string | null {
-  const fixable = findings.filter((f) => f.fix);
-  if (fixable.length === 0) return null;
-  return fill('skip.left', { left: num(fixable.filter((f) => !f.added).length), n: num(fixable.length) });
-}
-
-/** Whether some finding still has a line to take. */
-export const anyLeft = (findings: Finding[]) => findings.some((f) => f.fix && !f.added);
 
 /** A line's words, so it wraps only between them: `research/papers/*\/evidence/**`, `linguist-generated=true`. */
 export const lineWords = (line: string) => line.split(' ');

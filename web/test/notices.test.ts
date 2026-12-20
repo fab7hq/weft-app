@@ -1,9 +1,9 @@
 // The bell's list: each agent that waits, and each team's staged step and
-// card but a proposal and an agent app that asks, the unread first, each
-// newest first.
+// card but a proposal, an agent app that asks and what was closed, newest
+// first.
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { noticeTime, noticesOf } from '../src/notices';
+import { noticesOf } from '../src/notices';
 import { use } from '../src/words';
 
 beforeAll(() => use(JSON.parse(readFileSync('web/public/words.json', 'utf8'))));
@@ -50,39 +50,37 @@ function weaves(): Record<string, Record<string, any>[]> {
   };
 }
 
-const TITLES: Record<string, string> = { ask_g2: 'Round · Nov 29', ask_g1: 'Round · Nov 28' };
 
 describe('the bell', () => {
-  it('lists the unread first, newest first, then the read; never a run ready for review, a proposal, an app that asks, or a test round', () => {
+  it('lists what still waits, newest first; never what was closed, a run ready for review, a proposal, an app that asks, or a test round', () => {
     const agents = [
       agent('w-0', '/studio/weft', 'claude', 'waiting', at(30, 11, 44)),
       agent('w-1', '/studio/weft', 'codex', 'working', at(30, 11)),
-      agent('f-0', 'fab7', 'codex', 'waiting', at(27, 16, 10), { read: true }),
+      agent('f-0', 'fab7', 'codex', 'waiting', at(27, 16, 10)),
       agent('w-2', '/studio/weft', 'claude', 'waiting', at(30, 11), { running: false }),
       // The reviewer's pane, whose app asks: listed as its agent, by its team's name.
       agent('s-14', '/studio', 'codex', 'waiting', at(30, 11, 31)),
     ];
-    const list = noticesOf(agents, weaves(), (a) => (a === 'w-0' ? 'fix login' : null), () => (item) => TITLES[item] ?? null, NOW, 0);
-    expect(list.map((n) => [n.where, n.title, n.when, n.read])).toEqual([
-      ['game research · coach', 'Two changes undone: it no longer coaches on its own', '11:50', false],
-      ['weft · claude · fix login', 'Waits for your input', '11:44', false],
-      ['delivery · builder', 'Next step waits for your yes', '11:40', false],
-      ['delivery · reviewer', 'Its step failed: the team is held', '11:35', false],
-      ['delivery · reviewer', 'Its agent app asks you', '11:31', false],
-      ['delivery · lead', 'Stopped and could not restart', '11:22', false],
-      ['game research · coach', "The coach's change did not read, twice", 'Nov 28 17:40', true],
-      ['fab7 · codex', 'Waits for your input', 'Nov 27 16:10', true],
+    const asks = (a: string) => (a === 's-14' ? 'asks to run git push' : a === 'f-0' ? 'signed out' : null);
+    const views = weaves();
+    // A run ready whose Eval was read waits for the person's Seal.
+    views['/studio'][0].evals = { ask_g2: { id: 'evl_1', found: '1 to look at', at: at(29, 11, 2), reading: false, eval: '', seal: '', may_seal: true } };
+    views['/studio'][0].items.ask_g2.title = 'Round · Nov 29';
+    const list = noticesOf(agents, views, (a) => (a === 'w-0' ? 'fix login' : null), asks, NOW, 0);
+    expect(list.map((n) => [n.where, n.title, n.when])).toEqual([
+      ['game research · coach', 'Two changes undone: it no longer coaches on its own', '11:50'],
+      ['weft · claude · fix login', 'Waits for your input', '11:44'],
+      ['delivery · builder', 'Next step waits for your yes', '11:40'],
+      ['delivery · reviewer', 'Stopped, and the team waits for it', '11:35'],
+      ['delivery · reviewer', 'Asks to run git push', '11:31'],
+      ['delivery · lead', 'Stopped and could not restart', '11:22'],
+      ['game research · Round · Nov 29', 'Your Eval: 1 to look at', 'Yesterday 11:02'],
+      ['fab7 · codex', 'Signed out', 'Nov 27 16:10'],
     ]);
     // What a click acts on: the agent, or the team's notice by its id.
     expect(list[1]).toMatchObject({ kind: 'agent', agent: 'w-0' });
     expect(list[2]).toMatchObject({ kind: 'team', project: '/studio', weave: 'delivery', id: 'd/st-1', coach: false });
     // The coach's card opens its screen.
     expect(list[0]).toMatchObject({ kind: 'team', weave: 'game-research', id: 'g/c-1', coach: true });
-  });
-
-  it('says the time alone today', () => {
-    expect(noticeTime(at(30, 9, 5), NOW, 0)).toBe('09:05');
-    expect(noticeTime(at(29, 9, 5), NOW, 0)).toBe('Yesterday 09:05');
-    expect(noticeTime(0, NOW, 0)).toBe('');
   });
 });

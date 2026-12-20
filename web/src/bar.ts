@@ -1,5 +1,4 @@
-// The confirmation bar's words, from the machine's own.
-import type { Project, Why } from './machine';
+// Times as the screens say them, and the confirmation bar's words, from the machine's own.
 import { fill, w } from './words';
 
 /** The machine's why, as the bar says it: its wrapped lines joined into sentences. */
@@ -20,6 +19,9 @@ export function clock(at: number): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
+/** A time of day on this device's clock. */
+export const clockHere = (at: number): string => clock(at - new Date(at).getTimezoneOffset() * 60_000);
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -39,25 +41,26 @@ export function dayTime(at: number, now: number, offset: number): string {
   return year === new Date(now + offset).getUTCFullYear() ? `${date} ${time}` : `${date} ${year} ${time}`;
 }
 
+/** Its day alone: `Today`, `Yesterday`, `Nov 28`. */
+export function dayOf(at: number, now: number, offset: number): string {
+  const said = dayTime(at, now, offset);
+  return said.slice(0, said.lastIndexOf(' ')) || said;
+}
+
+/** A time as short as it can be: its time of day when it is of today, else with its day. */
+export function shortTime(at: number, now: number, offset: number): string {
+  const today = Math.floor((now + offset) / DAY) <= Math.floor((at + offset) / DAY);
+  return today ? clock(at + offset) : dayTime(at, now, offset);
+}
+
 /** An agent's time with its day, on this device's clock; nothing when it has none. */
 export function agentTime(at: number, now: number = Date.now()): string {
   return at > 0 ? dayTime(at, now, -new Date(now).getTimezoneOffset() * 60_000) : '';
 }
 
-/** At most `n` characters, ending in … when cut, as the desktop app clips. */
-export function clip(s: string, n: number): string {
-  return s.length <= n ? s : `${s.slice(0, n - 1)}…`;
-}
-
 /** A day and a time, as the desktop app stamps one: `2026-10-08 11:29`, of the record's UTC day. */
 export function stamp(at: number): string {
   return `${new Date(at).toISOString().slice(0, 10)} ${clock(at)}`;
-}
-
-/** A day and a time, as a person reads them: `17 Nov 11:20`. */
-export function dayClock(at: number): string {
-  const d = new Date(at);
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${clock(at)}`;
 }
 
 /** A dialog's yes button, as the machine names it. */
@@ -71,31 +74,4 @@ export interface Go {
 export function yesOf(pending: { go?: Go | null }): { label: string; tone: 'go' | 'warn' } {
   const go = pending.go;
   return { label: w(go?.word ?? 'act.send'), tone: go?.warn ? 'warn' : 'go' };
-}
-
-/** What Weft reads of a harness's setup: said where the act is, never a stop,
- * since the reading may be wrong. Every other why-not stops its act. */
-export function isSetup(why: Why | null | undefined): why is Why {
-  return why?.key === 'why.not_set_up' || why?.key === 'why.cannot_ask';
-}
-
-/** A why-not in the web's words; a harness not set up says where to set it up. */
-export function sentence(why: Why, machine: string): string {
-  const s = fill(why.key, { harness: why.harness ?? '', title: why.title ?? '', machine });
-  return why.key === 'why.not_set_up' ? `${s} ${fill('web.why.set_up_on', { machine })}` : s;
-}
-
-/** What Weft read of the setup of the harness an Ask goes to: on its agent's row, else on the project. */
-export function setupOf(p: Pick<Project, 'ask' | 'agents'> | undefined, harness: string, agent?: string): Why | null {
-  const rows = p?.agents.rows.filter((r) => r.harness === harness) ?? [];
-  const mine = agent ? rows.filter((r) => r.agent === agent) : rows;
-  const said = [...mine.map((r) => r.ask), p?.ask].find((why) => isSetup(why) && why.harness === harness);
-  return said ?? null;
-}
-
-/** The Ask sheet's one warning: Weft's own reading of the harness first, else
- * why the machine would not draft the Ask. Either way the Ask can still go. */
-export function askWarning(setup: Why | null, refused: string | null, machine: string): string | null {
-  if (setup) return sentence(setup, machine);
-  return refused ? `${fill('ask.may_not', { why: refused.trim().replace(/\.$/, '') })}.` : null;
 }

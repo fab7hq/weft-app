@@ -1,8 +1,8 @@
-// A team (cards 20.1, 20.7, 20.8): its head with Coach, Settings and Stop,
-// its rows and its work, what needs you a leaf of its work; a draft (20.10):
-// its head with Delete and Change, and its rows alone; its Settings (20.11);
-// and TEAMS in the tree. The rows are one component, on every team screen: one line each
-// on a desktop's page, two beside a pane and on a phone. Every act is the
+// A team: its head with Change, Coach, Settings and Stop, its rows and its
+// work, what needs the person a leaf of its work; a draft: its head with
+// Delete and Change, and its rows alone; its Settings; and TEAMS in the tree.
+// The rows are one component, on every team screen: one line each on a
+// desktop's page, two beside a pane and on a phone. Every act is the
 // machine's: the row's own button is the one confirmation.
 import { useEffect, useState } from 'preact/hooks';
 import type { Machine } from '../api';
@@ -11,20 +11,16 @@ import { back, go, here } from '../nav';
 import { show } from '../panes';
 import { type Geometry, type Need, PAGE, PANEL, PHONE, type Seg, type Team, type Tone, type View, agentOfPane, linesOf, teamOf, teamRow, titleOf } from '../weave';
 import { fill, w } from '../words';
+import { Sign } from './Icon';
 
 /** A team's view, as the machine last said it. */
 export const viewOf = (project: string, weave: string): View | undefined => m.weaves.value[project]?.find((x) => x.weave === weave);
 
-/** The work an item is, by its root Ask: its title in the tree. */
-export const itemTitle = (project: string) => (item: string) => m.tree.value.find((p) => p.project === project)?.work.units.find((u) => u.unit === item)?.title ?? null;
-
-/** A work's row in the tree, by its root Ask. */
-export const unitOf = (project: string, item: string) => m.tree.value.find((p) => p.project === project)?.work.units.find((u) => u.unit === item);
-
 /** A team, as its screens show it, now. */
 export function useTeam(project: string, weave: string): Team | null {
   const view = viewOf(project, weave);
-  return view ? teamOf(view, itemTitle(project), Date.now(), undefined, (item) => unitOf(project, item)?.status.state === 'evaluated') : null;
+  const asks = (pane: number) => m.sessions.value[agentOfPane(m.agents.value, project, pane) ?? '']?.asks_for ?? null;
+  return view ? teamOf(view, () => null, Date.now(), undefined, asks) : null;
 }
 
 export const toneClass = (t: Tone) => (t === 'teal' ? 'good' : t === 'amber' ? 'needs' : t === 'muted' ? 'dim' : t === 'faint' ? 'faint' : t === 'accent' ? 'accent' : t === 'orange' ? 'pending' : '');
@@ -43,10 +39,10 @@ export const openerOf = (machine: string, project: string, wide: boolean) => (pa
 
 /** TEAMS in a project: each team, a draft too, then + New team. In the tree a team is one row, picked while its page
  * or one of its agents' panes is shown; its lead, agents and coach are on its page. In the Agents sheet each of its
- * agents in a pane has a sub-row, the lead first, that opens its pane. */
-export function TeamsRows({ machine, project, wide, onAgent, open, sheet = false }: { machine: string; project: string; wide: boolean; onAgent: (agent: string) => void; open?: string; sheet?: boolean }) {
+ * agents in a pane has a sub-row, the lead first, that opens its pane. `only`: the teams a search found, alone. */
+export function TeamsRows({ machine, project, onAgent, open, only, sheet = false }: { machine: string; project: string; onAgent: (agent: string) => void; open?: string; only?: View[]; sheet?: boolean }) {
   const v = here();
-  const teams = (m.weaves.value[project] ?? []).filter((view) => !sheet || (view.agents ?? []).some((a: View) => (a.panes ?? []).some((pane: number) => agentOfPane(m.agents.value, project, pane))));
+  const teams = (only ?? m.weaves.value[project] ?? []).filter((view) => !sheet || (view.agents ?? []).some((a: View) => (a.panes ?? []).some((pane: number) => agentOfPane(m.agents.value, project, pane))));
   if (sheet && teams.length === 0) return null;
   const shown = open ?? (v?.name === 'agent' ? v.agent : null);
   const Row = sheet ? 'button' : 'div';
@@ -57,7 +53,7 @@ export function TeamsRows({ machine, project, wide, onAgent, open, sheet = false
       </div>
       {teams.map((view) => {
         const name = String(view.weave);
-        const r = teamRow(view);
+        const r = teamRow(view, m.link.value !== 'connected');
         const t = teamOf(view, () => null, Date.now());
         // Its lead while its pane runs, each pane its agents work in, then its coach: one line each in the Agents sheet.
         const lead = t.rows.find((n) => n.kind === 'lead');
@@ -68,7 +64,7 @@ export function TeamsRows({ machine, project, wide, onAgent, open, sheet = false
           ...(lead && leadAgent ? [{ key: 'lead', agent: leadAgent, label: `${name} · ${lead.name}`, title: lead.name, said: lead.state?.said ?? '', tone: lead.state?.tone ?? 'teal' }] : []),
           ...t.panes.flatMap((p) => {
             const agent = agentOfPane(m.agents.value, project, p.pane);
-            const title = m.tree.value.find((t) => t.project === project)?.work.units.find((u) => u.unit === p.item)?.title || p.agent;
+            const title = t.work.find((x) => x.item === p.item)?.title || p.agent;
             return agent ? [{ key: String(p.pane), agent, label: `${name} · ${p.agent} · ${title}`, title: p.agent, said: p.state.said, tone: p.state.tone }] : [];
           }),
           // Its coach, while its pane runs.
@@ -78,7 +74,7 @@ export function TeamsRows({ machine, project, wide, onAgent, open, sheet = false
             return agent ? [{ key: 'coach', agent, label: `${name} · ${r.name}`, title: r.name, said, tone: r.state?.tone ?? 'muted' }] : [];
           }),
         ];
-        const page = (v?.name === 'team' || v?.name === 'new_team' || v?.name === 'team_settings' || v?.name === 'coach') && v.project === project && v.weave === name;
+        const page = (v?.name === 'team' || v?.name === 'new_team' || v?.name === 'team_settings' || v?.name === 'team_work' || v?.name === 'coach') && v.project === project && v.weave === name;
         const on = page || sub.some((x) => x.agent === shown);
         return (
           <div key={name} role="none">
@@ -86,7 +82,6 @@ export function TeamsRows({ machine, project, wide, onAgent, open, sheet = false
               <span class={`team-dot ${toneClass(r.tone)}`}>{r.shape}</span>
               <span class="tree-name">{titleOf(name)}</span>
               <span class={`tree-aside ${r.saidTone === 'amber' ? 'needs' : page && t.running && r.said === w('team.working') ? 'good' : ''}`}>{r.said}</span>
-              {!wide && !sheet && <span class="tree-more" aria-hidden="true">›</span>}
             </Row>
             {sheet && sub.map((x) => {
               const mine = x.agent === shown;
@@ -110,7 +105,7 @@ export function TeamsRows({ machine, project, wide, onAgent, open, sheet = false
           </div>
         );
       })}
-      {!sheet && (
+      {!sheet && !only && (
         <div class="tree-row tree-row--team tree-row--new-team" role="treeitem" aria-label={w('team.new')} aria-selected={v?.name === 'new_team' && v.project === project && !v.weave} onClick={() => go({ name: 'new_team', machine, project })}>
           <span class="tree-name">{w('team.new')}</span>
         </div>
@@ -211,9 +206,8 @@ function Btn({ label, go: primary = false, busy = false, onClick }: { label: str
 /** A work's status, amber with its square while it needs the person. */
 const statusOf = (x: { status: string; tone: Tone }) => (x.tone === 'amber' && !x.status.startsWith('■') ? `■ ${x.status}` : x.status);
 
-const ACT: Record<NonNullable<Need['act']>, [string, boolean]> = {
-  send: ['act.send', true], restart: ['team.restart', true], open: ['team.open', false], resume: ['team.resume', true], coach: ['team.coach', false],
-};
+/** What a click on a row of its own opens: what Proceed does is then said by the row. */
+const leads = (n: Need) => n.act === 'send' || n.act === 'open' || n.act === 'coach' || n.act === 'eval';
 
 /** A run's stage: its steps in the order sent, `›` between them, `·` between those side by side. */
 function Stage({ stage }: { stage: Seg[][] }) {
@@ -266,7 +260,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
     if (!(await verb('delete'))) back();
   };
   const card = (n: Need, name: string) => doing(`${n.id} ${name}`, () => m.weaveAct(project, name, n.id));
-  const openWork = (item: string | null) => item && go({ name: 'work', machine: machine.id, project, unit: item });
+  const openWork = (item: string) => go({ name: 'team_work', machine: machine.id, project, weave, item });
   // The step goes with the person's words, changed or not: one Send.
   const send = async (n: Need) => {
     const words = open?.id === n.id ? open.text.trim() : '';
@@ -281,38 +275,34 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
       case 'resume': return void doing(`${n.id} resume`, () => m.weaveAct(project, 'resume', weave));
       case 'open': return openAgent(machine.id, project, n.pane, wide);
       case 'coach': return coach();
+      case 'eval': return go({ name: 'eval', machine: machine.id, project, eval: n.id });
     }
   };
-  // A click on a row opens what it is about: a staged step in place, else the coach, the agent's pane or the work.
+  // A click on a row opens what it is about: a staged step in place, else the coach, the agent's pane or the Eval.
   const click = (n: Need) => {
-    if (n.kind === 'staged') return setOpen(open?.id === n.id ? null : { id: n.id, text: n.text });
-    if (n.act === 'coach') return coach();
-    if (n.pane !== null && n.act === 'open') return openAgent(machine.id, project, n.pane, wide);
-    openWork(n.item);
+    if (n.kind === 'staged') setOpen(open?.id === n.id ? null : { id: n.id, text: n.text });
+    else if (leads(n)) act(n);
   };
-  // What needs the person, a leaf of the work it is about: what it is, then when and about; its main action and ✕ each
-  // in their own place, so every row's buttons line up. A staged step or a proposal opens under it. Once read, it has
-  // no amber edge and no ✕.
+  // What needs the person, a leaf of the work it is about: what it is, then when and about; Close puts it away, and
+  // Proceed does what comes next. A staged step opens under it. Once put away, it has no amber edge and no Close.
   const item = (n: Need) => {
     const opened = open?.id === n.id ? open : null;
     return (
       <div key={n.id} class={n.read ? 'team-it team-it--read' : 'team-it'} data-notice={n.id}>
         <div class="team-it-first" onClick={() => click(n)}>
           <div class="team-lab">
-            <b>{n.kind === 'staged' && !wide ? w('team.staged_title_short') : n.title}</b>
+            <b>{`${n.kind === 'staged' && !wide ? w('team.staged_title_short') : n.title}${leads(n) ? ' ›' : ''}`}</b>
             <span>{wide && n.when && <span class="team-when">{n.when}</span>}{n.kind === 'staged' && !wide ? fill('team.staged_about_phone', { step: n.step }) : n.about}</span>
           </div>
           {!wide && <span class="team-when">{n.when}</span>}
-          {n.act ? <Btn label={w(ACT[n.act][0])} go={ACT[n.act][1]} busy={busy === `${n.id} ${n.act}`} onClick={() => act(n)} /> : <span />}
-          {n.dismiss ? (
-            <button type="button" class="team-btn team-x" aria-label={w('team.dismiss')} aria-busy={busy === `${n.id} dismiss` || undefined} onClick={(e) => (e.stopPropagation(), void card(n, 'dismiss'))}>✕</button>
-          ) : <span />}
+          {n.dismiss ? <Btn label={w('act.close')} busy={busy === `${n.id} dismiss`} onClick={() => void card(n, 'dismiss')} /> : <span />}
+          {n.act ? <Btn label={w('request.proceed')} go busy={busy === `${n.id} ${n.act}`} onClick={() => act(n)} /> : <span />}
         </div>
         {opened && n.kind === 'staged' && (
           <>
             <textarea class="team-field team-field--open" value={opened.text} rows={3} autoFocus onInput={(e) => setOpen({ ...opened, text: (e.target as HTMLTextAreaElement).value })} />
             <div class="team-acts">
-              <Btn label={w('team.drop')} busy={busy === `${n.id} drop`} onClick={() => void card(n, 'drop')} />
+              <Sign icon="bin" label={w('team.drop')} aria-busy={busy === `${n.id} drop` || undefined} onClick={() => void card(n, 'drop')} />
             </div>
           </>
         )}
@@ -333,13 +323,13 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
     : team.standing === 'waits' ? null : ['○ ', 'team.stopped', 'dim']);
   const standingSaid = standing && <span class={`team-standing ${standing[2]}`}>{standing[0]}{w(standing[1])}</span>;
   const stopStart = team && (team.running
-    ? <Btn label={w('team.stop')} busy={busy === 'stop'} onClick={() => void verb('stop')} />
+    ? <Sign icon="stop" label={w('team.stop')} aria-busy={busy === 'stop' || undefined} onClick={() => void verb('stop')} />
     : <Btn label={w('act.start')} busy={busy === 'start'} onClick={() => void verb('start')} />);
   // Change changes the team; Coach, there when it has a coach, opens its coach.
-  const changeBtn = <Btn label={w('team.change')} onClick={change} />;
+  const changeBtn = <Sign icon="edit" label={w('team.change')} onClick={change} />;
   const coachBtn = !draft && team?.rows.some((r) => r.kind === 'coach') && <Btn label={w('team.coach')} busy={busy === 'coach'} onClick={() => void coachRound()} />;
-  const settingsBtn = <Btn label={w('team.settings')} onClick={settings} />;
-  const deleteBtn = <Btn label={w('team.delete')} busy={busy === 'delete'} onClick={() => void remove()} />;
+  const settingsBtn = <Sign icon="set" label={w('team.settings')} onClick={settings} />;
+  const deleteBtn = <Sign icon="bin" label={w('team.delete')} aria-busy={busy === 'delete' || undefined} onClick={() => void remove()} />;
   const body = team && (
     <>
       {said && <p class="team-said" role="alert">{said}</p>}
@@ -351,9 +341,8 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
           <div class="team-box team-work">
             {leaves(null)}
             {team.work.map((x, i) => [
-              // A click opens the work's own screen, where its Eval and Seal are; one waiting for the person has an
-              // amber edge.
-              <div key={x.item} role="button" tabIndex={0} aria-label={x.title} class={x.review ? 'team-wk team-wk--review' : 'team-wk'} onClick={() => openWork(x.item)}>
+              // A click opens the work's own page; one waiting for the person has an amber edge.
+              <div key={x.item} role="button" tabIndex={0} aria-label={x.title} class={x.review ? 'team-wk team-wk--review' : 'team-wk'} onClick={() => openWork(x.item)} onKeyDown={(e) => e.key === 'Enter' && openWork(x.item)}>
                 <div class="team-wk-main">
                   <span class="team-wk-title">{x.title}</span>
                   {!wide && <span class={`team-wk-status ${toneClass(x.tone)}`}>{statusOf(x)}</span>}
@@ -418,9 +407,9 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   );
 }
 
-/** A team's Settings (20.11): whether its run's Eval starts on its own, and whether its coach changes it on its own.
+/** A team's Settings: whether its run's Eval starts on its own, and whether its coach changes it on its own.
  * A switch sends that one setting; the view the machine says next is the switches' state. */
-export function TeamSettings({ machine, project, weave, wide }: { machine: Machine; project: string; weave: string; wide: boolean }) {
+export function TeamSettings({ project, weave, wide }: { project: string; weave: string; wide: boolean }) {
   const view = viewOf(project, weave);
   const t = view ? teamOf(view, () => null, Date.now()) : null;
   const [said, setSaid] = useState<string | null>(null);

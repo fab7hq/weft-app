@@ -1,0 +1,90 @@
+// A headless agent's session on this device: what it needs of the person, how
+// that is answered, and its Eval line.
+import { readFileSync } from 'node:fs';
+import { beforeAll, expect, test } from 'vitest';
+import { type Answering, answerOf, answeringOf, choose, chooses, keptOf, landed, needOf, write, type AgentSession } from '../src/session';
+import { evalOf, lineSaid, ready } from '../src/evalline';
+import { use } from '../src/words';
+
+beforeAll(() => use(JSON.parse(readFileSync('web/public/words.json', 'utf8'))));
+
+const session = (more: Partial<AgentSession> = {}): AgentSession => ({
+  pane: 1, harness: 'claude', folder: '/w', session: 's', runs: 'headless', turn: false, asks: [], model: '', models: [], effort: null, efforts: [],
+  signed_out: false, hooks_to_review: 0, error: null, stopped: null, judge: null, unit: 'session:u', eval: { is: 'nothing' }, sending: [], inbox: [], ...more,
+});
+const run = (more = {}) => ({ id: 7, child: null, tool: 'Bash', input: {}, command: 'cargo publish', for_session: true, ...more });
+
+test('what stops a session is said one thing at a time, the folder and its sign-in first', () => {
+  expect(needOf(session())).toBe(null);
+  expect(needOf(session({ runs: 'untrusted', asks: [run()] }))).toEqual({ is: 'trust' });
+  expect(needOf(session({ signed_out: true, hooks_to_review: 2 }))).toEqual({ is: 'signed_out' });
+  expect(needOf(session({ hooks_to_review: 2, asks: [run()] }))).toEqual({ is: 'hooks', n: 2 });
+  expect(needOf(session({ asks: [run()] }))).toEqual({ is: 'ask', id: 7 });
+  expect(needOf(session({ runs: 'terminal', asks: [run()] }))).toBe(null);
+  expect(needOf(session({ runs: 'ended', signed_out: true }))).toBe(null);
+});
+
+test('a command is allowed once, for the session, or refused, and nothing goes before it is chosen', () => {
+  const s = session({ asks: [run()] });
+  const [c] = chooses(s.asks[0], 'claude');
+  expect(c.options.map((o) => o.label)).toEqual(['Allow cargo publish once', 'Allow cargo publish for this session', 'Deny']);
+  let a = answeringOf(s)!;
+  expect(answerOf(a, s)).toBe(null);
+  a = choose(a, 0, 1, false);
+  expect(answerOf(a, s)).toEqual({ verb: { verb: 'answer', ask: 7, allow: true, for_session: true, picked: [] }, words: null });
+  expect(keptOf(s, answerOf(a, s)!.verb, '11:28')).toBe('You allowed cargo publish for this session, 11:28');
+  a = choose(a, 0, 2, false);
+  expect(answerOf(a, s)!.verb.allow).toBe(false);
+});
+
+test('words written in place of an answer refuse the command and are the next message', () => {
+  const s = session({ asks: [run()] });
+  let a = choose(answeringOf(s)!, 0, 0, false);
+  a = write(a, 0, 'Use a dry run', false);
+  expect(a.picked[0]).toEqual([]);
+  expect(answerOf(a, s)).toEqual({ verb: { verb: 'answer', ask: 7, allow: false, for_session: false, picked: [] }, words: 'Use a dry run' });
+});
+
+test('a yes that allows more than the command says so, and a tool with none is named', () => {
+  const wide = chooses(run({ also: { cwd: '/' } }), 'claude')[0];
+  expect(wide.options[0].label).toBe('Allow all of this once');
+  const tool = chooses(run({ command: null }), 'claude')[0];
+  expect(tool.options.map((o) => o.label)).toEqual(['Allow it once', 'Deny']);
+});
+
+test('every question is answered before any goes, by its options or the person’s own words', () => {
+  const q = (text: string, many: boolean) => ({ text, many, options: [{ label: 'Teal', about: '' }, { label: 'Blue', about: 'calm' }] });
+  const s = session({ asks: [{ id: 3, child: null, questions: [q('Which?', true), q('And then?', false)] }] });
+  let a: Answering = answeringOf(s)!;
+  a = choose(choose(a, 0, 0, true), 0, 1, true);
+  expect(answerOf(a, s)).toBe(null);
+  a = write(a, 1, 'Neither', false);
+  expect(answerOf(a, s)!.verb.picked).toEqual([['Teal', 'Blue'], ['Neither']]);
+  a = choose(a, 0, 0, true);
+  expect(answerOf(a, s)!.verb.picked).toEqual([['Blue'], ['Neither']]);
+});
+
+test('a message its agent took is shown until the conversation has it; one back in the inbox is not', () => {
+  const m = (id: string) => ({ id, text: id, at: 5, state: 'handed' as const, team: false });
+  const was = session({ sending: [m('a'), m('b'), m('c')] });
+  const now = session({ sending: [m('c')], inbox: [{ ...m('b'), state: 'unconfirmed' }] });
+  expect(landed(was, now).map((x) => x.id)).toEqual(['a']);
+  expect(landed(was, session({ ...now, runs: 'ended' }))).toEqual([]);
+});
+
+test('the Eval line says what there is to check, and opens the Eval it is about', () => {
+  const now = Date.UTC(2026, 11, 20, 11, 30);
+  const said = (e: AgentSession['eval'], on?: string) => lineSaid(e, 'claude', now, 3_600_000, on);
+  expect(said({ is: 'nothing' })).toBe('nothing to check yet');
+  expect(said({ is: 'works' })).toBe('when claude finishes');
+  expect(said({ is: 'check', files: 1 })).toBe('1 file to check');
+  expect(said({ is: 'reading', eval: 'e', files: 3, since: now - 78_000 })).toBe('reading 3 files · 1:18');
+  expect(said({ is: 'found', eval: 'e', found: '5 to look at' })).toBe('5 to look at');
+  expect(said({ is: 'found', eval: 'e', found: '5 to look at' }, 'e')).toBe('nothing changed since');
+  expect(said({ is: 'more', eval: 'e', files: 2 })).toBe('2 files changed since the last');
+  expect(said({ is: 'more', eval: 'e', files: 2 }, 'e')).toBe('2 files changed since this one');
+  expect(said({ is: 'stopped', at: now - 180_000, files: 3 })).toBe('stopped at 12:27 · 3 files to check');
+  expect(said(null)).toBe('not known yet');
+  expect([ready({ is: 'more', eval: 'e', files: 2 }), ready({ is: 'works' }), ready(null)]).toEqual([true, false, false]);
+  expect([evalOf({ is: 'more', eval: 'e', files: 2 }), evalOf({ is: 'check', files: 1 })]).toEqual(['e', null]);
+});

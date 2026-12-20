@@ -82,6 +82,13 @@ describe('panes', () => {
     expect(L.count(L.sync(l, []))).toBe(1);
   });
 
+  it('keeps the tab of an agent that ended while its session is there, and opens none for one found ended', () => {
+    const l = L.sync(L.fresh(), ['a', 'b']);
+    const later = L.sync(l, ['a'], ['a', 'b', 'c']);
+    expect(L.order(later)).toEqual(['a', 'b']);
+    expect(L.order(L.sync(later, ['a'], ['a']))).toEqual(['a']);
+  });
+
   it('a dragged tab reorders, moves, splits or joins; a lone tab onto its own edge is refused', () => {
     let l = five();
     const first = L.active(l).id;

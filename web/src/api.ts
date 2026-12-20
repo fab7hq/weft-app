@@ -1,4 +1,4 @@
-// The account service (account.md §5): who is signed in, their machines, and
+// The account service: who is signed in, their machines, and
 // an assertion for allowing a device. Nothing a machine shows passes here.
 
 export interface Machine {

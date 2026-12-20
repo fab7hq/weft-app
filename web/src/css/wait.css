@@ -71,24 +71,6 @@
 }
 /* A tree row while this device works on its work: the word in the accent. */
 .work-status.working { color: var(--fab7-accent); }
-/* A Details page still coming, or failed, has its place under its bar. */
-.wait-page { display: flex; flex-direction: column; gap: 16px; padding: 20px 16px; }
-@media (min-width: 768px) { .wait-page { padding: 28px 40px; } }
-/* The receipt line of a Seal still being checked: how many files are read, and a small filling bar. */
-.wait-fact { display: flex; align-items: flex-start; gap: 12px; font-size: 14px; }
-.wait-fact > .wait-dot { margin-top: 6px; }
-.wait-fact-label { width: 96px; flex: none; color: var(--fab7-muted); }
-.wait-fact-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; max-width: 420px; }
-.wait-fact-count { font: 400 12px var(--font-mono); color: var(--fab7-muted); }
-/* On a phone it takes the receipt's row among the facts, as does why it could not be checked. */
-.fact-wait { padding: 12px 16px; border-bottom: 1px solid var(--fab7-line); }
-.detail-pane .fact-wait { padding: 12px 20px; }
-.fact-wait .wait-fact-label { font-size: 15px; color: var(--fab7-text); }
-/* On a desktop it is the receipt's line in the grid: its words, its count and the bar in one row. */
-.grid-value .wait-fact { font-size: 13px; align-items: center; }
-.grid-value .wait-fact > .wait-dot { margin-top: 0; }
-.grid-value .wait-fact-body { flex-direction: row; align-items: center; gap: 14px; max-width: none; }
-.grid-value .wait-fact-body .wait-bar { flex: none; width: 120px; }
 /* The bar's place is the working bar's while it shows. */
 #app:has(> .pending-bar) .start-bar { display: none; }
 @media (prefers-reduced-motion: reduce) {

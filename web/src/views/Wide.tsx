@@ -1,33 +1,24 @@
-// A tablet or a desktop: the tree (380 px) beside the open agent, or a
-// Details view or an Eval view in its place, the bar under both (D11.1–D11.8,
-// D6.1).
-// One layout for both.
+// A tablet or a desktop: the list beside the open agent, or beside the page
+// that stands in its place. One layout for both.
 import type { Machine } from '../api';
 import * as m from '../machine';
-import { type View } from '../nav';
+import { type View, historyOf } from '../nav';
 import { signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
+import { evalOf } from '../evalline';
 import * as L from '../layout';
 import { focusPane, held, keptBefore, layout, most, over, room, show } from '../panes';
-import { Agent } from './Agent';
-import { AskDock } from './Ask';
-import { Details, RoundDetails, SealDetails, UnitDetails } from './Details';
-import { SessionDetails } from './Session';
-import { EvalView } from './EvalView';
-import { Mark, TreeList, selectAgent } from './Tree';
-import { MessageRow } from './Message';
 import { fill, w } from '../words';
-import { StartPanel } from './Start';
-import { HeaderPills, Strips } from './Status';
-import { TreeBar } from './Bar';
+import { AgentPane } from './Agent';
+import { Foot } from './Foot';
+import { HistoryList } from './History';
 import { MenuButton } from './Settings';
+import { pageOf } from './pages';
+import { HeaderPills, Strips } from './Status';
 import { LayoutMenu, TabName, Tabs, dropped, tabTitle } from './Tabs';
-import { ViewSwitch } from './Conversation';
-import { TeamScreen, TeamSettings } from './Weave';
-import { NewTeamScreen } from './NewTeam';
-import { CoachScreen } from './Coach';
+import { Mark, TreeList, Woven } from './Tree';
 
-/** Whether the list of agents and works is shown (D15.1) or hidden (D15.7): kept per browser. */
+/** Whether the list is shown or hidden: kept per browser. */
 const LIST = 'weft.list';
 const listShown = signal(((): boolean => {
   try {
@@ -45,7 +36,7 @@ function toggleList(): void {
   }
 }
 
-/** The list's toggle, at the top left of the header (D15.1, D15.7). */
+/** The list's toggle, at the top left of the header. */
 function ListToggle() {
   const on = listShown.value;
   return (
@@ -59,26 +50,10 @@ function ListToggle() {
   );
 }
 
-/** The empty right pane (D2.1): Weft's banner, and the way to start an agent. */
-function Woven({ machine }: { machine: Machine }) {
-  // While it connects the threads weave (D1.7), with nothing to start yet.
-  const weaving = !m.welcomed.value;
-  // Only while nothing is in the tree: a project not set up, or a harness not
-  // set up, leaves the right side empty until an agent runs (D2.3, D2.4).
-  if (!weaving && m.tree.value.some((p) => p.agents.rows.length > 0 || p.setup || (p.ask && p.ask.key !== 'why.start_an_agent'))) return null;
-  return (
-    // The blueprint grid, and Weft's banner on it.
-    <div class={weaving ? 'woven hairline-grid woven--weaving' : 'woven hairline-grid'}>
-      <img class="woven-mark" src="/icons/weft-banner-dark.svg" alt="" aria-hidden="true" />
-      {!weaving && <p class="woven-said">{w('workspace.empty')}</p>}
-    </div>
-  );
-}
-
 /** One pane: its tab bar, its agent, and where a held tab would land in it. */
 function PaneBox({ machine, pane, many, open }: { machine: Machine; pane: L.Pane; many: boolean; open: string }) {
   const current = pane.id === L.active(layout.value).id;
-  // The open agent in no pane (an Eval's reader, or one that ended) shows in
+  // The open agent in no pane (an Eval's reader, or one found ended) shows in
   // the pane you are in, which gives it the tab in front.
   const loose = current && L.paneOf(layout.value, open) === undefined ? open : null;
   const agent = loose ?? L.showing(pane);
@@ -102,9 +77,8 @@ function PaneBox({ machine, pane, many, open }: { machine: Machine; pane: L.Pane
       onDrop={(e) => dropped(machine.id, e)}
     >
       {agent ? (
-        // A press anywhere in a pane, its screen included, makes it the pane
-        // you are in and selects its agent (D15.1).
-        <Agent key={agent} machine={machine} agent={agent} embedded side={many} current={current || !many} onPick={() => (focusPane(machine.id, pane.id), show(machine.id, agent), selectAgent(agent))} head={head} />
+        // A press anywhere in a pane makes it the pane you are in.
+        <AgentPane key={agent} machine={machine} agent={agent} onPick={() => (focusPane(machine.id, pane.id), show(machine.id, agent))} head={head} />
       ) : head}
       {here && (
         <div class={`drop-zone drop-zone--${'edge' in here ? here.side : 'middle'}`} aria-hidden="true">
@@ -146,13 +120,12 @@ function Agents({ machine, open }: { machine: Machine; open: string }) {
   return (
     <div class={many ? 'panes panes--many' : 'panes'} ref={box} onDragLeave={(e) => !box.current?.contains(e.relatedTarget as Node | null) && (over.value = null)}>
       {many && (
-        // Split, one bar above the panes: how many, the one you are in, and its view and layout.
+        // Split, one bar above the panes: how many, the one you are in, and the layout.
         <div class="split-bar">
           <span class="split-said">
             {fill('panes.n', { n: String(L.count(l)) })}
-            {focused && <> {w('panes.focused')} <span class="split-focused">{`${tabTitle(focused)}${turbo ? ' ⚡' : ''}`}</span></>}
+            {focused && <> {w('panes.active')} <span class="split-focused">{`${tabTitle(focused)}${turbo ? ' ⚡' : ''}`}</span></>}
           </span>
-          <ViewSwitch wide />
           <LayoutMenu machine={machine.id} pane={active.id} />
         </div>
       )}
@@ -167,55 +140,41 @@ function front(open: string): string {
   return L.paneOf(l, open) === undefined ? open : (L.showing(L.active(l)) ?? open);
 }
 
-export function Wide({ login, machine, agent, starting = null, view }: { login: string; machine: Machine; agent: string | null; starting?: string | null; view: View }) {
-  const agents = view.name !== 'eval' && view.name !== 'work' && view.name !== 'detail' && view.name !== 'round' && view.name !== 'seal' && view.name !== 'session' && starting === null && agent !== null;
-  const inFront = agents && agent ? front(agent) : null;
-  // The agent in front is the one selected: its row, and the bar's text.
-  useEffect(() => {
-    if (inFront) selectAgent(inFront);
-  }, [inFront]);
-  // Back on the tree with the tabs this browser kept, as after a reload: the tab in front opens again.
+export function Wide({ login, machine, view }: { login: string; machine: Machine; view: View }) {
+  const agent = view.name === 'agent' || view.name === 'inbox' ? view.agent : null;
+  const inFront = agent && front(agent);
+  // On an Eval's page, the agent whose work it read.
+  const of = view.name === 'eval' ? Object.entries(m.sessions.value).find(([, t]) => evalOf(t.session.eval) === view.eval || t.evals.some((e) => e.id === view.eval))?.[0] : undefined;
+  const past = historyOf();
+  // Back on the list with the tabs this browser kept, as after a reload: the tab in front opens again.
   const kept = view.name === 'tree' && keptBefore.value && m.welcomed.value ? L.showing(L.active(layout.value)) : null;
-  const keptRuns = kept !== null && m.agents.value.some((x) => x.agent === kept && x.running);
+  const keptRuns = kept !== null && m.agents.value.some((x) => x.agent === kept);
   useEffect(() => {
     if (kept && keptRuns) show(machine.id, kept);
   }, [kept, keptRuns, machine.id]);
   return (
     <div class="app">
       <div class="appbar">
-        {/* The list hides only beside an agent; with none open it is the page (D15.7). */}
+        {/* The list hides only beside an agent; with none open it is the page. */}
         {agent !== null && <ListToggle />}
         <Mark />
         <span class="spacer" />
-        <HeaderPills machine={machine} />
+        <HeaderPills machine={machine} both />
         <MenuButton login={login} />
       </div>
       <Strips machine={machine} />
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
-        {(listShown.value || agent === null) && (
-          <nav aria-label="Work" class="tree-side">
-            <TreeList machine={machine} wide onAgent={(a) => show(machine.id, a)} />
+        {(listShown.value || agent === null) && !(m.welcomed.value && m.tree.value.length === 0) && (
+          <nav aria-label={w(past ? 'past.title' : 'web.agents')} class="tree-side">
+            {past ? <HistoryList machine={machine} project={past} wide /> : <TreeList machine={machine} wide front={inFront ?? of ?? null} onAgent={(a) => show(machine.id, a)} />}
           </nav>
         )}
         <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          {view.name === 'eval' ? <EvalView key={view.eval} machine={machine} project={view.project} eval={view.eval} at={view.at} wide />
-          : view.name === 'work' ? <UnitDetails key={view.unit} machine={machine} project={view.project} unit={view.unit} wide />
-          : view.name === 'detail' ? <Details key={view.unit} machine={machine} project={view.project} unit={view.unit} wide />
-          : view.name === 'round' ? <RoundDetails key={view.eval} machine={machine} project={view.project} eval={view.eval} wide />
-          : view.name === 'seal' ? <SealDetails key={view.seal} machine={machine} project={view.project} seal={view.seal} wide />
-          : view.name === 'session' ? <SessionDetails key={view.session} machine={machine} project={view.project} session={view.session} wide />
-          : view.name === 'team' ? <TeamScreen key={`${view.project} ${view.weave}`} machine={machine} project={view.project} weave={view.weave} at={view.at} wide />
-          : view.name === 'new_team' ? <NewTeamScreen key={`${view.project} ${view.weave ?? ''}`} machine={machine} project={view.project} weave={view.weave} wide />
-          : view.name === 'coach' ? <CoachScreen key={`${view.project} ${view.weave}`} machine={machine} project={view.project} weave={view.weave} wide />
-          : view.name === 'team_settings' ? <TeamSettings key={`${view.project} ${view.weave}`} machine={machine} project={view.project} weave={view.weave} wide />
-          : starting !== null ? <StartPanel machine={machine} harness={starting} project={view.name === 'start' ? view.project : undefined} /> : agent ? <Agents machine={machine} open={agent} /> : <Woven machine={machine} />}
-          {/* One message row, for the agent in front (D15.1); another agent in front gets its own box. */}
-          {inFront && m.agents.value.some((x) => x.agent === inFront && x.running) && <MessageRow key={inFront} agent={inFront} wide />}
-          <AskDock />
+          {agent ? <Agents machine={machine} open={agent} /> : pageOf(view, machine, true) ?? <Woven />}
+          {/* One foot, for the agent in front. */}
+          {inFront && <Foot key={inFront} agent={inFront} wide />}
         </main>
       </div>
-      {/* A team's pages have no Ask · Eval · Seal bar: Eval and Seal are never one agent's. */}
-      {view.name !== 'team' && view.name !== 'coach' && view.name !== 'team_settings' && <TreeBar machine={machine} wide />}
     </div>
   );
 }

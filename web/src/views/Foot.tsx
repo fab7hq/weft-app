@@ -168,19 +168,21 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
     setDraft(agent, '');
     void say(agent, text);
   };
-  // The files the `@` word at the caret names, as the machine finds them.
-  const [files, setFiles] = useState<{ found: string[]; chosen: number } | null>(null);
+  // The files the `@` word at the caret names, as the machine finds them;
+  // `moved`, the one the keys went to since the last letter, the first until then.
+  const [files, setFiles] = useState<{ found: string[]; moved: string | null } | null>(null);
   const sought = useRef('');
+  const shut = () => ((sought.current = ''), setFiles(null));
   const look = () => {
     const el = field.current;
     const at = el && el.selectionStart === el.selectionEnd ? mentionAt(el.value, el.selectionStart) : null;
-    sought.current = at ? `@${at.sought}` : '';
-    if (!at) return setFiles(null);
-    const asked = sought.current;
+    if (!at) return shut();
+    const asked = sought.current = `@${at.sought}`;
+    setFiles((now) => now && { ...now, moved: null });
     void m.request({ type: 'read', what: 'files', agent, q: at.sought })?.then((r) => {
       if (sought.current === asked) {
         const found = r.type === 'ok' ? (r.files as string[]) : [];
-        setFiles(found.length ? { found, chosen: 0 } : null);
+        setFiles((now) => (found.length ? { found, moved: now?.moved ?? null } : null));
       }
     });
   };
@@ -197,13 +199,14 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
     const at = mentionAt(el.value, el.selectionStart);
     if (at) write(put(el.value, at, file));
   };
+  const chosen = Math.max(0, files?.found.indexOf(files.moved ?? '') ?? 0);
   const onKey = (e: KeyboardEvent) => {
     if (!files || e.isComposing) return enter(e);
-    const move = (by: number) => setFiles({ ...files, chosen: (files.chosen + by + files.found.length) % files.found.length });
+    const move = (by: number) => setFiles({ ...files, moved: files.found[(chosen + by + files.found.length) % files.found.length] });
     if (e.key === 'ArrowDown') move(1);
     else if (e.key === 'ArrowUp') move(-1);
-    else if (e.key === 'Enter' || e.key === 'Tab') choose(files.found[files.chosen]);
-    else if (e.key === 'Escape') setFiles(null);
+    else if (e.key === 'Enter' || e.key === 'Tab') choose(files.found[chosen]);
+    else if (e.key === 'Escape') shut();
     else return;
     e.preventDefault();
     e.stopPropagation();
@@ -245,10 +248,10 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
       <form class="composer" ref={form} onSubmit={send}>
         {s && menu === 'model' && <Pick agent={agent} menu="model" head={fill('composer.models', { harness })} list={s.models} now={s.model} />}
         {s && menu === 'effort' && <Pick agent={agent} menu="effort" head={fill('composer.efforts', { model: called(s.models, s.model) })} list={s.efforts} now={s.effort} />}
-        {files && <Files found={files.found} chosen={files.chosen} pick={choose} />}
+        {files && <Files found={files.found} chosen={chosen} pick={choose} />}
         <Sign icon="add" label={w('composer.add')} class="msg-add" disabled={!connected} onMouseDown={(e) => e.preventDefault()} onClick={() => field.current && write(adding(field.current.value, field.current.selectionStart))} />
         <textarea ref={field} rows={1} class="message-input" aria-label={fill('composer.placeholder', { to: name })} placeholder={fill('composer.placeholder', { to: name })} value={draft}
-          onInput={(e) => (setDraft(agent, (e.target as HTMLTextAreaElement).value), look())} onKeyDown={onKey} onBlur={() => setFiles(null)} />
+          onInput={(e) => (setDraft(agent, (e.target as HTMLTextAreaElement).value), look())} onKeyDown={onKey} onBlur={shut} />
         {picks}
         {stops ? <Running label={w('session.stop_turn')} stop={() => void does(agent, { verb: 'cancel' })} />
           : <button class="send-key" type="submit" aria-label={w('composer.send')} title={w('composer.send')} disabled={!connected} onMouseDown={(e) => e.preventDefault()}><Icon name="play" /></button>}

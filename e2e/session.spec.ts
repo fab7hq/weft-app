@@ -77,6 +77,32 @@ test('a file of the project is found by name and named in the message', async ({
   expect(a.machine.of('text')).toHaveLength(0);
 });
 
+test('the file chosen stays chosen, and a list put away stays away, when the machine answers late', async ({ begin }) => {
+  const a = await begin();
+  await agent(a);
+  const files = a.page.getByRole('listbox', { name: 'Add a file' });
+  const held: Record<string, unknown>[] = [];
+  a.machine.onRead = (m) => (m.what === 'files' && m.q === 'login' ? (held.push(m), { type: 'held' }) : null);
+  const answerLate = async () => {
+    await expect.poll(() => held.length).toBe(1);
+    a.machine.send(a.machine.read(held.pop()!));
+    await a.page.waitForTimeout(200);
+  };
+  await field(a).fill('Look at @logi');
+  await expect(files.getByRole('option')).toHaveCount(2);
+  await field(a).press('n');
+  await field(a).press('ArrowDown');
+  await answerLate();
+  await expect(files.getByRole('option', { selected: true })).toHaveAccessibleName('web/login.css');
+
+  await field(a).press('Backspace');
+  await expect(files.getByRole('option', { selected: true })).toHaveAccessibleName('src/login.rs');
+  await field(a).press('n');
+  await field(a).press('Escape');
+  await answerLate();
+  await expect(files).toHaveCount(0);
+});
+
 test('a permission: choosing sends nothing, Proceed answers it once, as it was chosen', async ({ begin }) => {
   const a = await begin(claudeIs({ asks: [permission] }, needs('needs you')));
   a.machine.onSession = (m) => ok(m);

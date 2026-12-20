@@ -50,18 +50,18 @@ export function EvalNever({ project }: { project: string }) {
   const [adding, setAdding] = useState(false);
   const layer = (m.settings.value[project]?.machine?.ringframe ?? {}) as { eval?: { deny?: string[] } };
   const deny = layer.eval?.deny;
-  // Nothing set: RingFrame's own list, each line changed from there.
-  const listed = deny ?? rules?.judges?.deny ?? [];
+  // Nothing set: RingFrame's own list, each line changed from there, once it is known.
+  const listed = deny ?? rules?.judges?.deny;
   return (
     <div class="rf">
-      <Head label={w('settings.eval.never')} act={w('desktop.settings.add')} onAct={() => setAdding(!adding)} />
-      {adding && (
+      <Head label={w('settings.eval.never')} act={listed && w('desktop.settings.add')} onAct={() => setAdding(!adding)} />
+      {adding && listed && (
         <div class="set-add">
           <Typed value="" placeholder={w('settings.eval.never_new')} keep={(v) => (setAdding(false), v && set(project, ['eval', 'deny'], withDeny(listed, '+', v)))} />
         </div>
       )}
-      {!deny && !rules?.judges && <p class="settings-sub">{rules?.refused ? <span class="ask-hint">{fill('desktop.settings.refused', { why: rules.refused })}</span> : <Asking words={w('desktop.settings.asking')} />}</p>}
-      {listed.map((line, i) => (
+      {!listed && <p class="settings-sub">{rules?.refused ? <span class="ask-hint">{fill('desktop.settings.refused', { why: rules.refused })}</span> : <Asking words={w('desktop.settings.asking')} />}</p>}
+      {listed?.map((line, i) => (
         <div key={i} class="set-row rf-deny">
           <span class="set-label"><span>{line}</span>{deny === undefined && <span class="set-tag set-tag--under">{w('settings.eval.built_in')}</span>}</span>
           {deny === undefined && <span class="set-tag set-tag--beside">{w('settings.eval.built_in')}</span>}

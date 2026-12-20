@@ -283,8 +283,18 @@ test('Eval is how carefully it reads, who reads it and what it never does; a lin
   await expect(page.getByText('Read by', { exact: true })).toBeVisible();
   const never = page.locator('.rf-deny');
   await expect(never).toContainText(['Push to any remote.built in']);
+  await expect(page.getByRole('button', { name: '+ Add' })).toBeVisible();
   await never.getByRole('button', { name: 'Remove' }).click();
   await expect.poll(() => machine.of('set').at(-1)).toEqual(expect.objectContaining({ scope: 'machine', key: ['ringframe', 'eval', 'deny'], value: [] }));
+  await machine.close();
+});
+
+test('nothing is added to what Eval never does while its own list is not known', async ({ page, context }, info) => {
+  const machine = await opened(page, context);
+  machine.never = null;
+  await settings(page, info, /^Eval/);
+  await expect(page.getByText('RingFrame could not read its rules')).toBeVisible();
+  await expect(page.getByRole('button', { name: '+ Add' })).toHaveCount(0);
   await machine.close();
 });
 
@@ -430,18 +440,20 @@ test('deleting the account asks first', async ({ page, context }, info) => {
   await machine.close();
 });
 
-test('forgetting this device makes the machine ask again, as a new device', async ({ page, context }, info) => {
+test('forgetting this device drops what was being written, and makes the machine ask again, as a new device', async ({ page, context }, info) => {
   const machine = await FakeMachine.start();
   machine.agents = [tab(CLAUDE, 'weft', 'claude')];
   await signIn(context, person('octo', [{ name: 'studio', address: machine.address }]));
   await page.goto('/');
   await expect(page.getByRole('treeitem', { name: 'weft', exact: true }).first()).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('weft.drafts', JSON.stringify({ a: 'not sent yet' })));
   await settings(page, info, /^Account/);
   await page.getByRole('button', { name: 'Forget this device' }).click();
   await page.getByRole('dialog', { name: 'Forget this device?' }).getByRole('button', { name: 'Proceed' }).click();
   await expect.poll(() => machine.of('pair').length).toBe(2);
   const [first, again] = machine.of('pair');
   expect(again.device).not.toBe(first.device);
+  expect(await page.evaluate(() => localStorage.getItem('weft.drafts'))).toBeNull();
   await expect(page.getByRole('treeitem', { name: 'weft', exact: true }).first()).toBeVisible();
   await machine.close();
 });

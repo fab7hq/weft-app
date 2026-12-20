@@ -34,6 +34,15 @@ const set = (agent: string, to: Partial<Talk>) => (talks.value = { ...talks.peek
 export const answeredNow = (agent: string, text: string, at: number) => set(agent, { answered: [...talkOf(agent).answered, { at, text }] });
 /** For tests: nothing held. */
 export const reset = () => void (talks.value = {});
+/** The person leaves: nothing they wrote here stays in this browser. */
+export function forget(): void {
+  reset();
+  try {
+    localStorage.removeItem(KEPT);
+  } catch {
+    // Nothing was kept.
+  }
+}
 
 const same = (a: Answering | null, b: Answering | null) => JSON.stringify(a?.need) === JSON.stringify(b?.need);
 

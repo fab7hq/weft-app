@@ -369,31 +369,15 @@ export class FakeMachine {
     { harness: 'antigravity', title: 'Antigravity', version: '1.5.30', verified: '1.5.30', state: 'Ready', not_ready: null, eval: { efforts: ['low', 'medium', 'high'], effort: 'lookups', models: ['flash_lite', 'flash', 'pro'], model_typed: false, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
   ];
 
+  /** RingFrame's own list of what an Eval's readers never do; null when it cannot be read. */
+  never: string[] | null = ['Push to any remote.'];
+
   /** What `settings` reads and `set` changes: the settings, RingFrame's rules, the agent apps. */
   setting(m: Record<string, unknown>): Record<string, unknown> {
-    const rule = (id: string, label: string, text: string, extra: Record<string, unknown> = {}) => ({ id, label, text, tier: 'core', source: 'shipped', ...extra });
-    const base = (project: boolean) => ({
-      catalog: 'practices/software-development',
-      entries: [
-        rule('practice.kiss', 'KISS', 'Write readable code: choose clear names and short functions…'),
-        rule('practice.yagni', 'YAGNI', 'Add a capability only when a present requirement needs it…'),
-        rule('practice.hyrum', 'Hyrum', 'Treat every observable behaviour as something someone depends on…', { source: project ? 'weft-project' : 'weft', tier: project ? 'situational' : 'core' }),
-        rule('practice.postel', 'Postel', 'Be strict in what you produce and tolerant in what you accept…', { source: 'weft', tier: 'situational', enabled: false }),
-        ...['DRY', 'SOLID', 'Demeter', 'Least Astonishment', 'Gall', 'Boy Scout', 'Testing Pyramid', 'Step Loop'].map((label) =>
-          rule(`practice.${label.toLowerCase().replace(/ /g, '_')}`, label, `${label}, as RingFrame words it…`)),
-      ],
-    });
     const ok = (settings: unknown) => ({ type: 'ok', req: m.req, settings });
     if (m.what === 'rules') {
-      // Every practice's catalog is listed, turned on or not; the settings say which are on.
-      const trading = { catalog: 'practices/autonomous-trading', entries: [
-        rule('trading.no_lookahead', 'No Lookahead', 'Let each decision use only data available at decision time…', { tier: 'situational' }),
-        rule('trading.indicator_code', 'Indicator Code', 'Port an indicator from its reference formula…', { tier: 'situational' }),
-      ] };
-      const learning = { catalog: 'practices/machine-learning', entries: [
-        rule('ml.simplest_model', 'Simplest Model', 'Start from the simplest model that could work…', { tier: 'situational' }),
-      ] };
-      return ok({ domains: [{ domain: 'software-development', base: true }, { domain: 'autonomous-trading', base: false, description: 'Trading strategies and the systems that run them' }, { domain: 'machine-learning', base: false, description: 'Training, evaluating and shipping models' }], catalogs: [base(m.unit === 'project'), trading, learning], judges: { deny: ['Push to any remote.'], from: 'default' } });
+      if (!this.never) return { type: 'error', req: m.req, code: 'refused', message: 'RingFrame could not read its rules' };
+      return ok({ judges: { deny: this.never, from: 'default' } });
     }
     if (m.what === 'harnesses') {
       return ok(this.apps);

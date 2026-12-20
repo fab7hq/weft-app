@@ -1,9 +1,9 @@
 // What this device holds of each agent: what was chosen, what was said and is
 // on its way, and the draft; kept as the machine tells of the session again.
 import { readFileSync } from 'node:fs';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentSession, Message } from '../src/session';
-import { back, close, heardOf, pick, remaining, reset, setDraft, talkOf, write } from '../src/talks';
+import { back, close, forget, heardOf, pick, remaining, reset, setDraft, talkOf, write } from '../src/talks';
 import { use } from '../src/words';
 
 beforeAll(() => use(JSON.parse(readFileSync('web/public/words.json', 'utf8'))));
@@ -58,4 +58,13 @@ describe('a message on its way', () => {
     back('a', 'run the tests');
     expect(talkOf('a').draft).toBe('run the tests');
   });
+});
+
+it('forgets every draft when the person leaves', () => {
+  const kept = new Map([['weft.drafts', JSON.stringify({ a: 'a secret plan' })]]);
+  vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) });
+  setDraft('b', 'another');
+  forget();
+  expect([talkOf('b').draft, kept.size]).toEqual(['', 0]);
+  vi.unstubAllGlobals();
 });

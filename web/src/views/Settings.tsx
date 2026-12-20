@@ -16,6 +16,7 @@ import { fill, w } from '../words';
 import { Mark } from './Tree';
 import * as push from '../push';
 import * as store from '../store';
+import { forget } from '../talks';
 import { KeepSessions, MachineName, RoleRow, Row, useSettings } from './MachineSettings';
 import { AppsSection, useSupported } from './Apps';
 import { EvalNever, Head } from './Never';
@@ -113,11 +114,13 @@ async function leave(how: Leave) {
     await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription().then((s) => s?.unsubscribe()).catch(() => {});
     await store.clear('macs');
     await store.clear('devices');
+    forget();
     m.close();
     return location.assign('/');
   }
   if (how === 'delete') await api.deleteAccount();
   else await api.signOut(how === 'everywhere');
+  forget();
   m.close();
   location.assign('/');
 }

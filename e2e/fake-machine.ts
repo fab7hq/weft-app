@@ -1,4 +1,4 @@
-// A fake machine: speaks the remote protocol (remote.md §6), as
+// A fake machine: speaks the remote protocol, as
 // `weft remote` does, answers each read from its sample a page at a time,
 // records every message, and lets a test drop, refuse and hang connections,
 // change its epoch and version, wait on an update, and send what the machine
@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer, type Server } from 'node:https';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { CLAUDE, CODEX, CODEX_NEW, DOCS, SEALED_ROWS, SESSIONS, UNITS, at, reads } from './atlas-fixtures';
+import type { Told } from '../web/src/session';
+import type { Finding } from '../web/src/skip';
 
 // A test-only certificate: a machine is reached over wss:// as through its
 // tunnel, and WebKit refuses ws:// from an https:// page. Playwright ignores
@@ -25,40 +26,24 @@ export interface Agent {
   turn: 'ready' | 'working' | 'waiting' | 'ended';
   running: boolean;
   since: number;
-  /** The person read its current wait. */
-  read?: boolean;
   /** The Eval it judges, for a judge the machine started. */
   judge?: string;
   /** While Weft opens its pane: the steps, since when, and whether its agent never took what Weft typed. */
   opening?: { steps: Record<string, unknown>[]; since: number; stuck: boolean } | null;
 }
 
-/** A why-not: a words key, and the harness and work its sentence names. */
-export interface Why {
-  key: string;
-  harness?: string;
-  title?: string;
-}
-
-/** An Ask as a round lists it; `word` only under Open. */
-export interface Ask {
-  unit: string;
-  title: string;
-  harness: string;
-  word?: 'asked' | 'asking';
-}
-
-/** A session, as AGENTS lists it (remote.md §6 `Agent`). */
+/** A session, as AGENTS lists it. */
 export interface Session {
   session: string;
   harness: string;
   state: 'running' | 'ended' | 'quiet';
   turn: 'ready' | 'working' | 'waiting' | 'turn_ended' | null;
   title: string | null;
+  started: number;
   at: number;
+  resumable: boolean;
   asks: number;
   agent: string | null;
-  ask: Why | null;
 }
 
 /** An Eval's report, as counts. */
@@ -78,17 +63,6 @@ export type Status =
   | { state: 'evaluated'; report: Report }
   | { state: 'sealed'; decision: string };
 
-/** A unit of work in WORK, as weft_core::tree builds its row. */
-export interface WorkRow {
-  unit: string;
-  title: string;
-  harness: string;
-  status: Status;
-  asks: number;
-  eval: Why | null;
-  seal: Why | null;
-}
-
 /** What a project still needs before RingFrame is set up in it; null where nothing could say. */
 export interface Needs {
   ringframe: boolean;
@@ -96,12 +70,11 @@ export interface Needs {
   commit: boolean | null;
 }
 
-/** One project of the tree (remote.md §6), as weft_core::tree builds it. */
+/** One project of the tree. */
 export interface Project {
   project: string;
   open: number;
   needs: number;
-  ask: Why | null;
   /** Null, or left out, when RingFrame is set up there. */
   setup?: Needs | null;
   /** Agents started here from now on run in turbo mode. */
@@ -109,7 +82,6 @@ export interface Project {
   /** When weftd reopened it after ending uncleanly, until someone acts in it. */
   reopened?: number | null;
   agents: { running: number; ended: number; rows: Session[]; earlier: number };
-  work: { units: WorkRow[]; earlier: number };
 }
 
 /** A harness a project can start. */
@@ -117,31 +89,24 @@ export interface Start {
   project: string;
   harness: string;
   title: string;
+  /** What a person types for the app's own review. */
+  review?: string | null;
 }
 
-/** The reads' payloads (remote.md §6), as `read` answers them. */
+/** An Ask from before 0.9. */
+export interface Ask {
+  unit: string;
+  title: string;
+  harness: string;
+}
+
+/** The reads' payloads, as `read` answers them. */
 export interface Detail {
   unit: string;
   title: string;
   harness: string;
-  crumb: { eval: { eval: string; n: number; report: Report | null } | null; seal: { seal: string; n: number } | null };
   ask: { state: 'DONE' | 'ASKING'; aside: string; lines: string[] };
-  session: Session | null;
-  proceed: boolean;
-  follows: string;
-}
-export interface EvalDetail {
-  eval: string;
-  n: number;
-  judging: boolean;
-  report: Report | null;
-  judged_by: string | null;
-  at: number | null;
-  findings: { mark: string; text: string }[];
-  checks: { mark: string; text: string; result: string }[];
-  asks: Ask[];
-  sealed: { seal: string; n: number } | null;
-  seal: Why | null;
+  session: Earlier | null;
 }
 export interface SealDetail {
   seal: string;
@@ -155,19 +120,6 @@ export interface SealDetail {
   broken: string[];
   /** Every Ask it covered: the fake pages them, 50 at a time. */
   asks: Ask[];
-}
-export interface SessionDetail {
-  session: string;
-  harness: string;
-  state: Session['state'];
-  turn: Session['turn'];
-  started: number;
-  last: number;
-  resume: boolean;
-  /** It runs with no agent of Weft's, and Resume joins it there. */
-  joins: boolean;
-  asks: { unit: string; title: string; harness: string; word: 'asking' | 'asked' | 'evaled' | 'sealed' | 'cancelled'; eval: number | null; seal: number | null }[];
-  agent: string | null;
 }
 /** One step of a unit's workflow. */
 export type Step =
@@ -184,42 +136,38 @@ export interface UnitDetail {
   status: Status;
   aside: string;
   steps: Step[];
-  follows: string;
-  eval: Why | null;
-  seal: Why | null;
-  /** What it offers now it is sealed. */
-  offers?: ('follow_up' | 'undo')[];
 }
-export interface Earlier {
-  session: string;
-  harness: string;
-  title: string | null;
-  asks: number;
-  at: number;
-  group: 'today' | 'yesterday' | 'week' | 'earlier';
-}
+/** An ended session past the tree's. */
+export type Earlier = Session;
+
+/** One of History's rows that is no session. */
+export interface Past { id: string; title: string; by: string; at: number; decided: string; found: string | null; clean: boolean }
+/** An Eval's page: what it found, its facts, and whose work it read. */
+export interface EvalPage { view: unknown; head: unknown; agent: string | null }
+/** What an Eval of a unit would read, and whose work that is. */
+export interface Reviewed { unit: string | null; agent: string | null; works: boolean; review: Record<string, unknown> }
 
 /** What the machine answers each read with, by its id; the fake pages the lists, 50 at a time. */
 export interface Reads {
-  /** A unit of work's Details, by its root Ask. */
+  /** Work from before 0.9, by its first Ask; its Asks, by id. */
   units: Record<string, UnitDetail>;
   details: Record<string, Detail>;
-  evals: Record<string, EvalDetail>;
+  /** By Eval. */
+  evals: Record<string, EvalPage>;
   seals: Record<string, SealDetail>;
-  sessions: Record<string, SessionDetail>;
-  /** By project, newest first: the sealed units past the tree's. */
-  sealed: Record<string, WorkRow[]>;
   /** By project, newest first: the ended sessions past the tree's. */
   earlier: Record<string, Earlier[]>;
-  /** By Eval. */
-  views: Record<string, unknown>;
-  /** The questions an Eval left for its Seal, by the Ask or the Eval a Seal names. */
-  questions?: Record<string, unknown[]>;
+  /** By project: each Eval with what was decided, and the work from before 0.9. */
+  past: Record<string, { reviewed: Past[]; before: Past[] }>;
+  /** By unit, or by agent. */
+  reviews: Record<string, Reviewed>;
+  /** The questions an Eval left for its Seal, by the Eval. */
+  questions: Record<string, unknown[]>;
 }
 
-const noReads = (): Reads => ({ units: {}, details: {}, evals: {}, seals: {}, sessions: {}, sealed: {}, earlier: {}, views: {} });
+const noReads = (): Reads => ({ units: {}, details: {}, evals: {}, seals: {}, earlier: {}, past: {}, reviews: {}, questions: {} });
 
-/** How many rows a page holds (remote.md §6). */
+/** How many rows a page holds. */
 export const PAGE = 50;
 
 /** The page after `after` (the first with none), and the `after` of the next page, or null at the end. */
@@ -232,7 +180,7 @@ export function page<T>(rows: T[], after: unknown, id: (r: T) => string): { rows
 
 export class FakeMachine {
   /** The remote protocol's version `weft remote` speaks. */
-  static readonly VERSION = 2;
+  static readonly VERSION = 3;
   readonly server: WebSocketServer;
   private readonly tls: Server;
   readonly heard: Record<string, unknown>[] = [];
@@ -243,8 +191,6 @@ export class FakeMachine {
   signedOut = false;
   /** A newer Weft installed and waiting for no agent to run, by its version. */
   update: string | null = null;
-  /** It shows a device two agents side by side (`watch` with `also`); an older machine does not. */
-  split = true;
   /** The most agents it shows a device at once; a machine that shows two at most leaves it out. */
   panes: number | undefined = 4;
   /** Take connections and never open them: a socket that hangs. */
@@ -255,6 +201,8 @@ export class FakeMachine {
   private held: ((ok: boolean) => void)[] = [];
   vapid: string | null = null;
   agents: Agent[] = [];
+  /** Each agent's session, as it stands; `told` changes one. */
+  sessions: Record<string, Told> = {};
   /** The tree; none set, each agent's project and harness with nothing asked. */
   tree: Project[] | null = null;
   harnesses: Start[] = [];
@@ -267,19 +215,18 @@ export class FakeMachine {
   reads: Reads = noReads();
   /** How a `read` is answered; else, or where it answers null, from `reads`. */
   onRead: ((m: Record<string, unknown>) => Record<string, unknown> | null) | null = null;
-  /** The Ask sheet the machine offers for these words, harness and route; null
-   * leaves it unanswered, as while Sense reads the words. None set, it has none. */
-  sheet: ((q: { harness: string; words: string; route?: string }) => Record<string, unknown> | null) | null = null;
-  /** Why the machine will not draft an Ask for a harness, by harness: its sheet's read is refused. */
-  sheetRefused: Record<string, string> = {};
   /** How a `resolve` is answered; else plain `ok`. */
   onResolve: ((m: Record<string, unknown>) => Record<string, unknown>[]) | null = null;
+  /** What the person does to an agent's session (`session`); else `ok` with an empty answer. */
+  onSession: ((m: Record<string, unknown>) => Record<string, unknown>[]) | null = null;
+  /** How an `eval` is answered; else `ok` with its id. */
+  onEval: ((m: Record<string, unknown>) => Record<string, unknown>[]) | null = null;
   /** How a `text` is answered; else plain `ok`. */
   onText: ((m: Record<string, unknown>) => Record<string, unknown>) | null = null;
   /** How a `start` is answered; else `ok` with a new agent. */
   onStart: ((m: Record<string, unknown>) => Record<string, unknown>[]) | null = null;
   /** Each project's files an Eval should skip, said after a welcome. */
-  skip: Record<string, unknown[]> = {};
+  skip: Record<string, Finding[]> = {};
   /** How a `skip_check` or a `skip_add` is answered; else `ok` with the project's findings. */
   onSkip: ((m: Record<string, unknown>) => Record<string, unknown>[]) | null = null;
   /** Each project's teams, as weftd's view of each (`weave.state`), said after a welcome with its templates. */
@@ -354,14 +301,10 @@ export class FakeMachine {
           for (const out of this.onAct(m)) ws.send(JSON.stringify(out));
         } else if (m.type === 'read' && m.what === 'conversation' && !this.onRead?.(m)) {
           for (const out of this.conversation(m)) ws.send(JSON.stringify(out));
-        } else if (m.type === 'settings' && m.what === 'ask') {
-          const q = JSON.parse(String(m.unit));
-          const sheet = this.sheet ? this.sheet(q) : undefined;
-          const refused = this.sheetRefused[q.harness];
-          if (refused) ws.send(JSON.stringify({ type: 'error', req: m.req, code: 'refused', message: refused }));
-          else if (sheet) ws.send(JSON.stringify({ type: 'ok', req: m.req, settings: sheet }));
-          // None set, it offers none, and refuses nothing.
-          else if (sheet === undefined) ws.send(JSON.stringify({ type: 'ok', req: m.req, settings: null }));
+        } else if (m.type === 'session') {
+          for (const o of this.onSession ? this.onSession(m) : [{ type: 'ok', req: m.req, answer: {} }]) ws.send(JSON.stringify(o));
+        } else if (m.type === 'eval') {
+          for (const o of this.onEval ? this.onEval(m) : [{ type: 'ok', req: m.req, answer: { eval: 'evl_new' } }]) ws.send(JSON.stringify(o));
         } else if (m.type === 'settings' || m.type === 'set') {
           ws.send(JSON.stringify(this.setting(m)));
         } else if (m.type === 'skip_check' || m.type === 'skip_add') {
@@ -372,8 +315,14 @@ export class FakeMachine {
         } else if (m.type === 'decisions' && this.decisions[String(m.project)]) {
           ws.send(JSON.stringify({ type: 'ok', req: m.req, decisions: this.decisions[String(m.project)] }));
         } else if (m.type === 'follow') {
-          const also: { agent: string }[] = Array.isArray(m.also) ? m.also : [];
-          this.following.set(ws, new Set([m.agent, ...also.map((a) => a.agent)].filter((a): a is string => typeof a === 'string')));
+          const all = [m, ...(Array.isArray(m.also) ? m.also : [])].filter((f): f is { agent: string; after?: string } => typeof f.agent === 'string');
+          this.following.set(ws, new Set(all.map((f) => f.agent)));
+          // What was added since the page's own read comes first.
+          for (const { agent, after } of all) {
+            const items = this.conversations[agent] ?? [];
+            const more = after === undefined ? [] : items.slice(Number(after.replace('c-', '')));
+            if (more.length) ws.send(JSON.stringify({ type: 'conversation', agent, items: pieces(more), after: `c-${items.length}` }));
+          }
         } else if (m.type === 'read') {
           ws.send(JSON.stringify(this.onRead?.(m) ?? this.read(m)));
         } else if (m.type === 'text' && this.onText) {
@@ -386,14 +335,14 @@ export class FakeMachine {
         } else if (m.type === 'start') {
           const out = this.onStart ? this.onStart(m) : [{ type: 'ok', req: m.req, agent: `3f9a1c07b2de-${this.agents.length}` }];
           for (const o of out) ws.send(JSON.stringify(o));
-        } else if (typeof m.req !== 'undefined' && ['keys', 'text', 'act', 'resolve', 'read'].includes(m.type)) {
+        } else if (typeof m.req !== 'undefined' && ['text', 'act', 'resolve', 'read'].includes(m.type)) {
           ws.send(JSON.stringify({ type: 'ok', req: m.req }));
         }
       });
     });
   }
 
-  /** The machine's own settings, as the cards draw them (M9.8–M9.12). */
+  /** The machine's own settings, as the cards draw them. */
   settings: Record<string, unknown> = {
     machine: {
       turbo: true,
@@ -409,7 +358,18 @@ export class FakeMachine {
     effective: {},
   };
 
-  /** What `settings` reads and `set` changes: the settings, RingFrame's rules, a profile, a preview. */
+  /** The files of every project, by name. */
+  names = ['README.md', 'src/login.rs', 'src/session.rs', 'web/login.css'];
+
+  /** The agent apps it supports, and how each stands. */
+  apps: Record<string, unknown>[] = [
+    { harness: 'claude', title: 'Claude Code', version: '2.1.353', verified: '2.1.353', state: 'Behind', not_ready: null, eval: { efforts: ['low', 'medium', 'high', 'xhigh', 'max'], effort: 'model', models: ['haiku', 'sonnet', 'opus', 'fable'], model_typed: false, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
+    { harness: 'codex', title: 'Codex', version: '0.177.4', verified: '0.177.4', state: 'SignedOut', not_ready: 'settings.apps.signed_out', eval: { efforts: ['low', 'medium', 'high', 'xhigh'], effort: 'model', models: [], model_typed: true, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
+    { harness: 'grok', title: 'Grok Build', version: '1.0.112', verified: '1.0.112', state: 'Ready', not_ready: null, eval: { efforts: ['low', 'medium', 'high', 'xhigh'], effort: 'lookups', models: [], model_typed: false, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
+    { harness: 'antigravity', title: 'Antigravity', version: '1.5.30', verified: '1.5.30', state: 'Ready', not_ready: null, eval: { efforts: ['low', 'medium', 'high'], effort: 'lookups', models: ['flash_lite', 'flash', 'pro'], model_typed: false, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
+  ];
+
+  /** What `settings` reads and `set` changes: the settings, RingFrame's rules, the agent apps. */
   setting(m: Record<string, unknown>): Record<string, unknown> {
     const rule = (id: string, label: string, text: string, extra: Record<string, unknown> = {}) => ({ id, label, text, tier: 'core', source: 'shipped', ...extra });
     const base = (project: boolean) => ({
@@ -423,15 +383,6 @@ export class FakeMachine {
           rule(`practice.${label.toLowerCase().replace(/ /g, '_')}`, label, `${label}, as RingFrame words it…`)),
       ],
     });
-    const host = {
-      catalog: 'claude-code',
-      entries: [
-        { id: 'claude.plan_as_files', label: 'Plan As Files', text: 'Draft the plan in Plan mode and present it…', status: 'qualified', source: 'shipped' },
-        { id: 'claude.step_loop', label: 'Step Loop', text: 'Work the plan\'s steps one at a time…', status: 'qualified', source: 'shipped' },
-        { id: 'claude.done_check', label: 'Done Check', text: 'Show each check as you run it…', status: 'qualified', source: 'weft' },
-        { id: 'claude.show_checks', label: 'Show Checks', text: 'Before you hand back, show what you ran…', status: 'candidate', source: 'shipped', enabled: false },
-      ],
-    };
     const ok = (settings: unknown) => ({ type: 'ok', req: m.req, settings });
     if (m.what === 'rules') {
       // Every practice's catalog is listed, turned on or not; the settings say which are on.
@@ -442,23 +393,11 @@ export class FakeMachine {
       const learning = { catalog: 'practices/machine-learning', entries: [
         rule('ml.simplest_model', 'Simplest Model', 'Start from the simplest model that could work…', { tier: 'situational' }),
       ] };
-      return ok({ domains: [{ domain: 'software-development', base: true }, { domain: 'autonomous-trading', base: false, description: 'Trading strategies and the systems that run them' }, { domain: 'machine-learning', base: false, description: 'Training, evaluating and shipping models' }], catalogs: [base(m.unit === 'project'), host, trading, learning], judges: { deny: ['Push to any remote.'], from: 'default' } });
-    }
-    if (m.what === 'profile') {
-      return ok({ capabilities: [
-        { id: 'native_goal', delivery_mode: 'human_handoff', max_prompt_chars: 4000, purpose: 'Keeps working, turn after turn, until the goal is met' },
-        { id: 'native_plan', delivery_mode: 'native_dispatch', purpose: 'Plans first, and changes nothing until you approve the plan' },
-        { id: 'native_direct', delivery_mode: 'native_dispatch', purpose: 'Does the work now, in this turn' }], paste_fold_chars: 512 });
+      return ok({ domains: [{ domain: 'software-development', base: true }, { domain: 'autonomous-trading', base: false, description: 'Trading strategies and the systems that run them' }, { domain: 'machine-learning', base: false, description: 'Training, evaluating and shipping models' }], catalogs: [base(m.unit === 'project'), trading, learning], judges: { deny: ['Push to any remote.'], from: 'default' } });
     }
     if (m.what === 'harnesses') {
-      return ok([
-        { harness: 'antigravity', title: 'Antigravity', version: '1.3.5', verified: '1.3.5', mark: '✓', state: 'Ready', eval: { efforts: ['low', 'medium', 'high'], effort: 'lookups', models: ['flash_lite', 'flash', 'pro'], model_typed: false, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
-        { harness: 'claude-code', title: 'Claude Code', version: '2.1.295', verified: '2.1.300', mark: '↑', state: 'Plugin behind', eval: { efforts: ['low', 'medium', 'high', 'xhigh', 'max'], effort: 'model', models: ['haiku', 'sonnet', 'opus', 'fable'], model_typed: false, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
-        { harness: 'codex', title: 'Codex', version: null, verified: '0.163.0', mark: '✗', state: 'Not found', eval: { efforts: ['low', 'medium', 'high', 'xhigh'], effort: 'model', models: [], model_typed: true, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
-        { harness: 'grok', title: 'Grok Build', version: '1.0.62', verified: '1.0.62', mark: '✓', state: 'Ready', eval: { efforts: ['low', 'medium', 'high', 'xhigh'], effort: 'lookups', models: [], model_typed: false, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
-      ]);
+      return ok(this.apps);
     }
-    if (m.what === 'preview') return ok({ text: 'Rules:\nFor this route:\n- Plan As Files: …\n- KISS: …', kept: 5 });
     return ok(this.settings);
   }
 
@@ -480,16 +419,22 @@ export class FakeMachine {
     const refused = (code: string) => ({ type: 'error', req: m.req, code, message: `no such ${code.slice(3)}` });
     const r = this.reads;
     switch (m.what) {
-      case 'history':
-        return { type: 'ok', req: m.req, text: '' };
       case 'work':
         return r.units[String(m.unit)] ? ok('work', r.units[String(m.unit)]) : refused('no_unit');
       case 'detail':
         return r.details[String(m.unit)] ? ok('detail', r.details[String(m.unit)]) : refused('no_unit');
-      case 'eval':
-        return r.evals[String(m.eval)] ? ok('eval', r.evals[String(m.eval)]) : refused('no_eval');
-      case 'eval_view':
-        return r.views[String(m.eval)] ? ok('eval_view', r.views[String(m.eval)]) : refused('no_eval');
+      case 'eval_view': {
+        const e = r.evals[String(m.eval)];
+        return e ? { type: 'ok', req: m.req, eval_view: e.view, head: e.head, agent: e.agent } : refused('no_eval');
+      }
+      case 'review': {
+        const of = r.reviews[String(m.unit ?? m.agent)];
+        return of ? ok('review', of) : refused('no_unit');
+      }
+      case 'files':
+        return ok('files', this.names.filter((f) => f.toLowerCase().includes(String(m.q ?? '').toLowerCase())).slice(0, 8));
+      case 'past':
+        return ok('past', r.past[String(m.project)] ?? { reviewed: [], before: [] });
       case 'seal': {
         const s = r.seals[String(m.seal)];
         if (!s) return refused('no_seal');
@@ -501,16 +446,8 @@ export class FakeMachine {
         const s = r.seals[String(m.seal)];
         return s ? ok('receipt', { receipt: s.receipt, holds: s.holds, broken: s.broken }) : refused('no_seal');
       }
-      case 'session': {
-        const s = r.sessions[String(m.session)] ?? this.sessionOf(String(m.project), String(m.session));
-        return s ? ok('session', s) : refused('no_session');
-      }
       case 'questions':
         return ok('questions', { questions: r.questions?.[String(m.unit)] ?? [], eval: null });
-      case 'sealed': {
-        const { rows, next } = page(r.sealed[String(m.project)] ?? [], m.after, (x) => x.unit);
-        return ok('sealed', { units: rows, next });
-      }
       case 'sessions': {
         const q = typeof m.q === 'string' ? m.q.toLowerCase() : '';
         const found = (r.earlier[String(m.project)] ?? []).filter((x) => !q || [x.title ?? '', x.harness, x.session].some((t) => t.toLowerCase().includes(q)));
@@ -553,14 +490,15 @@ export class FakeMachine {
   }
 
   /**
-   * A conversation's page, as `weft remote` answers it (remote.md §6d): the
+   * A conversation's page, as `weft remote` answers it: the
    * newest 50 items, or those before `before`; a long message in parts, its
    * earlier parts after the `ok`. An agent with no conversation is unreadable.
    */
   conversation(m: Record<string, unknown>): Record<string, unknown>[] {
-    const agent = String(m.agent);
+    // An agent's, or an ended session's by its harness and id.
+    const agent = String(m.session ?? m.agent);
     const items = this.conversations[agent];
-    if (!this.agents.some((a) => a.agent === agent)) {
+    if (!m.session && !this.agents.some((a) => a.agent === agent)) {
       return [{ type: 'error', req: m.req, code: 'no_agent', message: `there is no agent ${agent} here` }];
     }
     if (!items) return [{ type: 'ok', req: m.req, conversation: { readable: false, items: [] } }];
@@ -590,16 +528,6 @@ export class FakeMachine {
     for (const [ws, followed] of this.following) if (followed.has(agent)) ws.send(JSON.stringify(message));
   }
 
-  /** A session's Details from its tree row, when `reads` holds none. */
-  private sessionOf(project: string, session: string): SessionDetail | null {
-    const tree = this.tree ?? treeOf(this.agents);
-    const earlier = this.reads.earlier[project]?.find((e) => e.session === session);
-    const row = tree.find((p) => p.project === project)?.agents.rows.find((s) => s.session === session) ??
-      (earlier && { ...earlier, state: 'ended' as const, turn: null, agent: null });
-    if (!row) return null;
-    return { session, harness: row.harness, state: row.state, turn: row.turn, started: row.at, last: row.at, resume: row.state !== 'running', joins: false, asks: [], agent: row.agent };
-  }
-
   welcome() {
     return {
       type: 'welcome',
@@ -612,7 +540,7 @@ export class FakeMachine {
       harnesses: this.harnesses,
       pendings: this.pendings,
       update: this.update ? { version: this.update } : null,
-      split: this.split,
+      sessions: Object.entries(this.sessions).map(([agent, t]) => ({ agent, ...t })),
       ...(this.panes === undefined ? {} : { panes: this.panes }),
     };
   }
@@ -627,6 +555,19 @@ export class FakeMachine {
   setUpdate(version: string | null): void {
     this.update = version;
     this.send({ type: 'update', update: version ? { version } : null });
+  }
+
+  /** An agent's session changed, in part or in how a list says it: every device is told. */
+  told(agent: string, session: Partial<Told['session']>, more: Partial<Omit<Told, 'session'>> = {}): void {
+    const t = this.sessions[agent];
+    this.sessions[agent] = { ...t, ...more, session: { ...t.session, ...session } };
+    this.send({ type: 'session', agent, ...this.sessions[agent] });
+    const a = this.agents.find((x) => x.agent === agent);
+    const mark = this.sessions[agent].stands.mark;
+    const turn = mark === 'needs' ? 'waiting' : mark === 'works' ? 'working' : 'ready';
+    if (!a || a.turn === 'ended' || a.turn === turn) return;
+    a.turn = turn;
+    this.send({ type: 'agents', agents: this.agents });
   }
 
   /** A team's view changed: every device is told, as `weave.state` is relayed. */
@@ -671,7 +612,7 @@ export interface Served {
   held?: number;
 }
 
-/** One item of a conversation (remote.md §6d). */
+/** One item of a conversation. */
 export interface Item {
   id: string;
   kind: 'person' | 'agent' | 'step' | 'outcome';
@@ -705,94 +646,36 @@ export function step(id: string, tool: string, arg: string, at: number, failed: 
   return failed === null ? [s] : [s, { id: `${id}.o`, kind: 'outcome', at, call: id, failed }];
 }
 
-/**
- * The 12.x cards' sample (M12.1–M12.4, D12.1–D12.3): claude in weft on fix
- * login, its message, its reply, four steps done, then its question. Codex
- * whose turn ended has a failed step and one still running; claude in docs
- * cannot be read.
- */
-export function conversations(): Record<string, Item[]> {
-  return {
-    [CLAUDE]: [
-      { id: '0.0', kind: 'person', at: at(11, 20), text: 'Refresh the token before it expires, not after' },
-      { id: '1.0', kind: 'agent', at: at(11, 20), text: "I'll update `src/login.rs` so the session token refreshes 60 s before expiry, then run the login tests." },
-      ...step('2.0', 'Read', 'src/login.rs', at(11, 21), false),
-      ...step('3.0', 'Update', 'src/login.rs', at(11, 22), false),
-      ...step('4.0', 'Bash', 'cargo test -p app-core', at(11, 23), false),
-      ...step('5.0', 'Bash', 'cargo clippy', at(11, 23), false),
-      { id: '6.0', kind: 'agent', at: at(11, 24), text: 'Done. The token now refreshes 60 s early; `cargo test` passes (12 tests). One question: should a failed refresh retry, or sign the person out?' },
-    ],
-    [CODEX]: [
-      { id: '0.0', kind: 'person', at: at(10, 40), text: 'Add a health endpoint' },
-      ...step('1.0', 'Ran', 'cargo test health', at(10, 41), true),
-      ...step('2.0', 'Edited', 'src/health.rs', at(10, 44), false),
-      ...step('3.0', 'Ran', 'cargo test', at(10, 50), null),
-      { id: '4.0', kind: 'agent', at: at(10, 52), text: 'Added `GET /health`; the tests are still running.' },
-    ],
-  };
-}
-
-export function agent(n: number, project: string, harness: string, turn: Agent['turn']): Agent {
-  return { agent: `3f9a1c07b2de-${n}`, project, harness, title: harness === 'claude-code' ? 'Claude Code' : 'Codex', turn, running: true, since: Date.now() - 120_000 };
-}
-
 /** A session row for a tab, as AGENTS lists the session its pane holds. */
-export function sessionOf(a: Agent, title: string | null = null): Session {
+export function sessionOf(a: Agent, title: string | null = null, at = a.since): Session {
   return {
     session: `s-${a.agent}`,
     harness: a.harness,
     state: a.running ? 'running' : 'ended',
     turn: a.running ? (a.turn === 'ended' ? 'turn_ended' : a.turn) : null,
     title,
-    at: a.since,
+    started: at - 600_000,
+    at,
+    resumable: !a.running,
     asks: 0,
-    agent: a.running ? a.agent : null,
-    ask: a.running ? null : { key: 'why.ended', harness: a.harness },
+    agent: a.agent,
   };
 }
 
-/** A project's tree with these sessions and units of work; counts as weft_core::tree makes them. */
-export function project(name: string, rows: Session[], work: Partial<Project['work']> = {}, more: Partial<Project> = {}): Project {
-  const units = work.units ?? [];
+/** A project's tree with these sessions; counts as the machine makes them. */
+export function project(name: string, rows: Session[], more: Partial<Project> = {}): Project {
+  const running = rows.filter((r) => r.state === 'running').length;
   return {
     project: name,
-    open: units.filter((u) => u.status.state !== 'sealed').length,
+    open: 0,
     needs: rows.filter((r) => r.turn === 'waiting').length,
-    ask: null,
-    agents: { running: rows.filter((r) => r.state === 'running').length, ended: rows.filter((r) => r.state !== 'running').length, rows, earlier: 0 },
-    work: { units, earlier: work.earlier ?? 0 },
+    agents: { running, ended: rows.length - running, rows, earlier: 0 },
     ...more,
   };
 }
 
-/** A tree of these agents, with nothing asked of any. */
+/** A tree of these agents. */
 export function treeOf(agents: Agent[]): Project[] {
   const projects = [...new Set(agents.map((a) => a.project))];
   return projects.map((p) => project(p, agents.filter((a) => a.project === p).map((a) => sessionOf(a))));
-}
-
-/**
- * The Atlas's sample (M11.1–M11.6, D11.1–D11.6; spec/atlas.md §6): projects
- * weft and docs on studio. In weft, codex at work with no Ask yet, claude
- * needs you on fix login, codex whose turn ended on health endpoint,
- * and three ended sessions, 12 earlier; WORK: fix login asked, health
- * endpoint judged aligned, telemetry asking, readme fix sealed, and 4 sealed
- * earlier. In docs, a claude ready with nothing asked.
- */
-export function atlas(): { agents: Agent[]; tree: Project[]; harnesses: Start[]; reads: Reads; conversations: Record<string, Item[]> } {
-  const since = Date.now() - 120_000;
-  const agents: Agent[] = [
-    { agent: CLAUDE, project: 'weft', harness: 'claude', title: 'Claude Code', turn: 'waiting', running: true, since },
-    { agent: CODEX, project: 'weft', harness: 'codex', title: 'Codex', turn: 'ended', running: true, since },
-    { agent: CODEX_NEW, project: 'weft', harness: 'codex', title: 'Codex', turn: 'working', running: true, since },
-    { agent: `${DOCS}-0`, project: 'docs', harness: 'claude', title: 'Claude Code', turn: 'ready', running: true, since },
-  ];
-  const weft = project('weft', structuredClone(SESSIONS), { units: structuredClone(UNITS), earlier: SEALED_ROWS.length });
-  weft.agents = { running: 3, ended: 15, rows: weft.agents.rows, earlier: 12 };
-  const docs = project('docs', [{ ...sessionOf(agents[3]), session: 'd0c5e1a2-0b1c-4d2e-8f3a-4b5c6d7e8f90', at: at(11, 5) }]);
-  const harnesses: Start[] = ['weft', 'docs'].flatMap((p) => [
-    { project: p, harness: 'claude', title: 'Claude Code' },
-    { project: p, harness: 'codex', title: 'Codex' },
-  ]);
-  return { agents, tree: [weft, docs], harnesses, reads: reads(), conversations: conversations() };
 }

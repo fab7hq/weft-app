@@ -1,10 +1,12 @@
-// The files the 18 cards open in the viewer, made as the cards draw them:
+// The files an agent's messages name, and what the machine serves of each:
 // the Q3 report's sheets, pages and code, a board pack, a proposal, a
-// notebook and a recorded checkout. Each is small; a size the card says is
-// what the machine says of it.
+// notebook and a recorded checkout. Each is small; a size shown is what the
+// machine says of it.
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { writeXlsx } from 'hucre';
+import { type Item, type Served, step } from './fake-machine';
+import { CODEX, at, sample, type Sample } from './sample';
 
 const REGIONS = ['North', 'South', 'West', 'East', 'Central'];
 const MONTHS = ['Jul', 'Aug', 'Sep'];
@@ -19,7 +21,7 @@ const BY_MONTH: [string, string, number, number, number][] = [
 const margin = (revenue: number, cost: number) => `${(((revenue - cost) / revenue) * 100).toFixed(1)}%`;
 
 /** The Q3 figures: By month as the card shows it, 248 rows of 7 columns; Summary and Raw after it. */
-export async function sheet(): Promise<Buffer> {
+async function sheet(): Promise<Buffer> {
   const head = ['Region', 'Month', 'Units', 'Revenue', 'Cost', 'Margin', 'Channel'];
   const rows: (string | number)[][] = BY_MONTH.map(([r, m, u, rev, c]) => [r, m, u, rev, c, margin(rev, c), 'All']);
   // The rest of the sheet: each region's months by channel.
@@ -31,7 +33,7 @@ export async function sheet(): Promise<Buffer> {
   return Buffer.from(await writeXlsx({ sheets: [{ name: 'By month', rows: [head, ...rows] }, { name: 'Summary', rows: summary }, { name: 'Raw', rows: [head] }] }));
 }
 
-export const REPORT_MD = `# Q3 report
+const REPORT_MD = `# Q3 report
 
 Revenue grew 14% on Q2, led by the north region. Costs held flat; the margin rose to 31%.
 
@@ -50,7 +52,7 @@ The forecast uses last year's growth; the plan's would add 3 points.
 Figures are in \`out/q3.xlsx\`, built by \`scripts/q3.py\`.
 `;
 
-export const REPORT_HTML = `<!doctype html>
+const REPORT_HTML = `<!doctype html>
 <html><head><meta charset="utf-8"><style>
 body{margin:0;background:#fff;color:#1d2433;font-family:Georgia,serif}
 .ban{background:#14365c;color:#fff;padding:30px 40px}.ban h1{margin:0;font-size:28px}
@@ -71,7 +73,7 @@ body{margin:0;background:#fff;color:#1d2433;font-family:Georgia,serif}
 </div></body></html>
 `;
 
-export const Q3_PY = `"""Build out/q3.xlsx from the orders export."""
+const Q3_PY = `"""Build out/q3.xlsx from the orders export."""
 import pandas as pd
 
 REGIONS = ["North", "South", "West", "East", "Central"]
@@ -99,7 +101,7 @@ const CHART = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="150">
   .map((h, i) => `<rect x="${20 + i * 58}" y="${140 - h}" width="40" height="${h}"/>`)
   .join('')}</g><line x1="10" y1="140" x2="310" y2="140" stroke="#888"/></svg>`;
 
-export const NOTEBOOK = JSON.stringify({
+const NOTEBOOK = JSON.stringify({
   nbformat: 4, nbformat_minor: 5,
   metadata: { kernelspec: { name: 'python3', language: 'python', display_name: 'Python 3' } },
   cells: [
@@ -122,7 +124,7 @@ const cell = (text: string, bold = false) => `<w:tc><w:p><w:r>${bold ? '<w:rPr><
 const tableRow = (cells: string[], bold = false) => `<w:tr>${cells.map((c) => cell(c, bold)).join('')}</w:tr>`;
 
 /** The proposal, as a Word document: a title, two headings, a table of the accounts that move. */
-export async function proposal(): Promise<Buffer> {
+async function proposal(): Promise<Buffer> {
   const body = [
     para('North region: Q4 proposal', 'Title'),
     para("We propose moving two of the south team's accounts to the north, where the pipeline grew 19% this quarter."),
@@ -149,7 +151,7 @@ export async function proposal(): Promise<Buffer> {
 }
 
 /** The board pack: six Letter pages of text, padded to `size` bytes, as large as the machine says it is. */
-export function boardPack(size: number): Buffer {
+function boardPack(size: number): Buffer {
   const pages = ['Board pack · Q3 2026', 'Revenue and margin', 'Regions', 'Forecast', 'Risks', 'Asks of the board'];
   const lines = ['Revenue grew 14% on Q2, led by the north region.', 'Costs held flat; the margin rose to 31%.', 'The forecast uses last year’s growth of 9%.', 'Two south accounts move north in Q4.'];
   const objects: string[] = [];
@@ -183,4 +185,56 @@ export function boardPack(size: number): Buffer {
 }
 
 /** A recorded checkout, 1:04 long. WebM: the test browser has no H.264. */
-export const checkout = () => readFileSync(new URL('./fixtures/checkout-flow.webm', import.meta.url));
+const checkout = () => readFileSync(new URL('./fixtures/checkout-flow.webm', import.meta.url));
+
+export interface Named { path: string; kind: string; size: number; modified: number }
+const named = (path: string, kind: string, size: number, modified: number): Named => ({ path, kind, size, modified });
+export const Q2 = named('~/Downloads/q2-final.xlsx', 'sheet', 41_000, at(17, 40, 1));
+export const REPORT = named('out/report.md', 'markdown', 4_600, at(9, 20));
+export const Q3 = named('out/q3.xlsx', 'sheet', 38_000, at(9, 12));
+export const SCRIPT = named('scripts/q3.py', 'text', 2_100, at(9, 18));
+export const HTML_PAGE = named('out/report.html', 'html', 61_000, at(9, 21));
+export const BOARD = named('/tmp/codex-board/board-pack.pdf', 'pdf', 1_200_000, at(9, 30));
+export const ORDERS = named('out/orders-2026.csv', 'csv', 184_000_000, at(9, 40));
+export const VIDEO = named('out/e2e/checkout-flow.mp4', 'video', 8_300_000, at(9, 42));
+export const DECK = named('out/deck.pptx', 'other', 3_400_000, at(9, 44));
+export const PROPOSAL = named('out/proposal.docx', 'document', 88_000, at(9, 50));
+export const NOTEBOOK_FILE = named('notebooks/q3-analysis.ipynb', 'notebook', 212_000, at(9, 55));
+const CHARTS = ['north', 'south', 'west', 'east', 'central', 'total', 'margin', 'costs', 'forecast'].map((n, i) => named(`out/charts/${n}.png`, 'image', (70 + i) * 1000, at(9, 21)));
+
+const says = (id: string, when: number, text: string, refs: Named[]): Item => ({ id, kind: 'agent', at: when, text, refs });
+/** codex on the Q3 report, whose messages name the files. */
+export function reporting(): Sample {
+  const s = sample();
+  s.conversations[CODEX] = [
+    says('0.0', at(9, 12), 'The Q3 numbers are in, checked against `~/Downloads/q2-final.xlsx`. I built them with `scripts/q3.py`, wrote the summary to `out/report.md` and the figures to `out/q3.xlsx`.', [Q2, REPORT, Q3, SCRIPT]),
+    { id: '1.0', kind: 'person', at: at(9, 15), text: 'Add a chart of revenue by region, and a page I can send to the team' },
+    ...step('2.0', 'Bash', 'python3 scripts/chart.py', at(9, 16), false),
+    ...step('3.0', 'Write', 'out/report.html', at(9, 19), false),
+    says('8.0', at(9, 21), 'Chart added. Please review `out/report.html`; the charts are in `out/charts`.', [HTML_PAGE, ...CHARTS]),
+    says('9.0', at(9, 44), 'The board pack, the orders export and the deck are ready.', [BOARD, ORDERS, DECK]),
+    says('10.0', at(9, 55), 'The checkout recording, the proposal and the notebook are ready.', [VIDEO, PROPOSAL, NOTEBOOK_FILE]),
+  ];
+  return s;
+}
+
+/** What the machine serves of each file. */
+export async function served(): Promise<Record<string, Served>> {
+  const office = (kind: string) => `application/vnd.openxmlformats-officedocument.${kind}`;
+  const file = (n: Named, type: string, bytes: Buffer, held?: number): [string, Served] => [n.path, { ...n, type, bytes, ...(held === undefined ? {} : { held }) }];
+  const book = await sheet();
+  return Object.fromEntries([
+    file(Q2, office('spreadsheetml.sheet'), book),
+    file(Q3, office('spreadsheetml.sheet'), book),
+    file(REPORT, 'text/markdown', Buffer.from(REPORT_MD)),
+    file(SCRIPT, 'text/x-python', Buffer.from(Q3_PY)),
+    file(HTML_PAGE, 'text/html', Buffer.from(REPORT_HTML)),
+    file(BOARD, 'application/pdf', boardPack(BOARD.size)),
+    // A large export: 61 MB of it sent, the rest still coming.
+    file(ORDERS, 'text/csv', Buffer.alloc(0), 61_000_000),
+    file(VIDEO, 'video/webm', checkout()),
+    file(DECK, office('presentationml.presentation'), Buffer.from('PK')),
+    file(PROPOSAL, office('wordprocessingml.document'), await proposal()),
+    file(NOTEBOOK_FILE, 'application/x-ipynb+json', Buffer.from(NOTEBOOK)),
+  ]);
+}

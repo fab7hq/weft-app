@@ -1,0 +1,144 @@
+// The conversation of a session: read from the machine and followed while it
+// is shown, its steps folded, and none of it kept in the browser.
+import { agent, base, button, expect, row, test, type At } from './app';
+import { step, type Item } from './fake-machine';
+import { CLAUDE, CODEX, at } from './sample';
+
+const scroll = (a: At) => a.page.locator('.convo-scroll');
+const many = (): Item[] => Array.from({ length: 120 }, (_, n) => ({ id: `${n}.0`, kind: n % 2 ? 'agent' : 'person', at: at(9, n % 60), text: `message ${n}` }));
+const long = base((s) => void (s.conversations[CLAUDE] = many()));
+const message = (a: At, n: number) => a.page.getByText(`message ${n}`, { exact: true });
+
+test('the steps between two messages fold into one line and open in place, each done, failed or running', async ({ begin }) => {
+  const a = await begin(base((s) => {
+    s.conversations[CODEX] = [{ id: '0.0', kind: 'person', at: at(10, 40), text: 'Run the checks' }, ...step('1.0', 'Bash', 'cargo test health', at(10, 41), true), ...step('2.0', 'Update', 'src/health.rs', at(10, 42), false), ...step('3.0', 'Bash', 'cargo test', at(10, 43), null)];
+  }));
+  await agent(a, 'health endpoint · codex');
+  await button(a, /^▸ 3 tool steps · Bash cargo test health, Update src\/health.rs/).click();
+  const steps = a.page.locator('.convo-step');
+  await expect(steps).toHaveCount(3);
+  expect(await steps.evaluateAll((all) => all.map((x) => x.getAttribute('data-state')))).toEqual(['failed', 'done', 'running']);
+  a.machine.grow(CODEX, [{ id: '3.0.o', kind: 'outcome', at: at(10, 53), call: '3.0', failed: false }]);
+  await expect(steps.nth(2)).toHaveAttribute('data-state', 'done');
+  await button(a, '▾ 3 tool steps').click();
+  await expect(steps).toHaveCount(0);
+});
+
+test('what its app adds comes while it is shown, a long message whole, and a replaced conversation is read again', async ({ begin }) => {
+  const a = await begin();
+  await agent(a);
+  await expect.poll(() => a.machine.of('follow').at(-1)?.agent).toBe(CLAUDE);
+  a.machine.grow(CLAUDE, [{ id: '7.5', kind: 'person', at: at(11, 26), text: 'Retry once, then sign out' }]);
+  await expect(a.page.getByText('Retry once, then sign out')).toBeVisible();
+  const whole = `${'word '.repeat(15_000)}end`;
+  a.machine.grow(CLAUDE, [{ id: '8.0', kind: 'agent', at: at(11, 27), text: whole }]);
+  await expect(a.page.locator('.convo-text').last()).toHaveText(whole);
+  a.machine.resetConversation(CLAUDE, [{ id: '0.0', kind: 'person', at: at(12), text: 'A new session' }]);
+  await expect(a.page.getByText('A new session')).toBeVisible();
+  await expect(a.page.getByText('Retry once, then sign out')).toHaveCount(0);
+});
+
+test('older pages come as the person scrolls up', async ({ begin }) => {
+  const a = await begin(long);
+  await agent(a);
+  await expect(message(a, 119)).toBeVisible();
+  await expect(message(a, 69)).toHaveCount(0);
+  for (let i = 0; i < 6 && (await message(a, 0).count()) === 0; i++) {
+    await scroll(a).evaluate((el) => (el.scrollTop = 0));
+    await a.page.waitForTimeout(300);
+  }
+  await expect(message(a, 0)).toBeAttached();
+});
+
+test('each agent keeps where its conversation was left, and opens at its end until it is scrolled', async ({ begin }) => {
+  const a = await begin(long);
+  await agent(a);
+  await expect(message(a, 119)).toBeInViewport();
+  await expect(button(a, 'Scroll to end')).toHaveCount(0);
+  await message(a, 100).evaluate((el) => {
+    const box = el.closest('.convo-scroll') as HTMLElement;
+    box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  });
+  await expect(message(a, 119)).not.toBeInViewport();
+  const to = async (name: string) => {
+    if (!a.wide) await button(a, '‹ weft').click();
+    await row(a, name).click();
+  };
+  await to('health endpoint · codex');
+  await expect(message(a, 100)).toHaveCount(0);
+  await to('fix login · claude');
+  await expect(message(a, 100)).toBeInViewport();
+  await button(a, 'Scroll to end').click();
+  await expect(message(a, 119)).toBeInViewport();
+});
+
+test('its end stays in sight when an Eval’s dialog takes room under it', async ({ begin }) => {
+  const a = await begin(base((s) => {
+    s.conversations[CLAUDE] = many();
+    s.sessions[CLAUDE].session.unit = Object.keys(s.reads.reviews)[0];
+  }));
+  await agent(a);
+  await a.page.locator('.evline').getByRole('button', { name: 'Eval', exact: true }).click();
+  await expect(a.page.getByRole('dialog', { name: 'Eval this session?' })).toBeVisible();
+  await expect(a.page.getByText('Against')).toBeVisible();
+  await expect(message(a, 119)).toBeInViewport();
+});
+
+test('nothing of a conversation is kept in the browser', async ({ begin }) => {
+  const a = await begin();
+  await agent(a);
+  await expect(a.page.getByText('Refresh the token before it expires, not after')).toBeVisible();
+  const kept = await a.page.evaluate(async () => {
+    const all: string[] = [JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })];
+    for (const d of await indexedDB.databases()) {
+      const db = await new Promise<IDBDatabase>((done) => {
+        const r = indexedDB.open(d.name!);
+        r.onsuccess = () => done(r.result);
+      });
+      for (const store of db.objectStoreNames) {
+        all.push(JSON.stringify(await new Promise<unknown[]>((done) => {
+          const r = db.transaction(store).objectStore(store).getAll();
+          r.onsuccess = () => done(r.result);
+        })));
+      }
+    }
+    return all.join('');
+  });
+  expect(kept).not.toContain('Refresh the token');
+  expect(kept).not.toContain('src/login.rs');
+});
+
+test('an agent’s message is drawn from its markdown: blocks and styles, no marks, and nothing it holds runs', async ({ begin }) => {
+  const a = await begin(base((s) => {
+    s.conversations[CLAUDE] = [{ id: '2.0', kind: 'agent', at: at(11, 24), text: '## Done\n\nThe token refreshes **60 s early**; `cargo test` passes.\n\n- one\n- two\n\n```\nfn main() {}\n```\n\n| file | change |\n| --- | --- |\n| login.rs | refresh |\n\n<img src=x onerror="document.title=\'ran\'">' }];
+  }));
+  await agent(a);
+  const said = a.page.locator('.convo-agent .convo-md').last();
+  await expect(said.locator('.md-heading')).toHaveText('Done');
+  await expect(said.locator('strong')).toHaveText('60 s early');
+  await expect(said.locator('code').first()).toHaveText('cargo test');
+  await expect(said.locator('li')).toHaveText(['one', 'two']);
+  await expect(said.locator('pre')).toHaveText('fn main() {}');
+  await expect(said.locator('th')).toHaveText(['file', 'change']);
+  for (const mark of ['##', '**', '```', '| ---']) await expect(said).not.toContainText(mark);
+  await expect(said.locator('img')).toHaveCount(0);
+  expect(await a.page.title()).not.toBe('ran');
+});
+
+test('long names and words stay in place', async ({ begin }) => {
+  const word = 'a-name-with-no-space-in-it-'.repeat(12);
+  const a = await begin(base((s) => {
+    s.tree[0].agents.rows[0].title = word;
+    s.conversations[CLAUDE] = [{ id: '0.0', kind: 'person', at: at(11, 20), text: word }, { id: '1.0', kind: 'agent', at: at(11, 21), text: `${word} \`${word}\`` }, ...step('2.0', 'Bash', word, at(11, 22), false)];
+    s.sessions[CLAUDE].session.asks = [{ id: 1, child: null, questions: [{ text: word, many: false, options: [{ label: word, about: word }] }] }];
+    s.sessions[CLAUDE].stands = { mark: 'needs', said: 'needs you' };
+  }));
+  await agent(a, `${word} · claude`);
+  await expect(a.page.locator('.req')).toBeVisible();
+  const over = await a.page.evaluate(() => {
+    const wide = document.documentElement.clientWidth;
+    return [...document.querySelectorAll('.convo-you, .convo-agent, .req, .req *, .composer')].filter((e) => e.getBoundingClientRect().right > wide + 0.5).map((e) => e.className);
+  });
+  expect(over).toEqual([]);
+  expect(await a.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});

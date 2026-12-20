@@ -1,16 +1,10 @@
 // A tablet has the desktop's layout, the list beside the agent.
-import { expect, test } from '@playwright/test';
-import { FakeMachine, agent } from './fake-machine';
-import { openAgent } from './open';
-import { person, signIn } from './seed';
+import { agent, expect, row, test } from './app';
 
-test('a tablet shows the list beside the agent', async ({ page, context }) => {
-  const machine = await FakeMachine.start();
-  machine.agents = [agent(0, 'weft', 'claude-code', 'waiting')];
-  await signIn(context, person('octo', [{ name: 'studio', address: machine.address }]));
-  await page.goto('/');
-  await openAgent(page, 'claude-code · no Ask yet');
-  await expect(page.getByRole('navigation', { name: 'Work' })).toBeVisible();
-  await expect(page.getByLabel("The agent's screen")).toBeVisible();
-  await machine.close();
+test('a tablet shows the list beside the agent', async ({ begin }) => {
+  const a = await begin();
+  await agent(a);
+  await expect(row(a, 'fix login · claude')).toBeVisible();
+  await expect(a.page.locator('.convo')).toBeVisible();
+  await expect(a.page.locator('.message-input')).toBeVisible();
 });

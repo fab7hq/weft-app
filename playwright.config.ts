@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// The web app against the real Worker and a local D1 under `wrangler dev`
-// (web-app.md §11), over HTTPS as on weft.getfab7.com: WebKit sends the
+// The web app against the real Worker and a local D1 under `wrangler dev`,
+// over HTTPS as on weft.getfab7.com: WebKit sends the
 // Secure session cookie only there. Chromium in each profile's size and
 // touch, and the phone again on WebKit.
 // Chromium registers a service worker on the test certificate only when told to trust it.
@@ -18,14 +18,14 @@ export default defineConfig({
   workers: 1,
   use: { baseURL: `https://localhost:${PORT}`, serviceWorkers: 'allow', ignoreHTTPSErrors: true },
   projects: [
-    { name: 'iphone', use: as('iPhone 15'), testIgnore: /(desktop.*|layout|gallery)\.spec/ },
+    { name: 'iphone', use: as('iPhone 15'), testIgnore: /(desktop-push|layout|gallery)\.spec/ },
     { name: 'ipad', use: as('iPad Pro 11'), testMatch: /(shell|layout)\.spec/ },
     // Safari's engine: the same phone tests on WebKit, the browser an iPhone really has.
-    { name: 'iphone-webkit', use: devices['iPhone 15'], testIgnore: /(desktop.*|layout|gallery)\.spec/ },
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], ...trusting }, testMatch: /(shell|desktop|atlas-.*)\.spec/ },
+    { name: 'iphone-webkit', use: devices['iPhone 15'], testIgnore: /(desktop-push|layout|gallery)\.spec/ },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], ...trusting }, testIgnore: /(desktop-push|layout|gallery)\.spec/ },
     // Notifications need the whole browser, which the default headless shell is not.
     { name: 'desktop-push', use: { ...devices['Desktop Chrome'], ...trusting, channel: 'chromium' }, testMatch: /desktop-push\.spec/ },
-    // `npm run gallery`: every web screen at its Atlas frame, less the card's
+    // `npm run gallery`: every web screen at its card's frame, less the card's
     // status bar (41 px) or browser bar (46 px): the room the page has.
     { name: 'gallery-phone', use: { ...as('iPhone 15'), viewport: { width: 390, height: 803 } }, testMatch: /gallery\.spec/ },
     { name: 'gallery-desktop', use: { ...devices['Desktop Chrome'], ...trusting, viewport: { width: 1280, height: 754 } }, testMatch: /gallery\.spec/ },

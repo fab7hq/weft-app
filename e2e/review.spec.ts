@@ -1,0 +1,178 @@
+// An Eval from this device, its page, and the Seal, which is a decision of
+// its own: nothing starts before Proceed, and nothing is recorded before Seal.
+import { agent, base, button, claudeIs, evalPage, expect, field, item, test, works, type At } from './app';
+import { FOUND, RUNNING_EVAL, STILL_EVAL } from './evals';
+import { CLAUDE, CLAUDE_UNIT } from './sample';
+
+const dialog = (a: At) => a.page.getByRole('dialog', { name: 'Eval this session?' });
+const start = (a: At) => a.page.locator('.evline').getByRole('button', { name: 'Eval', exact: true });
+
+test('Eval says what it would read first; Close starts nothing, Proceed starts one', async ({ begin }) => {
+  const a = await begin();
+  await agent(a);
+  await start(a).click();
+  await expect(dialog(a)).toContainText('3 files changed since the session began');
+  await expect(dialog(a)).toContainText('your 2 messages here');
+  await dialog(a).getByRole('button', { name: 'Close' }).click();
+  await expect(dialog(a)).toHaveCount(0);
+  expect(a.machine.of('eval')).toHaveLength(0);
+  await start(a).click();
+  await dialog(a).getByRole('button', { name: 'Proceed' }).click();
+  await expect.poll(() => a.machine.of('eval')).toEqual([expect.objectContaining({ project: 'weft', unit: CLAUDE_UNIT, request: expect.any(String) })]);
+});
+
+test('who reads it is picked in the dialog, for this Eval only', async ({ begin }) => {
+  const a = await begin();
+  await agent(a);
+  await start(a).click();
+  await dialog(a).locator('.reader > button').first().click();
+  await a.page.getByRole('option', { name: /Antigravity/ }).click();
+  await dialog(a).getByRole('button', { name: 'Proceed' }).click();
+  await expect.poll(() => a.machine.of('eval').at(-1)?.harness).toBe('antigravity');
+  expect(a.machine.of('set')).toHaveLength(0);
+});
+
+test('an Eval the machine would not start says why, and is asked for again only by the person', async ({ begin }) => {
+  const a = await begin();
+  a.machine.onEval = (m) => [{ type: 'error', req: m.req, code: 'works', message: 'its turn runs' }];
+  await agent(a);
+  await start(a).click();
+  await dialog(a).getByRole('button', { name: 'Proceed' }).click();
+  await expect(a.page.getByRole('alert').first()).toBeVisible();
+  expect(a.machine.of('eval')).toHaveLength(1);
+});
+
+test('nothing to check, or a turn still running: Eval waits', async ({ begin }) => {
+  const a = await begin(claudeIs(works));
+  await agent(a);
+  await expect(start(a)).toBeDisabled();
+  a.machine.told(CLAUDE, { turn: false, eval: { is: 'nothing' } }, { stands: { mark: 'idle', said: 'idle' } });
+  await expect(a.page.locator('.evline')).toContainText('nothing to check yet');
+  await expect(start(a)).toBeDisabled();
+  a.machine.told(CLAUDE, { eval: { is: 'check', files: 1 } });
+  await expect(start(a)).toBeEnabled();
+});
+
+test('an Eval that reads is watched on its page and stopped only after a yes', async ({ begin }) => {
+  const a = await begin(claudeIs({ eval: { is: 'reading', eval: 'evl_run', since: 0, files: 3 } as never }, {}, (s) => void (s.reads.evals.evl_run = RUNNING_EVAL)));
+  a.machine.onAct = (m) => [{ type: 'ok', req: m.req, answer: { pending: 'p1' } }];
+  await agent(a);
+  await a.page.locator('.evline-said').click();
+  await expect(a.page.getByText('The rest appear here when the first read is in.')).toBeVisible();
+  a.machine.reads.evals.evl_run = STILL_EVAL;
+  await expect(a.page.locator('.ev-again').first()).toBeVisible();
+  await button(a, 'Eval reads. Stop it').click();
+  await expect.poll(() => a.machine.of('act')).toEqual([expect.objectContaining({ act: 'stop', project: 'weft', eval: 'evl_run' })]);
+  expect(a.machine.of('resolve')).toHaveLength(0);
+});
+
+test('what to look at, what was not checked, what is settled; each opens to its lines', async ({ begin }) => {
+  const a = await begin(claudeIs({ eval: { is: 'found', eval: 'evl_1', found: FOUND } }));
+  await evalPage(a, 'evl_1');
+  await expect(a.page.locator('.ev-sec')).toHaveText(['To look at', 'Not checked', 'Settled']);
+  await item(a, 'Sessions end after 1 hour, not 24').click();
+  await expect(a.page.locator('.ev-big')).toHaveText('Signed-in sessions end after 1 hour instead of 24.');
+  await button(a, 'The lines that show it ›').click();
+  await expect(a.page.getByText('src/auth/session.ts')).toBeVisible();
+  await expect(a.page.locator('.ev-line').first()).toBeVisible();
+});
+
+test('a finding is quoted into the message to its agent, and sent by the person', async ({ begin }) => {
+  const a = await begin(claudeIs({ eval: { is: 'found', eval: 'evl_1', found: FOUND } }));
+  await evalPage(a, 'evl_1');
+  await item(a, 'Sessions end after 1 hour, not 24').click();
+  await button(a, 'Quote in message').click();
+  await expect(field(a)).toHaveValue(/^> Signed-in sessions end after 1 hour instead of 24\.\n/);
+  expect(a.machine.of('text')).toHaveLength(0);
+});
+
+test('an Eval from before a change says so, and the session can have another', async ({ begin }) => {
+  const a = await begin(claudeIs({ eval: { is: 'more', eval: 'evl_1', files: 2 } }));
+  await agent(a);
+  await expect(a.page.locator('.evline')).toContainText('2 files changed since');
+  await expect(start(a)).toBeEnabled();
+});
+
+const QUESTIONS = [
+  { id: 'q1', ask: 'did_you_want', behaviour: 'The sign-in page remembers the last email address typed on this device.', why: 'You weren’t sure last time, so it’s asked again.', asked_before: { decision: 'sel_1/d1', seal: 'sel_1', date: '2026-11-10' } },
+  { id: 'q2', ask: 'what_did_you_mean', behaviour: 'What you meant by “show an error”.', readings: ['A short message under the field.', 'A banner across the top.'] },
+];
+const sealing = (questions: unknown[]) => base((s) => {
+  s.reads.questions = { evl_1: questions };
+  s.sessions[CLAUDE].session.eval = { is: 'found', eval: 'evl_1', found: FOUND };
+});
+async function toSeal(a: At) {
+  await evalPage(a, 'evl_1');
+  await button(a, 'Seal').click();
+  return a.page.getByRole('dialog', { name: /^Seal/ });
+}
+const acts = (a: At) => a.machine.of('act');
+
+test('a Seal asks one question at a time, then shows every answer; only Seal records them', async ({ begin }) => {
+  const a = await begin(sealing(QUESTIONS));
+  const seal = await toSeal(a);
+  const next = seal.getByRole('button', { name: 'Next', exact: true });
+  await expect(seal).toContainText('Question 1 of 2');
+  await expect(seal.locator('.seal-before')).toHaveText('Asked before · not sure on 10 Nov');
+  // Next waits for an answer.
+  await next.click();
+  await expect(seal).toContainText('Question 1 of 2');
+  await seal.getByRole('radio', { name: 'Not wanted' }).click();
+  await next.click();
+  await expect(seal.getByRole('radio')).toHaveText([...QUESTIONS[1].readings!, 'Your own words…', 'Not sure']);
+  await seal.getByRole('radio', { name: 'Your own words…' }).click();
+  await seal.getByRole('textbox', { name: 'Your own words…' }).fill('In red, under the field.');
+  await next.click();
+  await expect(seal).toContainText('All 2 answered');
+  await expect(seal.locator('.seal-pill')).toHaveText(['Not wanted', '“In red, under the field.”']);
+  // Change goes back to its question, its answer kept.
+  await seal.getByRole('button', { name: `Change: ${QUESTIONS[0].behaviour}` }).click();
+  await expect(seal.getByRole('radio', { name: 'Not wanted' })).toHaveAttribute('aria-checked', 'true');
+  await seal.getByRole('radio', { name: 'I wanted this' }).click();
+  await next.click();
+  await next.click();
+  await seal.getByRole('radio', { name: 'Rejected' }).click();
+  await seal.getByRole('radio', { name: 'Not what I asked' }).click();
+  expect(acts(a)).toHaveLength(0);
+  await seal.getByRole('button', { name: 'Seal', exact: true }).click();
+  await expect.poll(() => acts(a)).toEqual([expect.objectContaining({
+    act: 'seal', project: 'weft', eval: 'evl_1', text: 'rejected',
+    draft: { reason: 'not_what_i_asked', answers: [
+      { question: 'q1', answer: 'wanted', ms: expect.any(Number) },
+      { question: 'q2', answer: 'words', words: 'In red, under the field.', ms: expect.any(Number) },
+    ] },
+  })]);
+  await expect(seal).toHaveCount(0);
+  // Nothing was sent to the agent.
+  expect(a.machine.of('text')).toHaveLength(0);
+});
+
+test('leaving a Seal records nothing', async ({ begin }) => {
+  const a = await begin(sealing(QUESTIONS));
+  const seal = await toSeal(a);
+  await seal.getByRole('radio', { name: 'Not sure' }).click();
+  await seal.getByRole('button', { name: 'Close' }).click();
+  await expect(seal).toHaveCount(0);
+  expect(acts(a)).toHaveLength(0);
+});
+
+test('an Eval that asked nothing keeps the Seal to one decision', async ({ begin }) => {
+  const a = await begin(sealing([]));
+  const seal = await toSeal(a);
+  await expect(seal.getByRole('radio', { name: 'Accepted' })).toHaveAttribute('aria-checked', 'true');
+  await seal.getByRole('button', { name: 'Seal', exact: true }).click();
+  await expect.poll(() => acts(a)).toEqual([expect.objectContaining({ act: 'seal', eval: 'evl_1', text: 'accepted' })]);
+  expect(acts(a)[0].draft).toBeUndefined();
+});
+
+test('a long answer stays beside its question, never over it', async ({ begin }) => {
+  const long = 'The initial critique listing each concept’s flaws and suggested scope cuts needed to be saved as a permanent document in the project.';
+  const a = await begin(sealing([{ ...QUESTIONS[1], readings: ['Short.', long] }]));
+  const seal = await toSeal(a);
+  await seal.getByRole('radio', { name: long }).click();
+  await seal.getByRole('button', { name: 'Next', exact: true }).click();
+  const box = async (c: string) => (await seal.locator(c).first().boundingBox())!;
+  const [text, answer, pill] = [await box('.seal-row-text'), await box('.seal-row-answer'), await box('.seal-pill')];
+  expect(answer.x >= text.x + text.width || answer.y >= text.y + text.height).toBe(true);
+  expect(pill.x + pill.width).toBeLessThanOrEqual(answer.x + answer.width + 0.5);
+});

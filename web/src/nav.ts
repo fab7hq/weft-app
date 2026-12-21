@@ -34,6 +34,12 @@ export type View =
   | { name: 'team_settings'; machine: string; project: string; weave: string }
   /** A team's coach: its pane, what went wrong, its proposed change, every change. */
   | { name: 'coach'; machine: string; project: string; weave: string }
+  /** Each time one kind of thing went wrong for a team, from its coach's page. */
+  | { name: 'coach_wrong'; machine: string; project: string; weave: string; kind: string }
+  /** One of the coach's changes, by its card or its commit. */
+  | { name: 'coach_change'; machine: string; project: string; weave: string; id: string }
+  /** One of a team's agents: its file. */
+  | { name: 'team_agent'; machine: string; project: string; weave: string; agent: string }
   /** New team in a project, or Change a draft: the agent that makes it with the person. */
   | { name: 'new_team'; machine: string; project: string; weave?: string }
   /** A file an agent pointed at, over the view it was opened from. */
@@ -54,6 +60,12 @@ export function under(): View | undefined {
 
 /** What History opens, beside its list or over it. */
 const OF_HISTORY: View['name'][] = ['past_session', 'work', 'detail', 'seal', 'eval'];
+
+/** A team's page, and what opens from it. */
+const OF_TEAM: View['name'][] = ['team', 'team_work', 'team_settings', 'team_agent', 'coach', 'coach_wrong', 'coach_change', 'new_team'];
+
+/** The team whose page, or one opened from it, `v` is. */
+export const teamShown = (v: View | undefined) => (v && OF_TEAM.includes(v.name) && 'weave' in v && v.weave ? { project: v.project, weave: v.weave } : null);
 
 /** The project whose History stands in the list's place: the view is History, or one opened from it. */
 export function historyOf(): string | null {

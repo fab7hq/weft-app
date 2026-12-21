@@ -191,7 +191,7 @@ const SCREENS: Record<string, Screen> = {
     await pick('Rejected');
     await pick('Not what I asked');
   } },
-  team: { now: at(12, 41), tall: { wide: 1022, phone: 1480 }, sample: () => {
+  team: { now: at(12, 41), tall: { wide: 1042, phone: 1560 }, sample: () => {
     const s = withTeams(sample(), [waitingView()]);
     s.sessions[`${WEFT}-25`] = told(`${WEFT}-25`, 'claude', { asks: [permission] }, { ...needs('needs you'), asks_for: 'asks to open store.example.com' });
     return s;
@@ -199,6 +199,20 @@ const SCREENS: Record<string, Screen> = {
   'team-work': { now: at(12, 41), sample: base((s) => void (s.weaves.weft = [resting(waitingView())])), run: async (at) => {
     await team(at);
     await button(at, 'Round · Nov 30').click();
+  } },
+  ...Object.fromEntries(([['done', 'Round · Nov 29'], ['not-done', 'Store page audit'], ['decided', 'Round · Nov 28']] as const).map(([name, work]): [string, Screen] => [`team-work-${name}`, {
+    now: at(12, 41), sample: base((s) => void (s.weaves.weft = [resting(waitingView())])), run: async (at) => {
+      await team(at);
+      await button(at, work).click();
+    },
+  }])),
+  'team-agent': { run: async (at) => {
+    await team(at);
+    await button(at, 'pricer').click();
+  } },
+  'team-settings': { run: async (at) => {
+    await team(at);
+    await button(at, 'Settings').click();
   } },
   'team-make': { sample: base((s) => {
     const a = tab(`${WEFT}-29`, 'weft', 'claude', 'waiting');
@@ -221,6 +235,13 @@ const SCREENS: Record<string, Screen> = {
     await button(at, /^Coach/).click();
     await expect(at.page.locator('.coach')).toBeVisible();
   } },
+  ...Object.fromEntries(([['wrong', 'critic sent back'], ['change', 'pricer cites the store page for every price']] as const).map(([name, line]): [string, Screen] => [`coach-${name}`, {
+    now: at(12, 55), sample: () => coaching(sample()), run: async (at) => {
+      await team(at);
+      await button(at, /^Coach/).click();
+      await at.page.locator('.coach-side').getByText(line).click();
+    },
+  }])),
   history: { run: async (at) => {
     await open(at);
     await row(at, 'History').click();

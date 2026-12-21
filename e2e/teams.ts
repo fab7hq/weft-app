@@ -6,22 +6,31 @@ const teamAgent = (name: string, title: string, state: string, panes: number[], 
   execution: { harness: title === 'Codex' ? 'codex' : 'claude', title, model: null, effort: null, route: null, repos: ['.'], needs_me: false },
   ...more,
 });
+const PRICER = `You find what rival games charge, for each item scout lists.
+
+## How you work
+
+1. Take the list scout made.
+2. Find each price.
+3. Say which prices you could not find.
+
+## What you hand over
+
+A table: the game, the item, the price, the day you read it.`;
 /** A team row as the machine lays it out (weft-core `weave::rows`). */
 const teamRow = (kind: string, agent: string | null, more: Record<string, unknown> = {}) => ({
   kind, agent, app: null, mark: null, pane: null, lane: kind === 'lead' ? null : 0, for_each: null, back: null, after: [], changed: false, missing: false, auto: false, ...more,
 });
-/** The run's end after row `last`: Eval, then Seal. */
-const runEnd = (eval_ = false) => [teamRow('eval', null, { auto: eval_ }), teamRow('seal', null)];
 const line = (from: number, to: number, back = false) => ({ from, to, back });
 /** game research at work — scout, then an analyst for each rival, a pricer and a listener side by side, a
- * designer who waits for the three, a critic whose findings go back to it, and its coach; four runs at once, one of
- * them ready for your review. */
+ * designer who waits for the three, a critic whose findings go back to it, and its coach; three runs at once, and one
+ * done. */
 export function gameView(): Record<string, any> {
   const agents = [
     { ...teamAgent('lead', 'Claude Code', 'working', [1]), role: 'lead' },
     teamAgent('scout', 'Codex', 'working', [2]),
     teamAgent('analyst', 'Antigravity', 'working', [3]),
-    teamAgent('pricer', 'Grok Build', 'idle', [4]),
+    { ...teamAgent('pricer', 'Grok Build', 'idle', [4]), body: PRICER },
     teamAgent('listener', 'Claude Code', 'working', [5]),
     teamAgent('designer', 'Claude Code', 'idle', []),
     teamAgent('critic', 'Codex', 'idle', []),
@@ -48,11 +57,9 @@ export function gameView(): Record<string, any> {
         teamRow('step', 'listener', { app: 'Claude Code', mark: 'working', pane: 5, lane: 2, after: ['scout'], at_work: 1, items: ['ask_g1'] }),
         teamRow('step', 'designer', { app: 'Claude Code', after: ['analyst', 'pricer', 'listener'], queued: [{ item: 'ask_g1', why: 'after', after: ['analyst'] }] }),
         teamRow('step', 'critic', { app: 'Codex', mark: 'idle', after: ['designer'], back: 'designer' }),
-        teamRow('eval', null, { waiting: 1, items: ['ask_g2'] }),
-        teamRow('seal', null),
         teamRow('coach', 'coach', { app: 'Claude Code', mark: 'idle' }),
       ],
-      edges: [line(1, 2), line(1, 3), line(1, 4), line(2, 5), line(3, 5), line(4, 5), line(5, 6), line(6, 5, true), line(6, 7), line(7, 8)],
+      edges: [line(1, 2), line(1, 3), line(1, 4), line(2, 5), line(3, 5), line(4, 5), line(5, 6), line(6, 5, true)],
       lanes: 3,
     },
     // Oldest first: WORK lists the newest first.
@@ -67,7 +74,7 @@ export function gameView(): Record<string, any> {
       { item: 'ask_g3', state: 'working', at_work: 1, needs: 0, stage: [[working('scout')]], next: { agent: 'pricer', after: [], why: null }, wake: null },
       { item: 'ask_g1', state: 'working', at_work: 4, needs: 0, stage: [[done('scout')], [working('analyst', 3), done('pricer'), working('listener')]], next: { agent: 'designer', after: ['analyst'], why: 'after' }, wake: null },
       { item: 'ask_g4', state: 'pending', at_work: 0, needs: 0, stage: [[done('scout')]], next: null, wake: at(15) },
-      { item: 'ask_g2', state: 'review', at_work: 0, needs: 0, stage: [[done('scout')], [done('analyst', 3), done('pricer'), done('listener')], [done('designer')], [done('critic')]], next: null, wake: null },
+      { item: 'ask_g2', state: 'done', over: true, at_work: 0, needs: 0, stage: [[done('scout')], [done('analyst', 3), done('pricer'), done('listener')], [done('designer')], [done('critic')]], next: null, wake: null },
     ],
     wakes: [{ item: 'ask_g4', at: at(15), text: "waits for the store's 15:00 update" }],
     coach: { pane: null, round: false, at: at(10, 0, 2), reads_from: 0, issues: [], changes: [{ commit: 'c3', line: 'analyst reads the patch notes first', at: at(10, 0, 2), undone: false, before: { stall: 4 }, after: { stall: 1 } }] },
@@ -88,9 +95,8 @@ export function smallGame(marks: (string | null)[] = [null, null, null], more: R
         teamRow('lead', 'lead', { app: 'Claude Code', mark: marks[0], ...more[0] }),
         teamRow('step', 'researcher', { app: 'Claude Code', mark: marks[1], ...more[1] }),
         teamRow('step', 'checker', { app: 'Codex', mark: marks[2], after: ['researcher'], back: 'researcher', ...more[2] }),
-        ...runEnd(),
       ],
-      edges: [line(1, 2), line(2, 1, true), line(2, 3), line(3, 4)],
+      edges: [line(1, 2), line(2, 1, true)],
       lanes: 1,
     },
     items: {}, cards: [],
@@ -120,9 +126,8 @@ export function deliveryView(): Record<string, any> {
       rows: [
         teamRow('lead', 'lead', { app: 'Claude Code', mark: 'working', pane: 11 }),
         ...names.map((n, i) => teamRow('step', n, { app: apps[i], mark: i === 0 ? 'working' : 'idle', pane: i === 0 ? 13 : null })),
-        ...runEnd(true),
       ],
-      edges: [line(5, 6)],
+      edges: [],
       lanes: 1,
     },
     items: {
@@ -155,7 +160,7 @@ export function healingView(): Record<string, any> {
   return v;
 }
 /** game research held: one analyst's step failed, listener's agent app asks, Battle-pass prices held behind
- * them, the patch notes pending, a round waiting for review; delivery stopping. */
+ * them, the patch notes pending. */
 export function heldView(): Record<string, any> {
   const v = gameView();
   v.held = true;
@@ -202,12 +207,33 @@ const ASSIGNED = [
   { agent: 'listener', app: 'Claude Code', state: 'working', title: 'Reading community threads', try: 2, sent_at: at(12, 20), failed_at: [at(11, 58)], pane: 5 },
   { agent: 'designer', app: 'Claude Code', state: 'queued', after: ['analyst', 'pricer', 'listener'] },
 ];
-/** game research held, and the round before it read and waiting for its Seal. */
+const step = (agent: string, app: string, said: string, reported_at: number, more: Record<string, unknown> = {}) => ({ agent, app, state: 'done', said, reported_at, try: 1, session: { harness: 'codex', session: `s_${agent}` }, ...more });
+/** game research held, with what it did before: a round done, an audit it could not finish, a round reworked and
+ * decided, and older ones. */
 export function waitingView(): Record<string, any> {
   const v = heldView();
   v.work[1].stage[1][3] = { agent: 'listener', mark: 'working', copies: 1, try: 2 };
   v.work[1].assigned = ASSIGNED;
-  v.evals = { ask_g2: { id: 'evl_r', found: '1 to look at', at: at(11, 2, 1), reading: false, eval: '1 to look at', seal: 'none yet', may_seal: true } };
+  const done = (agent: string, copies = 1) => ({ agent, mark: 'done', copies });
+  const round = [[done('scout')], [done('analyst', 3), done('pricer'), done('listener')], [done('designer')], [done('critic')]];
+  const over = (item: string, state: string, more: Record<string, unknown>) => ({ item, state, over: true, at_work: 0, needs: 0, next: null, wake: null, last: null, ...more });
+  Object.assign(v.items.ask_g2, { ready_at: at(12, 14, 1), said: 'Two rivals added daily duo rewards. Proposes a shared streak for friends, in proposals/2026-11-29.md.' });
+  v.work[3].assigned = [step('scout', 'Codex', 'Found 3 rivals with news today', at(9, 12, 1)), step('analyst', 'Antigravity', 'Wrote 3 of 3 rival reports', at(10, 5, 1)), step('pricer', 'Grok Build', 'Compared the battle-pass prices', at(10, 20, 1)), step('listener', 'Claude Code', 'Read 4 community threads', at(10, 41, 1)), step('designer', 'Claude Code', 'Wrote one proposal', at(11, 40, 1)), step('critic', 'Codex', 'Every claim has its source', at(12, 8, 1))];
+  v.items.ask_g0 = { title: 'Store page audit', from: 'person', state: 'not_done', said: 'critic sent it back 3 times, our limit. 2 prices still have no source.', at: at(16, 20, 1), ready_at: at(18, 2, 1), steps: [] };
+  v.items.ask_f9 = { title: 'Round · Nov 28', from: 'every', state: 'ready', said: 'Proposes a weekly duo quest. Every rival price now links to its store page.', at: at(9, 0, 2), ready_at: at(15, 40, 2), steps: [] };
+  v.work.push(
+    over('ask_g0', 'not_done', {
+      stage: [[done('scout')], [done('pricer')]], last: { agent: 'critic', said: '2 prices still have no source' },
+      assigned: [step('scout', 'Codex', 'Listed 14 store pages', at(16, 31, 1)), step('pricer', 'Grok Build', 'Found the source of 12 of 14 prices', at(17, 50, 1), { of: 3, times: 3 }), step('critic', 'Codex', '2 prices still have no source', at(17, 58, 1), { of: 3, times: 3 })],
+    }),
+    over('ask_f9', 'done', { stage: round, assigned: [step('scout', 'Codex', 'Found 3 rivals with news today', at(9, 20, 2)), step('pricer', 'Grok Build', 'Linked every price to its store page', at(15, 22, 2))] }),
+    ...Array.from({ length: 14 }, (_, i) => {
+      v.items[`ask_e${i}`] = { title: `Round ${14 - i}`, from: 'every', state: 'ready', said: 'ready', at: at(9, 0, 3 + i), ready_at: at(12, 0, 3 + i), steps: [] };
+      return over(`ask_e${i}`, 'done', { stage: round, assigned: [] });
+    }),
+  );
+  const read = (id: string, opened: number, found: string, seal: string | null) => ({ eval: id, at: opened, found, clear: found === 'nothing found', seal, decision: seal && seal.split(' ')[0] });
+  v.evals = { ask_f9: { now: read('evl_1', at(16, 10, 2), '1 found', 'rejected · broke something'), before: [read('evl_1', at(11, 2, 2), '2 found', 'rejected · broke something')] } };
   return v;
 }
 
@@ -238,11 +264,10 @@ function shift(x: any): void {
     else shift(y);
   }
 }
-/** A team whose agents are in no tab of their own, and no run of it waits to be read. */
+/** A team whose agents are in no tab of their own. */
 export function resting(v: Record<string, any>): Record<string, any> {
   for (const r of v.rows.rows) r.pane = null;
   for (const a of v.agents) a.panes = [];
-  v.work = v.work.filter((x: { state: string }) => x.state !== 'review');
   return v;
 }
 
@@ -250,7 +275,7 @@ export function resting(v: Record<string, any>): Record<string, any> {
 export function coaching(s: Sample): Sample {
   const v = resting(gameView());
   v.agents[7].panes = [8];
-  v.rows.rows[9].pane = 8;
+  v.rows.rows[7].pane = 8;
   v.coach = {
     pane: 8, round: true, at: at(10, 0, 2), reads_from: at(10, 0, 2), issues: [],
     changes: [
@@ -260,11 +285,18 @@ export function coaching(s: Sample): Sample {
     ],
   };
   v.went_wrong = [
-    { kind: 'send_back', count: 3, cases: [{ item: 'ask_g1', agent: 'critic', step: 'ask_g6', text: 'a price with no source', at: at(10) }] },
+    { kind: 'send_back', count: 3, cases: [
+      { item: 'ask_g2', agent: 'pricer', by: 'critic', step: 'ask_g2', text: 'The price in euros has no source', at: at(9, 41, 2) },
+      { item: 'ask_g2', agent: 'pricer', by: 'critic', step: 'ask_g2', text: '2 of 9 prices have no source', at: at(11, 2, 1) },
+      { item: 'ask_g3', agent: 'pricer', by: 'critic', step: 'ask_g3', text: 'The battle-pass price has no source', at: at(12, 20) },
+    ] },
     { kind: 'stall', count: 1, cases: [{ item: 'ask_g1', agent: 'analyst', step: null, text: null, at: at(9, 40) }] },
     { kind: 'typed', count: 1, cases: [{ item: 'ask_g3', agent: 'scout', step: null, text: null, at: at(12, 50) }] },
   ];
-  v.cards = [{ id: 'game-research/c-9', kind: 'proposal', line: 'pricer cites the store page for every price', files: ['agents/pricer.md', 'team.md'], diff: '', at: at(12, 55) }];
+  v.cards = [{ id: 'game-research/c-9', kind: 'proposal', line: 'pricer cites the store page for every price', at: at(12, 55), edits: [
+    { file: 'agents/pricer.md', lines: [[' ', '## How you work'], [' ', '1. Take the list scout made.'], ['-', '2. Find each price.'], ['+', '2. Find each price, and give the store page it is on.'], ['+', '3. A price with no page is reported as missing, never guessed.']] },
+    { file: 'team.md', lines: [[' ', 'critic checks that:'], ['+', '- every price has its store page']] },
+  ] }];
   withTeams(s, [v]);
   s.conversations[`${WEFT}-28`] = [
     { id: '0.0', kind: 'person', at: at(9), text: 'Read all the team’s work since your last round (Nov 28) and propose one change' },

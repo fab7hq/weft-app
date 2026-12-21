@@ -7,6 +7,7 @@ import * as m from '../machine';
 import { back } from '../nav';
 import { type Read, readOf } from '../waits';
 import { fill, w } from '../words';
+import { Sign } from './Icon';
 import { Coming, FailedLine, ReadFailed } from './Wait';
 
 /** A read as a view holds it: what it said, or why it failed; neither while
@@ -75,8 +76,23 @@ export function Step({ n, kind, tone = '', text, asides = [], go, children }: { 
   );
 }
 
-export function Page({ title, status, tone = 'faint', aside, facts, from, wide, acts, plain = false, children }: {
+/** A row of words with its small label, and where it leads. */
+export function Row({ kind, aside, go, children }: { kind: string; aside?: string; go?: (() => void) | null; children: ComponentChildren }) {
+  const body = (
+    <span class="step-body">
+      <span class="step-kind">{kind}</span>
+      <span class="step-text">{children}</span>
+      {aside && <span class="step-aside">{aside}</span>}
+    </span>
+  );
+  if (!go) return <div class="step">{body}</div>;
+  return <button class="step step--link" type="button" onClick={go}>{body}<span class="step-view" aria-hidden="true">›</span></button>;
+}
+
+export function Page({ title, bar, status, tone = 'faint', aside, facts, from, wide, acts, close = false, plain = false, children }: {
   title: string;
+  /** What a phone's bar says in its place, a title too long for it under the bar. */
+  bar?: string;
   status?: string;
   tone?: string;
   aside?: string;
@@ -85,6 +101,8 @@ export function Page({ title, status, tone = 'faint', aside, facts, from, wide, 
   from: string;
   wide: boolean;
   acts?: ComponentChildren;
+  /** On a desktop, ✕ back to the page it was opened from. */
+  close?: boolean;
   /** What it holds lays itself out. */
   plain?: boolean;
   children: ComponentChildren;
@@ -92,7 +110,8 @@ export function Page({ title, status, tone = 'faint', aside, facts, from, wide, 
   const stands = status && <span class={`work-status ${tone}`}>{status}</span>;
   const head = (
     <div class="unit-head">
-      {wide && <div class="unit-title-row"><span class="unit-title">{title}</span>{stands}</div>}
+      {wide && <div class="unit-title-row"><span class="unit-title">{title}</span>{stands}{close && <Sign icon="close" class="icon-act bare" label={w('team.close')} onClick={back} />}</div>}
+      {!wide && bar && <span class="unit-title">{title}</span>}
       {aside && <span class="unit-aside">{aside}</span>}
       {facts}
     </div>
@@ -110,7 +129,7 @@ export function Page({ title, status, tone = 'faint', aside, facts, from, wide, 
     <div class="app">
       <div class="appbar">
         <button class="back" type="button" onClick={back}>{`‹ ${from}`}</button>
-        <h1>{title}</h1>
+        <h1>{bar ?? title}</h1>
         <span class="spacer" />
         {stands}
       </div>

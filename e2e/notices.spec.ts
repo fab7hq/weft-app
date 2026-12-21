@@ -13,7 +13,7 @@ test('grey with nothing waiting, amber with how many; it follows the machine', a
   await expect(bell(a)).toHaveAccessibleName('Notifications');
   a.machine.told(CLAUDE, { asks: [permission] }, { ...needs('needs you'), asks_for: 'asks to run cargo publish --dry-run' });
   await expect(bell(a)).toHaveAccessibleName('Notifications 1');
-  a.machine.told(CLAUDE, { asks: [] }, { stands: { mark: 'idle', said: 'idle' }, asks_for: null });
+  a.machine.told(CLAUDE, { asks: [] }, { stands: { mark: 'idle', said: 'ready' }, asks_for: null });
   await expect(bell(a)).toHaveAccessibleName('Notifications');
   await bell(a).click();
   await expect(a.page.locator('.notices-none')).toBeVisible();

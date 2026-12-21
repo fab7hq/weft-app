@@ -7,6 +7,9 @@
 .detail-acts { display: flex; align-items: center; gap: 10px; padding: 10px 16px 30px; border-top: 1px solid var(--fab7-line); background: var(--fab7-panel); }
 .detail-acts--wide { padding: 10px 20px; }
 .detail-acts--wide .tree-act { flex: none; padding: 9px 18px; }
+/* On a phone, a change's acts share the line. */
+.phone .detail-acts:has(> .team-btn--go) > .spacer { display: none; }
+.phone .detail-acts > .team-btn:not(.is-icon) { flex: 1; }
 .detail-acts .tree-act:not(.tree-act--go) { border: 1px solid var(--fab7-line); }
 .detail-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .detail-pane .detail { flex: 1; overflow: auto; padding: 16px 20px; }
@@ -20,6 +23,7 @@
    parts are links, labelled lines, the Asks a thing covers, the acts under. */
 .mono { font-family: var(--font-mono); font-size: 12px; }
 .detail-label { flex: 1; font: 600 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fab7-faint); }
+.unit-label { flex: none; margin-bottom: 4px; }
 .detail-note { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; }
 .detail-note p { margin: 0; }
 .detail-link { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--fab7-accent); font: 13px var(--font-sans); text-align: left; cursor: pointer; }
@@ -29,6 +33,13 @@
 .unit-title-row { display: flex; align-items: baseline; gap: 10px; }
 .unit-title { flex: 1; min-width: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
 .unit-head .work-status { font-size: 12px; }
+/* On a team's pages, how it stands is beside its title, its mark and words in its colour. */
+.unit-title-row:has(> .icon-act) > .unit-title { flex: 0 1 auto; }
+.unit-title-row:has(> .icon-act) > .icon-act { margin-left: auto; }
+.unit-title-row:has(> .icon-act) > .work-status, .phone .appbar > .work-status:not(.faint) { display: inline-block; font: 600 14px/20px var(--font-sans); }
+.unit-title-row:has(> .icon-act) > .work-status:is(.good, .needs, .bad)::first-letter, .phone .appbar > .work-status:is(.good, .needs, .bad)::first-letter { font-size: 17px; }
+.phone .appbar:has(> .work-status:not(.faint)) > .spacer { order: 1; }
+.bad, .work-status.bad { color: var(--fab7-danger); }
 .unit-aside { font-size: 12px; color: var(--fab7-muted); }
 .unit-body { display: flex; flex-direction: column; padding: 12px 20px; }
 .detail-pane .detail.unit-body { padding: 12px 20px; }
@@ -45,4 +56,8 @@
 .step-aside + .step-aside { margin-top: -3px; }
 .step .tree-more { min-height: 0; font-size: 12px; }
 .step-view { flex: none; padding: 0; border: 0; background: none; color: var(--fab7-accent); font: 400 13px var(--font-sans); white-space: nowrap; cursor: pointer; }
-
+/* What a change does to a file. */
+.edit-lines { flex: none; padding: 10px 16px; font: 12.5px/20px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.phone .edit-lines { padding: 10px 12px; font: 12px/19px var(--font-mono); }
+/* An agent's own file. */
+.agent-file { max-width: 720px; }

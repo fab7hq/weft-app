@@ -2,10 +2,12 @@
 import type { Machine } from '../api';
 import type { View } from '../nav';
 import { CoachScreen } from './Coach';
+import { CoachChange, CoachWrong } from './CoachDetail';
 import { EvalView } from './EvalView';
 import { PastAsk, PastSeal, PastSession, PastWork } from './History';
 import { NewTeamScreen } from './NewTeam';
 import { StartPage } from './Start';
+import { TeamAgent } from './TeamAgent';
 import { TeamWork } from './TeamWork';
 import { TeamScreen, TeamSettings } from './Weave';
 
@@ -22,6 +24,9 @@ export function pageOf(view: View, machine: Machine, wide: boolean) {
     case 'team_work': return <TeamWork key={`${view.project} ${view.weave} ${view.item}`} {...at} project={view.project} weave={view.weave} item={view.item} />;
     case 'team_settings': return <TeamSettings key={`${view.project} ${view.weave}`} wide={at.wide} project={view.project} weave={view.weave} />;
     case 'coach': return <CoachScreen key={`${view.project} ${view.weave}`} {...at} project={view.project} weave={view.weave} />;
+    case 'coach_wrong': return <CoachWrong key={`${view.project} ${view.weave} ${view.kind}`} {...at} project={view.project} weave={view.weave} kind={view.kind} />;
+    case 'coach_change': return <CoachChange key={`${view.project} ${view.weave} ${view.id}`} {...at} project={view.project} weave={view.weave} id={view.id} />;
+    case 'team_agent': return <TeamAgent key={`${view.project} ${view.weave} ${view.agent}`} wide={at.wide} project={view.project} weave={view.weave} agent={view.agent} />;
     case 'new_team': return <NewTeamScreen key={`${view.project} ${view.weave ?? ''}`} {...at} project={view.project} weave={view.weave} />;
     case 'start': return <StartPage key={view.project} {...at} from={view.from} harness={view.harness} project={view.project} />;
     default: return null;

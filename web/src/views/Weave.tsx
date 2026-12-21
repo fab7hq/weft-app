@@ -7,9 +7,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import * as m from '../machine';
-import { back, go, here } from '../nav';
+import { back, go, here, teamShown } from '../nav';
 import { show } from '../panes';
-import { type Geometry, type Need, PAGE, PANEL, PHONE, type Seg, type Team, type Tone, type View, agentOfPane, linesOf, teamOf, teamRow, titleOf } from '../weave';
+import { type Geometry, type Need, PAGE, PANEL, PHONE, type Seg, type Team, type Tone, type View, type Work, agentOfPane, earlierOf, endedOf, linesOf, teamOf, teamRow, titleOf } from '../weave';
 import { fill, w } from '../words';
 import { Sign } from './Icon';
 
@@ -23,7 +23,13 @@ export function useTeam(project: string, weave: string): Team | null {
   return view ? teamOf(view, () => null, Date.now(), undefined, asks) : null;
 }
 
-export const toneClass = (t: Tone) => (t === 'teal' ? 'good' : t === 'amber' ? 'needs' : t === 'muted' ? 'dim' : t === 'faint' ? 'faint' : t === 'accent' ? 'accent' : t === 'orange' ? 'pending' : '');
+/** What a row that opens something is: a click or Enter on it, and not on a button in it. */
+export const opens = (open: () => void) => ({
+  role: 'button' as const, tabIndex: 0, onClick: open,
+  onKeyDown: (e: KeyboardEvent) => e.key === 'Enter' && e.target === e.currentTarget && open(),
+});
+
+export const toneClass = (t: Tone) => (t === 'red' ? 'bad' : t === 'teal' ? 'good' : t === 'amber' ? 'needs' : t === 'muted' ? 'dim' : t === 'faint' ? 'faint' : t === 'accent' ? 'accent' : t === 'orange' ? 'pending' : '');
 
 /** Open an agent's pane: beside the tree on a desktop, its own page on a phone. */
 function openAgent(machine: string, project: string, pane: number | null, wide: boolean): void {
@@ -74,7 +80,8 @@ export function TeamsRows({ machine, project, onAgent, open, only, sheet = false
             return agent ? [{ key: 'coach', agent, label: `${name} · ${r.name}`, title: r.name, said, tone: r.state?.tone ?? 'muted' }] : [];
           }),
         ];
-        const page = (v?.name === 'team' || v?.name === 'new_team' || v?.name === 'team_settings' || v?.name === 'team_work' || v?.name === 'coach') && v.project === project && v.weave === name;
+        const at = teamShown(v);
+        const page = at?.project === project && at.weave === name;
         const on = page || sub.some((x) => x.agent === shown);
         return (
           <div key={name} role="none">
@@ -118,8 +125,8 @@ export function TeamsRows({ machine, project, onAgent, open, only, sheet = false
 export type Layout = 'page' | 'panel' | 'phone';
 const GEOMETRY: Record<Layout, Geometry> = { page: PAGE, panel: PANEL, phone: PHONE };
 
-/** Row `at`'s part of the left margin, a row high: a line for each edge, then a dot for each step, a square for Eval
- * and Seal; nothing for the lead. Each row draws its own part. */
+/** Row `at`'s part of the left margin, a row high: a line for each edge, then a dot for each step; nothing for the
+ * lead and the coach. Each row draws its own part. */
 function Lines({ team, g, at, sketch }: { team: Team; g: Geometry; at: number; sketch: boolean }) {
   const { paths, width } = linesOf(team.rows, team.edges, team.lanes, g);
   const x = (lane: number) => g.x0 + g.dx * lane;
@@ -128,17 +135,16 @@ function Lines({ team, g, at, sketch }: { team: Team; g: Geometry; at: number; s
     <svg class="team-lines" width={width} height={g.h} viewBox={`0 ${at * g.h} ${width} ${g.h}`} aria-hidden="true">
       {paths.map((p, i) => <path key={i} d={p.d} class={p.dashed || sketch ? 'team-line team-line--back' : 'team-line'} />)}
       {team.rows.map((r, i) =>
-        r.dot === 'end' ? <rect key={i} x={x(r.lane) - 5} y={y(i) - 5} width={10} height={10} class="team-end" />
-        : r.dot === null ? null
+        r.dot === null ? null
         : <circle key={i} cx={x(r.lane)} cy={y(i)} r={5} class={`team-dot-${r.dot}${r.missing ? ' team-dot--missing' : ''}${r.changed ? ' team-dot--changed' : ''}`} />,
       )}
     </svg>
   );
 }
 
-/** The team's rows, and under them what starts it: to watch, no button. A row with a live pane opens it. A team still
- * being made draws its lines dashed (`sketch`). */
-export function TeamRows({ team, layout, opener, sketch = false }: { team: Team; layout: Layout; opener?: (pane: number) => (() => void) | null; sketch?: boolean }) {
+/** The team's rows, and under them what starts it: to watch, no button. A name with a live pane opens it; elsewhere a
+ * row opens the agent's page, where there is one (`onAgent`). A team still being made draws its lines dashed (`sketch`). */
+export function TeamRows({ team, layout, opener, onAgent, sketch = false }: { team: Team; layout: Layout; opener?: (pane: number) => (() => void) | null; onAgent?: (agent: string) => void; sketch?: boolean }) {
   const g = GEOMETRY[layout];
   const { width } = linesOf(team.rows, team.edges, team.lanes, g);
   const page = layout === 'page';
@@ -147,15 +153,16 @@ export function TeamRows({ team, layout, opener, sketch = false }: { team: Team;
       <div class="team-rows-body">
         {team.rows.map((r, i) => {
           const go = r.pane !== null && opener ? opener(r.pane) : null;
-          const faint = r.faint ? ' faint' : r.changed ? ' accent' : '';
+          const faint = r.missing ? ' faint' : r.changed ? ' accent' : '';
           const name = go ? (
-            <button type="button" class="team-row-name team-row-go" onClick={go}>{`${r.name} ${layout === 'phone' ? '›' : '↗'}`}</button>
+            <button type="button" class="team-row-name team-row-go" onClick={(e) => (e.stopPropagation(), go())}>{`${r.name} ${layout === 'phone' ? '›' : '↗'}`}</button>
           ) : <span class={`team-row-name${faint}`}>{r.name}</span>;
           // On a page what it is on has its own column; beside a pane and on a phone it ends the app line.
           const app = <span class={`team-row-app${r.changed ? ' accent' : ''}`}>{[r.app, r.note, page ? '' : r.on].filter(Boolean).join(' · ')}</span>;
           const state = <span class={`team-row-state ${r.state ? toneClass(r.state.tone) : ''}`}>{(layout === 'phone' ? r.state?.phone : null) ?? r.state?.said ?? ''}</span>;
+          const open = onAgent && !r.missing ? { 'aria-label': r.name, ...opens(() => onAgent(r.name)) } : {};
           return page ? (
-            <div key={i} class={`team-row team-row--${r.kind}`}>
+            <div key={i} class={`team-row team-row--${r.kind}`} {...open}>
               <span class="team-row-gut"><Lines team={team} g={g} at={i} sketch={sketch} /></span>
               {name}
               {app}
@@ -163,7 +170,7 @@ export function TeamRows({ team, layout, opener, sketch = false }: { team: Team;
               <span class="team-row-on">{r.on}</span>
             </div>
           ) : (
-            <div key={i} class={`team-row team-row--${r.kind}`}>
+            <div key={i} class={`team-row team-row--${r.kind}`} {...open}>
               <span class="team-row-gut"><Lines team={team} g={g} at={i} sketch={sketch} /></span>
               <span class="team-row-text">
                 {name}
@@ -207,7 +214,7 @@ function Btn({ label, go: primary = false, busy = false, onClick }: { label: str
 const statusOf = (x: { status: string; tone: Tone }) => (x.tone === 'amber' && !x.status.startsWith('■') ? `■ ${x.status}` : x.status);
 
 /** What a click on a row of its own opens: what Proceed does is then said by the row. */
-const leads = (n: Need) => n.act === 'send' || n.act === 'open' || n.act === 'coach' || n.act === 'eval';
+const leads = (n: Need) => n.act === 'send' || n.act === 'open' || n.act === 'coach';
 
 /** A run's stage: its steps in the order sent, `›` between them, `·` between those side by side. */
 function Stage({ stage }: { stage: Seg[][] }) {
@@ -223,6 +230,12 @@ function Stage({ stage }: { stage: Seg[][] }) {
   );
 }
 
+/** At a work's end: what was decided on its result, what its Eval found, and when it started. */
+function Ended({ x }: { x: Work }) {
+  const parts = endedOf(x);
+  return parts.length === 0 ? null : <span class="team-when">{parts.map((e, i) => <span key={i} class={e.tone === 'amber' ? 'needs' : ''}>{i > 0 && <span class="faint"> · </span>}{e.text}</span>)}</span>;
+}
+
 /** The team's screen, scrolled to the notice `at` names when one does. */
 export function TeamScreen({ machine, project, weave, at, wide }: { machine: Machine; project: string; weave: string; at?: string; wide: boolean }) {
   const team = useTeam(project, weave);
@@ -236,6 +249,9 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   const [open, setOpen] = useState<{ id: string; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
+  // The older work, folded away until the person opens it.
+  const [earlier, setEarlier] = useState(false);
+  const folded = team && !earlier ? earlierOf(team) : new Set<string>();
   const change = () => go({ name: 'new_team', machine: machine.id, project, weave });
   const coach = () => go({ name: 'coach', machine: machine.id, project, weave });
   const settings = () => go({ name: 'team_settings', machine: machine.id, project, weave });
@@ -275,16 +291,15 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
       case 'resume': return void doing(`${n.id} resume`, () => m.weaveAct(project, 'resume', weave));
       case 'open': return openAgent(machine.id, project, n.pane, wide);
       case 'coach': return coach();
-      case 'eval': return go({ name: 'eval', machine: machine.id, project, eval: n.id });
     }
   };
-  // A click on a row opens what it is about: a staged step in place, else the coach, the agent's pane or the Eval.
+  // A click on a row opens what it is about: a staged step in place, else the coach or the agent's pane.
   const click = (n: Need) => {
     if (n.kind === 'staged') setOpen(open?.id === n.id ? null : { id: n.id, text: n.text });
     else if (leads(n)) act(n);
   };
-  // What needs the person, a leaf of the work it is about: what it is, then when and about; Close puts it away, and
-  // Proceed does what comes next. A staged step opens under it. Once put away, it has no amber edge and no Close.
+  // What needs the person, a leaf of the work it is about: what it is, then when and about; ✕ puts it away, and
+  // Proceed does what comes next. A staged step opens under it. Once put away, it has no amber edge and no ✕.
   const item = (n: Need) => {
     const opened = open?.id === n.id ? open : null;
     return (
@@ -295,7 +310,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
             <span>{wide && n.when && <span class="team-when">{n.when}</span>}{n.kind === 'staged' && !wide ? fill('team.staged_about_phone', { step: n.step }) : n.about}</span>
           </div>
           {!wide && <span class="team-when">{n.when}</span>}
-          {n.dismiss ? <Btn label={w('act.close')} busy={busy === `${n.id} dismiss`} onClick={() => void card(n, 'dismiss')} /> : <span />}
+          {n.dismiss ? <Sign icon="close" class="team-btn is-icon" label={w('act.close')} aria-busy={busy === `${n.id} dismiss` || undefined} onClick={(e) => (e.stopPropagation(), void card(n, 'dismiss'))} /> : <span />}
           {n.act ? <Btn label={w('request.proceed')} go busy={busy === `${n.id} ${n.act}`} onClick={() => act(n)} /> : <span />}
         </div>
         {opened && n.kind === 'staged' && (
@@ -334,30 +349,34 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
     <>
       {said && <p class="team-said" role="alert">{said}</p>}
       <Sec label={w('team.team_label')} />
-      <TeamRows team={team} layout={wide ? 'page' : 'phone'} opener={openerOf(machine.id, project, wide)} />
+      <TeamRows team={team} layout={wide ? 'page' : 'phone'} opener={openerOf(machine.id, project, wide)} onAgent={(agent) => go({ name: 'team_agent', machine: machine.id, project, weave, agent })} />
       {!draft && (team.work.length > 0 || team.asks.some((n) => n.under === null)) && (
         <>
           <Sec label={w('team.work_label')} />
           <div class="team-box team-work">
             {leaves(null)}
-            {team.work.map((x, i) => [
-              // A click opens the work's own page; one waiting for the person has an amber edge.
-              <div key={x.item} role="button" tabIndex={0} aria-label={x.title} class={x.review ? 'team-wk team-wk--review' : 'team-wk'} onClick={() => openWork(x.item)} onKeyDown={(e) => e.key === 'Enter' && openWork(x.item)}>
+            {team.work.map((x, i) => (folded.has(x.item) ? null : [
+              <div key={x.item} aria-label={x.title} class="team-wk" {...opens(() => openWork(x.item))}>
                 <div class="team-wk-main">
                   <span class="team-wk-title">{x.title}</span>
                   {!wide && <span class={`team-wk-status ${toneClass(x.tone)}`}>{statusOf(x)}</span>}
                 </div>
                 <Stage stage={wide ? x.stage : x.phone} />
-                {!wide && x.when && <span class="team-when">{x.when}</span>}
+                {!wide && <Ended x={x} />}
                 {wide && (
                   <span class="team-wk-end">
                     <span class={`team-wk-status ${toneClass(x.tone)}`}>{statusOf(x)}</span>
-                    {x.when && <span class="team-when">{x.when}</span>}
+                    <Ended x={x} />
                   </span>
                 )}
               </div>,
               leaves(i),
-            ])}
+            ]))}
+            {folded.size > 0 && (
+              <div class="team-wk" {...opens(() => setEarlier(true))}>
+                <div class="team-wk-main"><span class="team-row-go">{fill('team.n_earlier', { n: String(folded.size) })}</span></div>
+              </div>
+            )}
           </div>
         </>
       )}
@@ -407,7 +426,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   );
 }
 
-/** A team's Settings: whether its run's Eval starts on its own, and whether its coach changes it on its own.
+/** A team's Settings: whether the Eval of work done starts on its own, and whether its coach proposes on its own.
  * A switch sends that one setting; the view the machine says next is the switches' state. */
 export function TeamSettings({ project, weave, wide }: { project: string; weave: string; wide: boolean }) {
   const view = viewOf(project, weave);
@@ -438,22 +457,21 @@ export function TeamSettings({ project, weave, wide }: { project: string; weave:
     <div class="settings team-settings">
       <p class="settings-sub">{w('team.settings_about')}</p>
       {said && <p class="team-said" role="alert">{said}</p>}
-      <div class="fab7-group settings-group">{w('team.after_each_run')}</div>
+      <div class="fab7-group settings-group">{w('team.when_done')}</div>
       {row('auto_eval', 'auto_eval')}
-      <div class="fab7-group settings-group">{w('team.learning')}</div>
+      <div class="fab7-group settings-group">{w('team.when_wrong')}</div>
       {row('auto_coach', 'learn')}
     </div>
   );
-  // On a desktop, a sheet beside the tree: its title, its rows, and Close back to the team's page, as every sheet.
+  // On a desktop, a sheet beside the tree: its title, its rows, and ✕ back to the team's page.
   if (wide) {
     return (
       <div class="team-sheet">
-        <h1 class="team-settings-head">{fill('team.settings_title', { team: title })}</h1>
-        {rows}
-        <div class="team-sheet-foot">
-          <span class="spacer" />
-          <button type="button" class="team-btn" onClick={back}>{w('team.close')}</button>
+        <div class="team-settings-head">
+          <h1>{fill('team.settings_title', { team: title })}</h1>
+          <Sign icon="close" class="icon-act bare" label={w('team.close')} onClick={back} />
         </div>
+        {rows}
       </div>
     );
   }

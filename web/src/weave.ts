@@ -1,7 +1,7 @@
 // A team, as its screens show it, from the machine's view of it:
 // its head, what it puts in front of the person (NEEDS YOU), its
-// rows (the lead, each step, the run's Eval and Seal, and the lines between
-// them, as the machine lays them out), what starts it, and its work (WORK).
+// rows (the lead, each step, its coach, and the lines between them, as the
+// machine lays them out), what starts it, and its work (WORK).
 // Nothing is decided again here: the states and the rows are the machine's.
 // And the side panel of the pane that makes or changes a team. As Weft's
 // desktop app.
@@ -13,10 +13,10 @@ export type View = Record<string, any>;
 
 /** How a team stands: `held` once a step failed, until Resume; `stopping` once Stop was pressed, until its last turns end. */
 export type Standing = 'working' | 'waits' | 'held' | 'stopping' | 'stopped';
-export type Tone = 'plain' | 'muted' | 'faint' | 'teal' | 'amber' | 'accent' | 'orange';
+export type Tone = 'plain' | 'muted' | 'faint' | 'teal' | 'amber' | 'accent' | 'orange' | 'red';
 
 /** The one button of a NEEDS YOU row. */
-export type NeedAct = 'send' | 'restart' | 'open' | 'resume' | 'coach' | 'eval';
+export type NeedAct = 'send' | 'restart' | 'open' | 'resume' | 'coach';
 
 /** A NEEDS YOU row: a staged step, or a card. */
 export interface Need {
@@ -68,30 +68,28 @@ export interface Start {
 }
 
 /** How a team row stands: its dot in the left margin. */
-export type Dot = 'working' | 'reported' | 'needs_you' | 'ring' | 'end' | null;
+export type Dot = 'working' | 'reported' | 'needs_you' | 'ring' | null;
 
 /** One of the team's rows, as every team screen draws it. */
 export interface TeamRow {
-  kind: 'lead' | 'step' | 'eval' | 'seal' | 'coach';
+  kind: 'lead' | 'step' | 'coach';
   name: string;
-  /** Its app line: its agent app and `↻ for each …`; the whole run for Eval and Seal. */
+  /** Its app line: its agent app and `↻ for each …`. */
   app: string;
-  /** What it says of its place: findings going back, waiting for all, who starts it. */
+  /** What it says of its place: findings going back, waiting for all. */
   note: string;
   /** What it is on now: the titles of the runs it works on or decides, a queued step's run and what it comes after,
-   * the oldest run waiting for your Eval, the coach's last change. */
+   * the coach's last change. */
   on: string;
   /** `phone`: as a phone says it, shorter. */
   state: { said: string; tone: Tone; phone?: string } | null;
   dot: Dot;
   lane: number;
-  /** Its live pane, which a click opens. */
+  /** Its live pane. */
   pane: number | null;
   /** A pane changing the team changed its file. */
   changed: boolean;
-  /** Being written, or Eval and Seal in a test round: drawn faint. */
-  faint: boolean;
-  /** Its agent's file is still being written. */
+  /** Its agent's file is still being written: drawn faint. */
   missing: boolean;
 }
 
@@ -104,13 +102,11 @@ export interface AgentPane {
   state: { said: string; tone: Tone };
 }
 
-/** A line between two rows, by their index; `back` is findings going back to an earlier one; `dashed`, Seal to the
- * coach, which learns from it. */
+/** A line between two rows, by their index; `back` is findings going back to an earlier one. */
 export interface Edge {
   from: number;
   to: number;
   back: boolean;
-  dashed?: boolean;
 }
 
 /** A part of a work's stage line, in its tone. */
@@ -123,26 +119,34 @@ export interface Seg {
 export interface Work {
   item: string;
   title: string;
-  /** Its state, with its mark: `● working`, `● 4 at work`, `◆ pending · 15:00`, `■ waits for your Eval`. */
+  /** Its state, with its mark: `● working`, `● 4 at work`, `◆ pending · 15:00`, `✓ done`. */
   status: string;
   tone: Tone;
-  /** Its steps in the order sent, then what comes next: groups one after another (`›`), each its steps side by side
+  /** Its steps in the order sent, then what comes next, or why it is not done: groups one after another (`›`), each its steps side by side
    * (`·`). `phone`: the steps done counted in one `✓ n`, once there are two. */
   stage: Seg[][];
   phone: Seg[][];
   /** When it started, as the screens say it. */
   when: string;
-  /** Ready, it waits for the person's Eval or Seal: an amber edge. */
-  review: boolean;
   /** Its team waits for the person before it goes on with it. */
   held: boolean;
-  /** It is over, as far as its agents go: it can be read. */
+  /** Its team has nothing more to do on it. */
   over: boolean;
-  /** When it started, with its day. */
-  since: string;
+  /** It is what its team made of it: an Eval can read it. */
+  done: boolean;
   given: Given[];
-  /** Its last Eval, once one was asked for. */
-  eval: ItemEval | null;
+  /** What its team said of it at its end: its result, or why it has none. */
+  said: Said | null;
+  /** The Eval of the result it has now, and of each it had before, newest first. */
+  now: ItemEval | null;
+  before: (ItemEval & { when: string })[];
+}
+
+/** What an agent said, and when, as a row says it. */
+export interface Said {
+  by: string;
+  when: string;
+  text: string;
 }
 
 /** An agent a work was given to, or will be: what it was asked or said, and how that went, its tries in it. */
@@ -157,15 +161,18 @@ export interface Given {
   done: boolean;
 }
 
-/** How the last Eval of a work stands, in the machine's words, and the decision on it. */
+/** How a result of a work was read, in the machine's words, and what the person decided on it. */
 export interface ItemEval {
-  id: string;
-  found: string | null;
-  at: number | null;
-  reading: boolean;
   eval: string;
-  seal: string;
-  may_seal: boolean;
+  /** When its Eval was asked for. */
+  at: number;
+  /** What it found; null while it reads. */
+  found: string | null;
+  /** It found nothing, and could check everything. */
+  clear: boolean;
+  /** `rejected · broke something`, and the decision alone. */
+  seal: string | null;
+  decision: string | null;
 }
 
 export interface Team {
@@ -180,8 +187,6 @@ export interface Team {
   standing: Standing;
   /** What it puts in front of the person, a proposal left out, as the tree counts it. */
   needs: number;
-  /** The runs waiting for the person's review. */
-  review: number;
   /** What needs the person, newest first, each with where it sits. */
   asks: Need[];
   starts: Start[];
@@ -201,6 +206,9 @@ export interface Team {
 const s = (v: unknown) => (typeof v === 'string' ? v : '');
 const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
 const num = (v: unknown) => (typeof v === 'number' ? v : null);
+
+/** The first line of a text that says something. */
+const firstLine = (v: unknown) => s(v).split('\n').map((l) => l.trim()).find((l) => l !== '');
 
 /** Words that follow a name, as they stand on their own. */
 export const capital = (said: string) => said.charAt(0).toUpperCase() + said.slice(1);
@@ -264,10 +272,38 @@ export const unitOf = (item: string) => `item:${item}`;
 /** `2 of 5 steps done`. */
 export const stepsDone = (x: Work) => fill('team.steps_done', { n: String(x.given.filter((g) => g.done).length), of: String(x.given.length) });
 
+/** What a work's row says at its end: what the person decided on its result, what its Eval found, and when it started. */
+export function endedOf(x: Work): Seg[] {
+  const parts: Seg[] = [];
+  if (x.now?.decision) parts.push({ text: x.now.decision, tone: 'faint' });
+  if (x.now?.found) parts.push({ text: x.now.found, tone: x.now.clear ? 'faint' : 'amber' });
+  if (x.when) parts.push({ text: x.when, tone: 'faint' });
+  return parts;
+}
+
+/** The work folded away on the team's page: what is over, but the newest three and any with something that needs the
+ * person; by item. */
+export function earlierOf(t: Team): Set<string> {
+  const over = t.work.map((x, i) => ({ x, i })).filter(({ x }) => x.over).slice(3);
+  return new Set(over.filter(({ i }) => !t.asks.some((a) => a.under === i)).map(({ x }) => x.item));
+}
+
+/** One of a team's agents, as its page shows it: its file, read only. */
+export interface Member {
+  name: string;
+  app: string;
+  file: string;
+  body: string;
+}
+
+export function memberOf(view: View, name: string): Member | null {
+  const a = list(view.agents).find((x) => x.name === name);
+  return a ? { name, app: withEffort(view, name, s(a.execution?.title)), file: `agents/${name}.md`, body: s(a.body) } : null;
+}
+
 /** One entry of a run's `assigned`, in words. */
 function givenOf(g: View, now: number, offset: number): Given {
-  const first = (v: unknown) => s(v).split('\n').map((l) => l.trim()).find((l) => l !== '');
-  const [said, title] = [first(g.said), first(g.title)];
+  const [said, title] = [firstLine(g.said), firstLine(g.title)];
   const at = (v: unknown) => (num(v) === null ? null : shortTime(num(v)!, now, offset));
   const failed = list(g.failed_at).map(at).filter((x): x is string => x !== null);
   const after = list(g.after).map(s);
@@ -279,12 +315,13 @@ function givenOf(g: View, now: number, offset: number): Given {
         return [`● ${title ?? w('team.working')}`, 'teal', sent && (tries > 1 ? fill('team.try_since', { n: String(tries), at: sent }) : fill('team.since', { at: sent }))];
       }
       case 'failed': {
-        const cause = first(g.cause);
+        const cause = firstLine(g.cause);
         return [said ?? title ?? w('team.failed'), 'amber', `${fill('team.failed_at', { n: String(num(g.failed) ?? 0), at: failed.at(-1) ?? '' }).trimEnd()}${cause ? `, ${cause}` : ''}`];
       }
       case 'done': {
         const done = at(g.reported_at);
-        return [said ?? title ?? w('team.done'), 'plain', done && fill('team.done_at', { at: done })];
+        const times = num(g.times) ?? 1;
+        return [said ?? title ?? w('team.done'), 'plain', done && (times > 1 ? fill('team.times_done_at', { n: String(times), at: done }) : fill('team.done_at', { at: done }))];
       }
       case 'stopped':
         return [title ?? w('team.stopped'), 'muted', w('team.stopped')];
@@ -370,8 +407,8 @@ function coachState(view: View): 'proposing' | 'coaching' | null {
 }
 
 /** A run's stage line, and a phone's, from the machine's groups: each step with its mark and its copies, then what
- * comes next, its Eval waiting, or what it waits on its own for. */
-function stageOf(groups: View[][], next: View | null, review: 'eval' | 'seal' | null, wake: string, held = false): [Seg[][], Seg[][]] {
+ * comes next, what it waits on its own for, or, not done, what was last said of it. */
+function stageOf(groups: View[][], next: View | null, wake: string, last: string, held = false): [Seg[][], Seg[][]] {
   const entry = (e: View): Seg & { done: number } => {
     const copies = num(e.copies) ?? 1;
     const [mark, tone]: [string, Tone] = e.mark === 'working' ? ['●', 'teal'] : e.mark === 'failed' ? ['■', 'amber'] : ['✓', 'muted'];
@@ -382,9 +419,7 @@ function stageOf(groups: View[][], next: View | null, review: 'eval' | 'seal' | 
   const after = next ? list(next.after).map(s) : [];
   const tail = (phone: boolean): Seg[][] =>
     next ? [[{ text: `${s(next.agent)} ◌${held ? ` ${w('team.held')}` : after.length ? (phone ? '' : ` ${fill('team.after_agent', { agent: after.join(', ') })}`) : ` ${w('team.next')}`}`, tone: 'muted' }]]
-    : review === 'seal' ? [[{ text: `${w('act.eval')} ✓`, tone: 'muted' }], [{ text: `${w('act.seal')} ■`, tone: 'amber' }]]
-    : review ? [[{ text: `${w('act.eval')} ■`, tone: 'amber' }]]
-    : wake ? [[{ text: wake, tone: 'muted' }]]
+    : wake || last ? [[{ text: wake || last, tone: 'muted' }]]
     : [];
   const plain = (g: (Seg & { done: number })[]) => g.map(({ text, tone }) => ({ text, tone }));
   const desk = [...sent.map(plain), ...tail(false)];
@@ -409,8 +444,6 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
   const standing: Standing = !running ? 'stopped' : view.stopping === true ? 'stopping' : leadGone ? 'waits' : held ? 'held' : 'working';
   const items: [string, View][] = Object.entries(view.items ?? {});
   const titleOfItem = (item: string) => s(view.items?.[item]?.title) || (title(item) ?? item);
-  // A work's last Eval; judged, it waits for the person's Seal.
-  const evalOf = (item: string): ItemEval | null => view.evals?.[item] ?? null;
   const steps = items.flatMap(([, i]) => list(i.steps));
   const changed = changedFiles(view);
   const settings = { auto_eval: team.auto_eval === true, auto_coach: team.auto_coach === true };
@@ -431,7 +464,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
   const coachName = s(list(view.agents).find((a) => a.role === 'coach')?.name) || s(list(view.rows?.rows).find((r) => r.kind === 'coach')?.agent) || 'coach';
 
   // What needs the person: each staged step and each card, newest first, each with whom it is about.
-  type Owner = { agent: string } | { lead: true } | { watch: string } | { run: true };
+  type Owner = { agent: string } | { lead: true } | { watch: string };
   const asks: (Need & { owner: Owner })[] = [];
   for (const st of list(view.staged)) {
     const text = s(st.text);
@@ -488,19 +521,11 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
         row = [w('team.unproven'), onItem(), 'open'];
     }
     const [t, about, act] = row;
-    // Every card may go unanswered: no Eval wanted, no fix needed. Once closed, it keeps its button.
+    // Every card may go unanswered. Once closed, it keeps its button.
     const owner: Owner = c.kind === 'lead_gone' ? { lead: true } : c.kind === 'watch_failed' ? { watch: s(c.watch) } : { agent: agentOf(c) };
     asks.push({ id: s(c.id), kind: 'card', ...at, title: t, bell: t, about, step: '', item, pane, text: '', act: act === 'open' && pane === null ? null : act, dismiss: !at.read, owner });
   }
   asks.sort((a, b) => b.at - a.at);
-  // What the person's Eval of a run found, until they decide.
-  const judged = list(view.work).map((x) => s(x.item)).filter((id) => list(view.work).some((x) => x.item === id && x.state === 'review') && evalOf(id)?.may_seal);
-  for (const id of judged) {
-    const e = evalOf(id)!;
-    const said = fill('team.eval_found', { found: e.found ?? '' });
-    asks.push({ id: e.id, kind: 'card', title: said, bell: said, about: '', step: '', when: time(e.at), at: e.at ?? 0, item: id, pane: null, text: '', act: 'eval', dismiss: false, read: false, type: 'judged', who: null, agent: null, under: null, owner: { run: true } });
-  }
-
   // What starts the work: each trigger; in a test round, the first says when Test started it.
   const since = view.lead?.since;
   const tested = trial && typeof since === 'number' ? fill('team.started_by_test', { time: clock(since + offset) }) : null;
@@ -544,39 +569,23 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     }
   };
   // What the lead decided last, in a test round: the newest open work that says it.
-  const decided = trial ? items.filter(([, i]) => i.state !== 'sealed').map(([, i]) => s(i.said).trim()).filter(Boolean).at(-1) ?? null : null;
+  const decided = trial ? items.map(([, i]) => s(i.said).trim()).filter(Boolean).at(-1) ?? null : null;
   const laid = view.rows ?? {};
   const hasSteps = list(team.steps).length > 0;
-  // Eval and Seal say when they come while the team runs; not in a test round, nor beside a pane making it.
-  const ends = running && !trial && !view.making;
+  // Between its turns the lead is ready while its team runs; not in a test round, nor beside a pane making it.
+  const ready = running && !trial && !view.making;
   const titles = (ids: unknown) => list(ids).map((id) => titleOfItem(s(id))).join(', ');
   const coach = coachState(view);
   const rows: TeamRow[] = list(laid.rows).map((r): TeamRow => {
-    const kind: TeamRow['kind'] = r.kind === 'lead' || r.kind === 'eval' || r.kind === 'seal' || r.kind === 'coach' ? r.kind : 'step';
+    const kind: TeamRow['kind'] = r.kind === 'lead' || r.kind === 'coach' ? r.kind : 'step';
     const base = { kind, lane: num(r.lane) ?? 0, pane: num(r.pane), changed: r.changed === true, missing: r.missing === true };
-    if (kind === 'eval' || kind === 'seal') {
-      // The runs that wait for your Eval, the oldest named; those your Eval read wait for your Seal.
-      const unread = list(r.items).map(s).filter((id) => !judged.includes(id));
-      const waits = trial ? [] : kind === 'seal' ? judged : unread;
-      const waiting = trial ? 0 : kind === 'seal' ? judged.length : Math.max(0, (num(r.waiting) ?? 0) - judged.length);
-      return {
-        ...base, name: w(kind === 'eval' ? 'act.eval' : 'act.seal'),
-        app: w(trial ? 'team.not_in_test' : 'team.whole_run'),
-        // A Seal is always the person's.
-        note: trial ? '' : w(kind === 'seal' ? 'team.ends_with_yours' : r.auto === true ? 'team.on_its_own' : 'team.you_start_it'),
-        on: waiting > 0 ? titleOfItem(waits[0] ?? '') : '',
-        state: waiting > 0 ? { said: `■ ${fill('team.eval_waits', { n: String(waiting) })}`, tone: 'amber' }
-          : ends ? { said: `○ ${w(kind === 'eval' ? 'team.after_run' : 'team.after_eval')}`, tone: 'faint' } : null,
-        dot: 'end', faint: trial,
-      };
-    }
     const agent = s(r.agent);
     const app = base.missing ? w('team.being_written') : [s(r.app), r.for_each ? fill('team.for_each', { thing: s(r.for_each) }) : ''].filter(Boolean).join(' · ');
     if (kind === 'coach') {
-      // The coach takes no steps: it changes the team, after the Seal.
+      // The coach takes no steps: it changes the team, and has no dot.
       const last = list(view.coach?.changes).map((c) => num(c.at) ?? 0).sort((a, b) => b - a)[0];
       const state: TeamRow['state'] = coach ? { said: `● ${w(`team.${coach}`)}`, tone: 'teal' } : running ? stateOf(r.mark === 'needs_you' ? r.mark : 'idle', needWord(agent)) : null;
-      return { ...base, name: agent, app: withEffort(view, agent, app), note: '', on: last ? fill('team.coach_last', { when: dayOf(last, now, offset) }) : '', state, dot: coach ? 'working' : 'ring', faint: base.missing };
+      return { ...base, name: agent, app: withEffort(view, agent, app), note: '', on: last ? fill('team.coach_last', { when: dayOf(last, now, offset) }) : '', state, dot: null };
     }
     const atWork = num(r.at_work) ?? 0;
     const queued = list(r.queued);
@@ -589,8 +598,8 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     if (kind === 'lead') {
       const note = decided ? fill('team.decided', { said: decided }) : w(hasSteps ? 'team.hands_out' : 'team.picks');
       // While it works, it decides what comes next; between, it is ready while its team runs. It takes no steps: no dot.
-      const said: TeamRow['state'] = r.mark === 'working' ? { said: `● ${w('team.deciding')}`, tone: 'teal' } : state ?? (ends ? stateOf('idle', needWord(agent)) : null);
-      return { ...base, name: agent, app, note, on: titles(r.items), state: said, dot: null, faint: base.missing };
+      const said: TeamRow['state'] = r.mark === 'working' ? { said: `● ${w('team.deciding')}`, tone: 'teal' } : state ?? (ready ? stateOf('idle', needWord(agent)) : null);
+      return { ...base, name: agent, app, note, on: titles(r.items), state: said, dot: null };
     }
     // At work: how long, the longest; queued: on what, after whom.
     const since = state?.tone === 'teal' ? atWorkSince(list(r.items).map((id) => view.items?.[s(id)]), agent) : null;
@@ -600,29 +609,22 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const after = list(r.after);
     const note = r.back ? fill('team.findings_back', { agent: s(r.back) }) : after.length > 1 ? fill('team.waits_for_all', { n: String(after.length) }) : '';
     const dot: Dot = r.mark === 'working' || r.mark === 'reported' || r.mark === 'needs_you' ? r.mark : atWork > 0 ? 'working' : 'ring';
-    return { ...base, name: agent, app, note, on, state, dot, faint: base.missing };
+    return { ...base, name: agent, app, note, on, state, dot };
   });
-  const all: Edge[] = list(laid.edges).map((e) => ({ from: Number(e.from), to: Number(e.to), back: e.back === true }));
-  // Eval to Seal goes on the line the steps come down; with no line into the Eval, none goes on from it.
-  const into = (i: number) => all.some((e) => e.to === i && !e.back);
-  const edges = all.filter((e) => !(rows[e.from]?.kind === 'eval' && rows[e.to]?.kind === 'seal' && !into(e.from)));
-  // The coach learns from the Seals: a dashed line from Seal to it.
-  const seal = rows.findIndex((r) => r.kind === 'seal');
-  const coachRow = rows.findIndex((r) => r.kind === 'coach');
-  if (seal >= 0 && coachRow >= 0) edges.push({ from: seal, to: coachRow, back: false, dashed: true });
+  const edges: Edge[] = list(laid.edges).map((e) => ({ from: Number(e.from), to: Number(e.to), back: e.back === true }));
 
-  // The runs not yet sealed, newest first, each with its state and its stage.
+  // Its runs, newest first, each with its state and its stage.
   const work: Work[] = list(view.work).map((x): Work => {
     const id = s(x.item);
     const i: View = view.items?.[id] ?? {};
     const atWork = num(x.at_work) ?? 0;
     // Its leaves not read yet.
-    const n = asks.filter((a) => a.item === id && !a.read && a.act !== 'eval').length;
+    const n = asks.filter((a) => a.item === id && !a.read).length;
     const wake = num(x.wake);
     const [status, tone]: [string, Tone] =
       x.state === 'trial' ? [w('team.test_run'), 'muted']
-      : x.state === 'review' ? [`■ ${w(judged.includes(id) ? 'team.waits_seal' : 'team.waits_eval')}`, 'amber']
       : x.state === 'done' ? [`✓ ${w('team.done')}`, 'teal']
+      : x.state === 'not_done' ? [`□ ${w('team.not_done')}`, 'red']
       // Its team stopped before it was ready: Start goes on with it.
       : x.state === 'stopped' ? [w('team.stopped'), 'faint']
       : x.state === 'held' ? (n > 0 ? [fill('team.held_need_n', { n: String(n) }), 'amber'] : [`◌ ${w('team.held')}`, 'muted'])
@@ -631,11 +633,16 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
       : atWork > 1 ? [`● ${fill('team.n_at_work', { n: String(atWork) })}`, 'teal']
       : [`● ${[w('team.working'), (() => { const t = atWorkSince([i]); return t !== null ? lasted(t, now) : ''; })()].filter(Boolean).join(' · ')}`, 'teal'];
     const wakeText = wake !== null ? s(list(view.wakes).find((k) => k?.item === id && k.at === wake)?.text) : '';
-    const [stage, phone] = stageOf(list(x.stage), x.next ?? null, x.state === 'review' ? (judged.includes(id) ? 'seal' : 'eval') : null, wakeText, x.state === 'held' || x.next?.why === 'held');
+    const last = firstLine(x.last?.said);
+    const over = x.over === true;
+    const evals = view.evals?.[id];
+    const [stage, phone] = stageOf(list(x.stage), x.next ?? null, wakeText, last ? `${s(x.last.agent)}: ${last}` : '', x.state === 'held' || x.next?.why === 'held');
     return {
       item: id, title: titleOfItem(id), status, tone, stage, phone,
-      when: time(i.at), review: x.state === 'review', held: x.state === 'held' && n > 0, over: x.state === 'review' || x.state === 'done', since: time(i.at),
-      given: list(x.assigned).map((g) => givenOf(g, now, offset)), eval: evalOf(id),
+      when: time(i.at), held: x.state === 'held' && n > 0, over, done: x.state === 'done',
+      given: list(x.assigned).map((g) => givenOf(g, now, offset)),
+      said: over && s(i.said) ? { by: leadName ?? s(agents[0]?.name), when: time(i.ready_at), text: s(i.said) } : null,
+      now: evals?.now ?? null, before: list(evals?.before).map((e) => ({ ...e, when: time(e.at) })),
     };
   });
 
@@ -662,7 +669,6 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     trial,
     standing,
     needs: needsYou(view),
-    review: work.filter((x) => x.review).length,
     asks: asks.map(({ owner: _, ...n }) => n),
     starts,
     rows,
@@ -682,13 +688,27 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
   };
 }
 
-/** What went wrong of one kind, or one of Weft's own defects the coach named (no count). `item`: the run of its newest
- * case, which it opens. */
+/** What went wrong of one kind, or one of Weft's own defects the coach named (no kind, no count). */
 export interface Wrong {
   title: string;
   about: string;
   count: number | null;
+  kind: string | null;
+  /** Each time it happened, newest first. */
+  cases: Case[];
+}
+
+/** One time something went wrong: whom, when and what was said, and the work it was on. */
+export interface Case extends Said {
   item: string | null;
+  title: string;
+}
+
+/** What a change does to one of the team's files: each line, and whether it adds it (`+`), takes it out (`-`) or keeps
+ * it (a space). */
+export interface Edit {
+  file: string;
+  lines: [string, string][];
 }
 
 /** One of the coach's changes: what it did since, and Undo while it is not undone. */
@@ -696,22 +716,24 @@ export interface Change {
   commit: string;
   line: string;
   about: string;
+  when: string;
+  edits: Edit[];
   undone: boolean;
 }
 
 /** The coach's screen: its pane, what went wrong since its last round, the change it proposes, and every change. */
 export interface CoachScreen {
   name: string;
-  /** `coach · Claude Code · learns from what went wrong and your Seals`. */
+  /** `coach · Claude Code · learns from what went wrong and your decisions`. */
   about: string;
   pane: number | null;
   state: 'proposing' | 'coaching' | null;
-  /** The eyebrow over what went wrong, with since when. */
+  /** The eyebrow over what went wrong, with since when; and that day. */
   since: string;
+  sinceDay: string;
   wrong: Wrong[];
-  /** The change waiting for Save, in the team's words, and the files it touches. */
-  /** Its change, `testing` while a test round of it runs. */
-  proposal: { id: string; line: string; files: string[]; testing: boolean } | null;
+  /** The change waiting for Save, `testing` while a test round of it runs. */
+  proposal: { id: string; line: string; when: string; edits: Edit[]; testing: boolean } | null;
   /** Newest first. */
   changes: Change[];
 }
@@ -722,37 +744,41 @@ export function coachOf(view: View, title: (item: string) => string | null, now:
   const c: View = view.coach ?? {};
   const row = list(view.rows?.rows).find((r) => r.kind === 'coach') ?? {};
   const name = s(row.agent) || s(list(view.agents).find((a) => a.role === 'coach')?.name) || 'coach';
-  const time = (at: unknown) => (num(at) ? dayOf(num(at)!, now, offset) : '');
-  const since = num(c.round === true ? c.reads_from : c.at) ?? 0;
+  const day = (at: unknown) => (num(at) ? dayOf(num(at)!, now, offset) : '');
+  const time = (at: unknown) => (num(at) ? dayTime(num(at)!, now, offset) : '');
+  const newest = (a: View, b: View) => (num(b.at) ?? 0) - (num(a.at) ?? 0);
+  const sinceDay = day(num(c.round === true ? c.reads_from : c.at));
   const wrong: Wrong[] = list(view.went_wrong).map((g) => {
-    const newest = [...list(g.cases)].sort((a, b) => (num(b.at) ?? 0) - (num(a.at) ?? 0))[0] ?? {};
-    const item = typeof newest.item === 'string' ? newest.item : null;
-    return {
-      title: fill(`team.kind_${s(g.kind)}`, { agent: s(newest.agent) }),
-      about: s(newest.text) || (item ? (title(item) ?? item) : ''),
-      count: num(g.count) ?? list(g.cases).length,
-      item,
-    };
+    const sorted = [...list(g.cases)].sort(newest);
+    const cases = sorted.map((x): Case => {
+      const item = typeof x.item === 'string' ? x.item : null;
+      const on = item ? (title(item) ?? item) : '';
+      return { by: s(x.agent), when: time(x.at), text: firstLine(x.text) ?? on, item, title: on };
+    });
+    // Work sent back is its critic's, not the one it went back to.
+    const who = s(sorted[0]?.by) || s(sorted[0]?.agent);
+    return { title: fill(`team.kind_${s(g.kind)}`, { agent: who }), about: cases[0]?.text ?? '', count: cases.length, kind: s(g.kind), cases };
   });
-  const issues: Wrong[] = list(c.issues).map((x) => ({ title: fill('team.weft_issue', { text: s(x.text) }), about: num(x.at) ? dayTime(num(x.at)!, now, offset) : '', count: null, item: null }));
+  const issues: Wrong[] = list(c.issues).map((x) => ({ title: fill('team.weft_issue', { text: s(x.text) }), about: time(x.at), count: null, kind: null, cases: [] }));
   const card = list(view.cards).find((x) => x?.kind === 'proposal');
-  const changes: Change[] = [...list(c.changes)].sort((a, b) => (num(b.at) ?? 0) - (num(a.at) ?? 0)).map((x) => {
+  const changes: Change[] = [...list(c.changes)].sort(newest).map((x) => {
     const before: Record<string, number> = x.before ?? {};
     // What it did since, for the kind it aimed at: the one that went wrong most before it.
     const kind = Object.keys(before).sort((a, b) => before[b] - before[a])[0];
-    const about = x.undone === true ? fill('team.change_undone', { when: time(x.at), undone: time(x.undone_at) })
-      : kind ? fill('team.change_since', { when: time(x.at), kind: w(`team.count_${kind}`), before: String(before[kind]), after: String(x.after?.[kind] ?? 0) })
-      : time(x.at);
-    return { commit: s(x.commit), line: s(x.line), about, undone: x.undone === true };
+    const about = x.undone === true ? fill('team.change_undone', { when: day(x.at), undone: day(x.undone_at) })
+      : kind ? fill('team.change_since', { when: day(x.at), kind: w(`team.count_${kind}`), before: String(before[kind]), after: String(x.after?.[kind] ?? 0) })
+      : day(x.at);
+    return { commit: s(x.commit), line: s(x.line), about, when: time(x.at), edits: list(x.edits), undone: x.undone === true };
   });
   return {
     name,
     about: [name, withEffort(view, name, s(row.app)), w('team.coach_about')].filter(Boolean).join(' · '),
     pane: num(c.pane) ?? num(row.pane),
     state: coachState(view),
-    since: since > 0 ? fill('team.went_wrong_since', { when: time(since).toUpperCase() }) : w('team.went_wrong'),
+    since: sinceDay ? fill('team.went_wrong_since', { when: sinceDay.toUpperCase() }) : w('team.went_wrong'),
+    sinceDay,
     wrong: [...wrong, ...issues],
-    proposal: card ? { id: s(card.id), line: s(card.line), files: list(card.files).map(s), testing: card.testing === true } : null,
+    proposal: card ? { id: s(card.id), line: s(card.line), when: time(card.at), edits: list(card.edits), testing: card.testing === true } : null,
     changes,
   };
 }
@@ -783,7 +809,7 @@ export function linesOf(rows: { lane: number }[], edges: Edge[], lanes: number, 
   const y = (i: number) => i * g.h + g.h / 2;
   const last = g.x0 + g.dx * Math.max(lanes - 1, 0);
   let width = Math.max(g.gutter, last + 10);
-  const paths = edges.filter((e) => rows[e.from] && rows[e.to]).flatMap(({ from, to, back, dashed }) => {
+  const paths = edges.filter((e) => rows[e.from] && rows[e.to]).flatMap(({ from, to, back }) => {
     const [xa, ya, xb, yb] = [x(from), y(from), x(to), y(to)];
     if (back) {
       const out = Math.max(last + 8, xb + 18);
@@ -796,7 +822,7 @@ export function linesOf(rows: { lane: number }[], edges: Edge[], lanes: number, 
     const d = xb === xa ? `M${xa} ${ya} V${yb}`
       : xb > xa ? `M${xa} ${ya} L${xb} ${ya + g.bend} V${yb}`
       : `M${xa} ${ya} V${yb - g.bend} L${xb} ${yb}`;
-    return [{ d, dashed: dashed === true }];
+    return [{ d, dashed: false }];
   });
   return { paths, width };
 }
@@ -816,8 +842,8 @@ export function teamRow(view: View, lost = false): { shape: string; tone: Tone; 
   // Nothing is known of a running team while its machine is away.
   if (lost && t.standing !== 'stopped') return { shape: '?', tone: 'muted', said: w('session.unknown'), saidTone: 'muted' };
   const [shape, tone]: [string, Tone] = t.standing === 'working' ? ['●', 'teal'] : t.standing === 'waits' || t.standing === 'held' ? ['■', 'amber'] : t.standing === 'stopping' ? ['◌', 'muted'] : ['○', 'muted'];
-  // What needs you, the runs waiting for your review, and each agent of its that asks.
-  const waits = t.needs + t.review + list(view.cards).filter((c) => c?.kind === 'asks_you' && c.read !== true).length;
+  // What needs you, and each agent of its that asks.
+  const waits = t.needs + list(view.cards).filter((c) => c?.kind === 'asks_you' && c.read !== true).length;
   if (waits > 0) return { shape, tone, said: `■ ${waits}`, saidTone: 'amber' };
   if (t.standing === 'stopping') return { shape, tone, said: w('team.stopping'), saidTone: 'muted' };
   if (view.coach?.round === true) return { shape, tone, said: w('team.coaching'), saidTone: 'muted' };

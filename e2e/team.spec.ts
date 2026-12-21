@@ -14,15 +14,15 @@ test('its page: who is in it, what they do, and its work, each piece with how fa
   const a = await begin(base(), NOON);
   await team(a);
   for (const name of ['lead', 'scout', 'analyst', 'pricer', 'listener', 'designer', 'critic']) await expect(a.page.locator('.team-row-name').filter({ hasText: name }).first()).toBeVisible();
-  await expect(a.page.locator('.team-wk')).toHaveCount(3);
+  await expect(a.page.locator('.team-wk')).toHaveCount(4);
   await expect(a.page.locator('.team-standing')).toHaveText('● working');
   await expect(a.page.locator('.team-it')).toHaveCount(0);
   await button(a, 'Round · Nov 30').click();
   await expect(a.page.getByText('Round · Nov 30').first()).toBeVisible();
-  await expect(a.page.locator('.workflow')).toBeVisible();
+  await expect(a.page.locator('.facts3')).toBeVisible();
 });
 
-test('a staged step: Proceed sends it as it is, or as the person changed it; Close puts it away', async ({ begin }) => {
+test('a staged step: Proceed sends it as it is, or as the person changed it', async ({ begin }) => {
   const a = await begin(base((s) => void (s.weaves.weft = [healingView()])), NOON);
   await team(a, 'delivery');
   const step = waits(a, /builder|Retention job/).filter({ hasText: /Retention job/ });
@@ -126,4 +126,47 @@ test('a team’s agent in a pane opens from its row, with its team’s name', as
   await a.page.locator('.team-row-go').filter({ hasText: 'scout' }).click();
   await expect.poll(() => a.machine.of('follow').at(-1)?.agent).toBe(`${WEFT}-22`);
   if (!a.wide) await expect(a.page.locator('.agent-name-text')).toHaveText('game research · scout');
+});
+
+test('an agent’s row opens its file, read only, and the way back is its team', async ({ begin }) => {
+  const a = await begin(base(), NOON);
+  await team(a);
+  await button(a, 'pricer').click();
+  await expect(page(a)).toContainText('You find what rival games charge');
+  await expect(page(a)).toContainText('agents/pricer.md');
+  await (a.wide ? button(a, 'Close') : a.page.locator('.back')).click();
+  await expect(a.page.locator('.team-rows')).toBeVisible();
+});
+
+test('work done says its result, what its Eval found and what was decided; older work opens in place', async ({ begin }) => {
+  const a = await begin(base((s) => void (s.weaves.weft = [resting(waitingView())])), NOON);
+  await team(a);
+  await expect(a.page.locator('.team-wk')).toHaveCount(7);
+  await button(a, '14 earlier ›').click();
+  await expect(a.page.locator('.team-wk')).toHaveCount(20);
+  await button(a, 'Round · Nov 29').click();
+  await expect(a.page.locator('.unit-body')).toContainText('Two rivals added daily duo rewards');
+  await expect(button(a, 'Eval')).toBeEnabled();
+  await (a.wide ? button(a, 'Close') : a.page.locator('.back')).click();
+  await button(a, 'Round · Nov 28').click();
+  await expect(a.page.locator('.facts3')).toContainText('rejected · broke something');
+  await expect(button(a, 'Eval')).toBeDisabled();
+  await a.page.locator('.workflow').first().getByRole('button').click();
+  await expect(a.page.locator('.ev-title')).toBeVisible();
+});
+
+test('what the coach lists opens: each time it went wrong, and what its change does, kept from there', async ({ begin }) => {
+  const a = await begin(() => coaching(sample()), at(12, 55));
+  await team(a);
+  await button(a, /^Coach/).click();
+  await a.page.locator('.coach-side').getByText('critic sent back').click();
+  await expect(a.page.locator('.step')).toHaveCount(3);
+  await expect(a.page.locator('.step').first()).toContainText('The battle-pass price has no source');
+  await (a.wide ? button(a, 'Close') : a.page.locator('.back')).click();
+  await a.page.locator('.coach-side').getByText('pricer cites the store page').click();
+  await expect(a.page.locator('.edit-lines').first()).toContainText('- 2. Find each price.');
+  const before = weaveActs(a).length;
+  await a.page.locator('.detail-acts').getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => weaveActs(a).slice(before).map((x) => x.act)).toEqual(['weave.accept']);
+  await expect(a.page.locator('.coach')).toBeVisible();
 });

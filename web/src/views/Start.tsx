@@ -15,7 +15,7 @@ import { Sign } from './Icon';
 /** The agent apps a project can start, the one picked, and choosing another. */
 export function usePick(project: string, first?: string): { starts: m.Start[]; pick: m.Start | undefined; rests: (harness: string) => string | null; choose: (harness: string) => void } {
   const starts = m.harnesses.value.filter((s) => s.project === project);
-  const supported = useSupported(project);
+  const supported = useSupported();
   const rests = (h: string) => restsFor(supported, h);
   const [chosen, choose] = useState(first);
   const can = starts.filter((s) => !rests(s.harness));

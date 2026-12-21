@@ -2,15 +2,15 @@
 import { describe, expect, it } from 'vitest';
 import { KEEP_DAYS, KEEP_KEY, KEYS, digitsOnly, keepDays, keepValue, machineName, machineSwitch, type Settings } from '../src/settings';
 
-const said = (machine: Record<string, unknown>): Settings => ({ machine, project: null, effective: {} });
+const said = (machine: Record<string, unknown>): Settings => ({ machine, effective: {} });
 
 describe('the machine\'s name', () => {
   it('is what its settings say, else what the account lists', () => {
-    const named = (name: unknown): Settings => ({ machine: {}, project: null, effective: { name } });
+    const named = (name: unknown): Settings => ({ machine: {}, effective: { name } });
     expect(machineName(named('Ada’s MacBook Pro'), 'studio')).toBe('Ada’s MacBook Pro');
     expect(machineName(named(''), 'studio')).toBe('studio');
     expect(machineName(named(7), 'studio')).toBe('studio');
-    expect(machineName(undefined, 'studio')).toBe('studio');
+    expect(machineName(null, 'studio')).toBe('studio');
   });
 });
 
@@ -36,34 +36,13 @@ describe('a machine switch', () => {
   });
 });
 
-import { ENTRIES, at, differs, shownValue } from '../src/settings';
+import { at } from '../src/settings';
 
-describe('Eval\'s settings and a project\'s own', () => {
-  const s: Settings = {
-    machine: { routing: { eval: 'claude' }, eval: { debate: { harness: 'codex', read: { effort: 'low' } } } },
-    project: { eval: { debate: { harness: 'claude' } } },
-    effective: {},
-  };
-  const titles = [{ project: 'weft', harness: 'claude', title: 'Claude Code' }, { project: 'weft', harness: 'codex', title: 'Codex' }];
-
-  it('reads a setting where it is kept, every project\'s or the project\'s own', () => {
-    expect(at(s.machine, ['eval', 'debate', 'harness'])).toBe('codex');
-    expect(at(s.project, ['eval', 'debate', 'harness'])).toBe('claude');
-    expect(at(s.machine, ['eval', 'debate', 'read', 'effort'])).toBe('low');
-    expect(at(s.machine, ['eval', 'debate', 'question', 'effort'])).toBeUndefined();
-  });
-
-  it('shows a harness by its title, and nothing set by what applies then', () => {
-    const runs = ENTRIES.find((e) => e.name === 'Runs in')!;
-    const model = ENTRIES.find((e) => e.name === 'Read model')!;
-    expect(shownValue(runs, 'claude', titles)).toBe('Claude Code');
-    expect(shownValue(runs, undefined, titles)).toBe('desktop.settings.where_eval_runs');
-    expect(shownValue(model, undefined, titles)).toBe('desktop.settings.own_model');
-  });
-
-  it('lists only what a project sets for itself, never Turbo', () => {
-    expect(differs(s).map((e) => e.name)).toEqual(['Runs in']);
-    expect(ENTRIES.some((e) => e.key[0] === 'turbo')).toBe(false);
+describe('a setting', () => {
+  it('is read where it is kept', () => {
+    const kept = { eval: { debate: { harness: 'codex', read: { effort: 'low' } } } };
+    expect(at(kept, ['eval', 'debate', 'read', 'effort'])).toBe('low');
+    expect(at(kept, ['eval', 'debate', 'question', 'effort'])).toBeUndefined();
   });
 });
 
@@ -94,7 +73,7 @@ describe("Eval's judges", () => {
 
   it('offer the efforts the harness takes, a default by its value, and the common ones without a file', () => {
     expect(effortChoices(claude, 'question')).toEqual({ none: ['desktop.settings.effort_default', 'medium'], efforts: claude.efforts });
-    expect(effortChoices(undefined, 'read')).toEqual({ none: ['desktop.settings.own_effort', null], efforts: ['low', 'medium', 'high', 'xhigh'] });
+    expect(effortChoices(null, 'read')).toEqual({ none: ['desktop.settings.own_effort', null], efforts: ['low', 'medium', 'high', 'xhigh'] });
   });
 
   it('offer the models the harness takes, a typed one where it takes any, and none where a judge runs on the session', () => {
@@ -110,14 +89,14 @@ import { withDeny } from '../src/settings';
 
 describe('what judges must not do', () => {
   it('adds and removes a line of what judges must not do; emptied, the list denies nothing', () => {
-    expect(withDeny(undefined, '+', 'Push.')).toEqual(['Push.']);
+    expect(withDeny(null, '+', 'Push.')).toEqual(['Push.']);
     expect(withDeny(['Push.', 'Delete.'], 0, null)).toEqual(['Delete.']);
     expect(withDeny(['Push.'], 0, null)).toEqual([]);
   });
 });
 
 describe('how long ended sessions stay listed', () => {
-  const keeping = (keep_days: unknown): Settings => ({ machine: {}, project: null, effective: { keep_days } });
+  const keeping = (keep_days: unknown): Settings => ({ machine: {}, effective: { keep_days } });
 
   it('is the number the machine says applies, else its default', () => {
     expect(keepDays(keeping(30))).toBe(30);

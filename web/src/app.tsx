@@ -226,7 +226,7 @@ export function App() {
       const m = a.machines.find((x) => x.id === view.machine);
       if (!m) return <Machines list={a.machines} wide={wide.value} onRemoved={removed} />;
       machine.open(m);
-      return <ProjectSettings machine={m} project={view.project} wide={wide.value} />;
+      return <ProjectSettings project={view.project} wide={wide.value} />;
     }
     case 'notices': {
       const m = a.machines.find((x) => x.id === view.machine);

@@ -1,16 +1,15 @@
 // A machine's own settings, as it last said them: what each of
 // Settings' switches shows. Nothing here is kept: the machine is asked again.
 
-/** What `settings` carries: config.get's answer for one project. */
+/** What `settings` carries: config.get's answer. */
 export interface Settings {
   machine: Record<string, unknown>;
-  project: Record<string, unknown> | null;
   effective: Record<string, unknown>;
 }
 
 /** A machine switch: Turbo and Start at login are off until turned on;
  * Notifications are on until turned off. */
-export function machineSwitch(s: Settings | undefined, which: 'turbo' | 'login' | 'notify'): boolean {
+export function machineSwitch(s: Settings | null, which: 'turbo' | 'login' | 'notify'): boolean {
   const m = s?.machine ?? {};
   switch (which) {
     case 'turbo':
@@ -24,7 +23,7 @@ export function machineSwitch(s: Settings | undefined, which: 'turbo' | 'login' 
 
 /** What the machine is called: the name its settings say, set or the system's own, else what the
  * account lists it as. */
-export function machineName(s: Settings | undefined, listed: string): string {
+export function machineName(s: Settings | null, listed: string): string {
   const said = s?.effective?.name;
   return typeof said === 'string' && said.trim() ? said : listed;
 }
@@ -36,7 +35,7 @@ export const KEEP_DAYS = 7;
 export const KEEP_KEY = ['sessions', 'keep_days'];
 
 /** How many days an ended session stays listed: the number the machine says applies. */
-export function keepDays(s: Settings | undefined): number {
+export function keepDays(s: Settings | null): number {
   const days = s?.effective?.keep_days;
   return typeof days === 'number' && Number.isInteger(days) && days >= 0 ? days : KEEP_DAYS;
 }
@@ -88,7 +87,7 @@ export const ROLES: [string, string, string][] = [
   ['question', 'Questions', 'desktop.settings.question'],
 ];
 
-/** Every one of Eval's settings, in their order. Turbo is every project's only. */
+/** Every one of Eval's settings, in their order. */
 export const ENTRIES: Entry[] = [
   { key: ['eval', 'debate', 'harness'], name: 'Runs in', label: 'desktop.settings.runs_in', what: 'desktop.settings.runs_in_what', kind: 'debate' },
   ...ROLES.flatMap(([role, name, word]): Entry[] => [
@@ -142,21 +141,6 @@ export function at(table: Record<string, unknown> | null | undefined, key: strin
   let v: unknown = table;
   for (const k of key) v = v && typeof v === 'object' ? (v as Record<string, unknown>)[k] : undefined;
   return typeof v === 'string' ? v : undefined;
-}
-
-/** What a value reads as: a harness by its title; nothing set, by the words
- * for what then applies (a key of the words table). */
-export function shownValue(e: Entry, v: string | undefined, titles: { harness: string; title: string }[]): string {
-  if (v === undefined) {
-    return { debate: 'desktop.settings.where_eval_runs', effort: 'desktop.settings.own_effort', model: 'desktop.settings.own_model' }[e.kind];
-  }
-  if (e.kind === 'debate') return titles.find((t) => t.harness === v)?.title ?? v;
-  return v;
-}
-
-/** What a project sets for itself, in their order. */
-export function differs(s: Settings | undefined): Entry[] {
-  return ENTRIES.filter((e) => at(s?.project, e.key) !== undefined);
 }
 
 /** What judges must not do, a line added (`+`) or one taken out by its place;

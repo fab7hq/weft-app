@@ -31,8 +31,8 @@ const change = (to: Partial<Asked>) => asked.value && (asked.value = { ...asked.
 export function askEval(project: string, unit: string, own: string | null = null): void {
   failed.value = null;
   asked.value = { project, unit, own, request: crypto.randomUUID(), read: { got: null, failed: null }, picked: { harness: null, model: null, effort: null }, menu: null };
-  void m.askSettings(project);
-  void m.readSettings(project, 'harnesses', '').then((r) => Array.isArray(r) && (standing.value = r as Supported[]));
+  void m.askSettings();
+  void m.readSettings('harnesses').then((r) => Array.isArray(r) && (standing.value = r as Supported[]));
   readAgain();
 }
 
@@ -92,7 +92,7 @@ export function EvalAsk({ wide }: { wide: boolean }) {
     return () => (removeEventListener('keydown', esc), removeEventListener('pointerdown', press));
   }, [a?.request, a?.menu]);
   if (!a) return null;
-  const settings = m.settings.value[a.project]?.effective;
+  const settings = m.settings.value?.effective;
   const all = Object.values(m.sessions.value).map((t) => t.session);
   // The work's own session first: what its app offers is known best there.
   const review = a.read.got?.review ?? null;

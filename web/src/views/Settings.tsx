@@ -203,8 +203,8 @@ function MachinePicker({ machine, section }: { machine: api.Machine | null; sect
 }
 
 /** A machine's switch: its words, and the switch the cards draw. */
-function SwitchRow({ project, which, word, what, turbo = false }: { project: string; which: 'turbo' | 'login' | 'notify'; word: string; what: string; turbo?: boolean }) {
-  const s = m.settings.value[project];
+function SwitchRow({ which, word, what, turbo = false }: { which: 'turbo' | 'login' | 'notify'; word: string; what: string; turbo?: boolean }) {
+  const s = m.settings.value;
   const on = machineSwitch(s, which);
   const id = `machine-${which}`;
   return (
@@ -213,7 +213,7 @@ function SwitchRow({ project, which, word, what, turbo = false }: { project: str
         <span>{word}</span>
         <span class="settings-sub">{what}</span>
       </span>
-      <Switch id={id} on={on} turbo={turbo} toggle={() => void m.setSetting(project, 'machine', KEYS[which], !on)} />
+      <Switch id={id} on={on} turbo={turbo} toggle={() => void m.setSetting(KEYS[which], !on)} />
     </label>
   );
 }
@@ -221,12 +221,12 @@ function SwitchRow({ project, which, word, what, turbo = false }: { project: str
 /** Notify me: the machine tells you when an agent waits, here too. On, it
  * turns the machine's notifications on and subscribes this device; why this
  * device cannot be told shows under it. Off, it turns both off. */
-function NotifyRow({ project }: { project: string }) {
-  const told = machineSwitch(m.settings.value[project], 'notify');
+function NotifyRow() {
+  const told = machineSwitch(m.settings.value, 'notify');
   const [here, said, toggle] = usePush();
   const on = told && here;
   const flip = async () => {
-    if (told !== !on) await m.setSetting(project, 'machine', KEYS.notify, !on);
+    if (told !== !on) await m.setSetting(KEYS.notify, !on);
     if (here === on) await toggle();
   };
   return (
@@ -245,17 +245,17 @@ function NotifyRow({ project }: { project: string }) {
 
 /** General: the machine's name, Start Weft at login, Notify me,
  * how long finished sessions stay, and Turbo. */
-function General({ project, machine }: { project: string; machine: api.Machine }) {
-  const named = machineName(m.settings.value[project], machine.name);
+function General({ machine }: { machine: api.Machine }) {
+  const named = machineName(m.settings.value, machine.name);
   return (
     <>
       <div class="fab7-group settings-group">{named}</div>
-      <MachineName project={project} listed={machine.name} />
-      <SwitchRow project={project} which="login" word={w('settings.login')} what={fill('settings.login_what', { machine: named })} />
-      <NotifyRow project={project} />
-      <KeepSessions project={project} />
+      <MachineName listed={machine.name} />
+      <SwitchRow which="login" word={w('settings.login')} what={fill('settings.login_what', { machine: named })} />
+      <NotifyRow />
+      <KeepSessions />
       <div class="fab7-group settings-group">{w('settings.agents')}</div>
-      <SwitchRow project={project} which="turbo" word={w('desktop.menu.turbo')} what={w('settings.turbo_what')} turbo />
+      <SwitchRow which="turbo" word={w('desktop.menu.turbo')} what={w('settings.turbo_what')} turbo />
     </>
   );
 }
@@ -268,10 +268,10 @@ const CARE: [Exclude<HowHard, 'custom'>, string, string][] = [
 
 /** How carefully Eval reads: Quick, Balanced or Thorough for every reader, or
  * Custom once a reader is set on its own. */
-function Care({ project }: { project: string }) {
-  const hard = howHard(m.settings.value[project]?.machine);
+function Care() {
+  const hard = howHard(m.settings.value?.machine);
   const choose = async (h: Exclude<HowHard, 'custom'>) => {
-    for (const [role] of ROLES) await m.setSetting(project, 'machine', ['eval', 'debate', role, 'effort'], HOW_HARD[h]);
+    for (const [role] of ROLES) await m.setSetting(['eval', 'debate', role, 'effort'], HOW_HARD[h]);
   };
   return (
     <div class="set-care" role="radiogroup" aria-label={w('settings.eval.care')}>
@@ -293,24 +293,24 @@ function Care({ project }: { project: string }) {
 
 /** Eval: how carefully it reads, which agent app reads, and what
  * it never does; Advanced settings adds each reader. */
-function EvalSection({ project }: { project: string }) {
-  const s = m.settings.value[project]?.machine;
-  const supported = useSupported(project);
+function EvalSection() {
+  const s = m.settings.value?.machine;
+  const supported = useSupported();
   const judge = supported?.find((h) => h.harness === judgesIn(s))?.eval ?? undefined;
   const more = advanced.value;
   return (
     <>
       <Head label={w('settings.eval.care')} />
-      <Care project={project} />
+      <Care />
       <Head label={w('settings.eval.who')} />
-      <Row e={ENTRIES[0]} s={s} project={project} scope="machine" named={['settings.eval.read_by', 'settings.eval.read_by_what']} />
+      <Row e={ENTRIES[0]} s={s} named={['settings.eval.read_by', 'settings.eval.read_by_what']} />
       {more && (
         <>
           <Head label={w('settings.eval.each')} more />
-          {ROLES.map(([role, , word]) => <RoleRow key={role} role={role} word={word} s={s} project={project} judge={judge} />)}
+          {ROLES.map(([role, , word]) => <RoleRow key={role} role={role} word={word} s={s} judge={judge} />)}
         </>
       )}
-      <EvalNever project={project} />
+      <EvalNever />
     </>
   );
 }
@@ -370,26 +370,25 @@ function Detail({ login }: { login: string }) {
 }
 
 /** One section's page: what the machine has said, else that it is coming. */
-function Shown({ section, login, machine, project }: { section: Section; login: string; machine: api.Machine | null; project: string | undefined }) {
-  const s = useSettings(project);
+function Shown({ section, login, machine }: { section: Section; login: string; machine: api.Machine | null }) {
+  const s = useSettings();
   if (section === 'you') return <Account login={login} />;
   if (section === 'detail') return <Detail login={login} />;
   if (!machine) return null;
-  if (project === undefined) return null;
-  if (section === 'apps') return <AppsSection project={project} />;
+  if (section === 'apps') return <AppsSection />;
   if (!s) return <Coming />;
-  return section === 'general' ? <General project={project} machine={machine} /> : <EvalSection project={project} />;
+  return section === 'general' ? <General machine={machine} /> : <EvalSection />;
 }
 
 /** Agent apps' mark in a desktop's list: how many need the person. */
-function AppsMark({ project }: { project: string }) {
-  const { n } = appsNeeding(useSupported(project));
+function AppsMark() {
+  const { n } = appsNeeding(useSupported());
   return n > 0 ? <span class="set-needs">{`■ ${n}`}</span> : null;
 }
 
 /** A phone's list: each section with what it holds now, then the account. */
-function PhoneList({ login, machine, project }: { login: string; machine: api.Machine | null; project: string | undefined }) {
-  const named = machine ? machineName(m.settings.value[project ?? ''], machine.name) : '';
+function PhoneList({ login, machine }: { login: string; machine: api.Machine | null }) {
+  const named = machine ? machineName(m.settings.value, machine.name) : '';
   const open = (section: Section) => go({ name: 'settings', machine: machine?.id, section });
   return (
     <>
@@ -397,7 +396,7 @@ function PhoneList({ login, machine, project }: { login: string; machine: api.Ma
       {machine && (
         <>
           <div class="fab7-group settings-group">{named}</div>
-          {project !== undefined ? <Summaries project={project} open={open} /> : SECTIONS.map(([sec, word]) => <ListRow key={sec} word={w(word)} onClick={() => open(sec)} />)}
+          <Summaries open={open} />
         </>
       )}
       <div class="fab7-group settings-group">{w('word.you')}</div>
@@ -418,10 +417,10 @@ function ListRow({ word, said, warn = false, onClick }: { word: string; said?: s
   );
 }
 
-/** The phone's list rows for a machine with a project: each with its summary. */
-function Summaries({ project, open }: { project: string; open: (s: Section) => void }) {
-  const s = useSettings(project);
-  const supported = useSupported(project);
+/** The phone's list rows for a machine: each with its summary. */
+function Summaries({ open }: { open: (s: Section) => void }) {
+  const s = useSettings();
+  const supported = useSupported();
   const hard = howHard(s?.machine);
   const reader = supported?.find((h) => h.harness === judgesIn(s?.machine))?.title;
   const evalSaid = [w(hard === 'custom' ? 'desktop.settings.custom' : `desktop.settings.${hard}`), reader].filter(Boolean).join(' · ');
@@ -437,9 +436,6 @@ function Summaries({ project, open }: { project: string; open: (s: Section) => v
 
 /** Settings: a desktop's list beside the section shown; a phone's list, or one section's page. */
 export function Settings({ login, wide, machine, section }: { login: string; wide: boolean; machine: api.Machine | null; section?: Section }) {
-  // Any open project answers for the machine; with none open, the machine
-  // answers itself (`''`).
-  const project = machine ? (m.tree.value[0]?.project ?? '') : undefined;
   const more = advanced.value;
   const at: Section | undefined = section ?? (wide ? (machine ? 'general' : 'you') : undefined);
   const title = (sec: Section) => w(sec === 'you' ? 'settings.account' : sec === 'detail' ? 'web.settings.detail' : SECTIONS.find(([x]) => x === sec)?.[1] ?? '');
@@ -457,7 +453,7 @@ export function Settings({ login, wide, machine, section }: { login: string; wid
         </div>
         <div class={`settings settings--machine${at ? '' : ' set-list'}`}>
           <Saving />
-          {at ? <Shown section={at} login={login} machine={machine} project={project} /> : <PhoneList login={login} machine={machine} project={project} />}
+          {at ? <Shown section={at} login={login} machine={machine} /> : <PhoneList login={login} machine={machine} />}
         </div>
       </div>
     );
@@ -467,7 +463,7 @@ export function Settings({ login, wide, machine, section }: { login: string; wid
     <button key={sec} type="button" class={`set-item${sec === shown ? ' set-item--on' : ''}`} aria-current={sec === shown ? 'page' : undefined}
       onClick={() => swap({ name: 'settings', machine: machine?.id, section: sec })}>
       <span>{w(word)}</span>
-      {sec === 'apps' && project !== undefined && <AppsMark project={project} />}
+      {sec === 'apps' && machine && <AppsMark />}
     </button>
   );
   return (
@@ -491,7 +487,7 @@ export function Settings({ login, wide, machine, section }: { login: string; wid
           {at === 'detail' && <button class="set-up" type="button" onClick={back}>{`‹ ${up}`}</button>}
           <h2 class="set-title">{at && title(at)}</h2>
           <Saving />
-          {at && <Shown section={at} login={login} machine={machine} project={project} />}
+          {at && <Shown section={at} login={login} machine={machine} />}
         </div>
       </div>
     </div>

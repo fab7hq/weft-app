@@ -63,7 +63,7 @@ test('a new machine, no project open: Settings shows and changes the machine\'s 
   const turbo = page.locator('label.settings-row', { hasText: 'Turbo' });
   await expect(turbo).toBeVisible();
   await turbo.click();
-  await expect.poll(() => machine.of('set').at(-1)).toMatchObject({ project: '', scope: 'machine', key: ['turbo'] });
+  await expect.poll(() => machine.of('set').at(-1)).toMatchObject({ scope: 'machine', key: ['turbo'] });
   if (desktop(info)) await page.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name: /^Agent apps/ }).click();
   else {
     await page.getByRole('button', { name: '‹ Settings' }).click();
@@ -211,7 +211,7 @@ test('Keep finished sessions is 3 days, a week, a month, Custom or Keep forever;
   await expect(days).toHaveValue('7');
   expect(machine.of('set').filter((m) => JSON.stringify(m.key) === '["sessions","keep_days"]').every((m) => m.scope === 'machine')).toBe(true);
   // A number the choices do not hold opens on Custom.
-  machine.send({ type: 'settings', project: 'weft', settings: { ...machine.settings, effective: { keep_days: 12 } } });
+  machine.send({ type: 'settings', settings: { ...machine.settings, effective: { keep_days: 12 } } });
   await expect(days).toHaveValue('12');
   const width = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(width).toBeLessThanOrEqual(0);
@@ -256,7 +256,7 @@ test('what the machine says while a field is typed in neither replaces what is t
     // The answer to the first, and a change told by the machine, arrive mid-typing.
     answer(said(first));
     machine.settings = told({ name: 'Elsewhere', keep_days: 99 });
-    machine.send({ type: 'settings', project: 'weft', settings: machine.settings });
+    machine.send({ type: 'settings', settings: machine.settings });
     await expect(title).toHaveText('Elsewhere');
     await expect(field).toHaveValue(second);
     // Left, what was typed is sent, and once answered the field says it.
@@ -267,10 +267,40 @@ test('what the machine says while a field is typed in neither replaces what is t
     expect(held).toEqual([]);
   }
   // A field not typed in says what the machine says.
-  machine.send({ type: 'settings', project: 'weft', settings: told({ name: 'Studio 3', keep_days: 60 }) });
+  machine.send({ type: 'settings', settings: told({ name: 'Studio 3', keep_days: 60 }) });
   await expect(name).toHaveValue('Studio 3');
   await expect(days).toHaveValue('60');
   await machine.close();
+});
+
+test('a change on its way when another machine is opened is not sent there, and each machine keeps its own settings', async ({ page, context }, info) => {
+  const [studio, lab] = [await FakeMachine.start(), await FakeMachine.start()];
+  for (const [machine, name] of [[studio, 'Studio'], [lab, 'Lab']] as const) {
+    Object.assign(machine, agree(sample()));
+    machine.settings = { machine: { turbo: false }, effective: { name, keep_days: 7 } };
+  }
+  // The studio never answers the change.
+  const setting = studio.setting.bind(studio);
+  studio.setting = (m) => (m.type === 'set' ? { type: 'ok', req: -1 } : setting(m));
+  await signIn(context, person('octo', [{ name: 'studio', address: studio.address }, { name: 'lab', address: lab.address }]));
+  await page.goto('/');
+  await page.getByRole('button', { name: /studio/ }).click();
+  const at = page.getByRole('combobox', { name: 'Machines' });
+  const name = page.getByRole('textbox', { name: /^Name/ });
+  await settings(page, info, /^General/);
+  await expect(name).toHaveValue('Studio');
+  await page.locator('label.settings-row', { hasText: 'Start Weft at login' }).click();
+  await expect.poll(() => studio.of('set')).toHaveLength(1);
+  await expect(page.locator('.settings-saving')).toBeVisible();
+  if (!desktop(info)) await page.getByRole('button', { name: '‹ Settings' }).click();
+  await at.selectOption({ label: 'lab' });
+  if (!desktop(info)) await page.locator('.set-list').getByRole('button', { name: /^General/ }).click();
+  await expect(name).toHaveValue('Lab');
+  await expect(page.locator('.settings-saving')).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: /^Start Weft at login/ })).not.toBeChecked();
+  expect(lab.of('set')).toEqual([]);
+  await studio.close();
+  await lab.close();
 });
 
 test('Eval is how carefully it reads, who reads it and what it never does; a line is removed on the machine', async ({ page, context }, info) => {

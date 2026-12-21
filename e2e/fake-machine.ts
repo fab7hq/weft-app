@@ -356,7 +356,6 @@ export class FakeMachine {
         'practices/machine-learning': { domain: 'machine-learning' },
       } },
     },
-    project: { routing: { eval: 'codex' }, ringframe: { deltas: { 'practices/software-development': { entries: [{ id: 'practice.hyrum', tier: 'situational' }] } } } },
     effective: {},
   };
 

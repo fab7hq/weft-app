@@ -58,7 +58,8 @@ export async function save(ask: () => Promise<Answer> | null): Promise<Answer | 
   saving.value += 1;
   try {
     const answer = await asked;
-    if (answer.type === 'error') failed.value = why(answer);
+    // One for a machine the person left is not said on another's page.
+    if (answer.type === 'error' && answer.code !== 'left') failed.value = why(answer);
     return answer;
   } finally {
     saving.value -= 1;

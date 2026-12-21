@@ -9,16 +9,17 @@ import { Head } from './Never';
 import { Asking } from './Wait';
 
 /** Every app this Weft supports and how each stands, as the machine says. */
-export function useSupported(project: string): Supported[] | null {
+export function useSupported(): Supported[] | null {
   const [supported, setSupported] = useState<Supported[] | null>(null);
+  const reached = m.link.value === 'connected' ? m.current.value?.id : undefined;
   useEffect(() => {
-    void m.readSettings(project, 'harnesses', '').then((r) => setSupported(Array.isArray(r) ? (r as Supported[]) : null));
-  }, [project]);
+    if (reached) void m.readSettings('harnesses').then((r) => setSupported(Array.isArray(r) ? (r as Supported[]) : null));
+  }, [reached]);
   return supported;
 }
 
-export function AppsSection({ project }: { project: string }) {
-  const supported = useSupported(project);
+export function AppsSection() {
+  const supported = useSupported();
   if (!supported) return <p class="settings-sub"><Asking words={w('desktop.settings.asking')} /></p>;
   return (
     <div class="rf set-section">

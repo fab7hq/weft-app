@@ -138,8 +138,8 @@ export const resolved = signal<{ id: string; yes: boolean } | null>(null);
 
 /** The machine this device has open. */
 export const current = signal<api.Machine | null>(null);
-/** Each open project's settings on this machine, as it last said. */
-export const settings = signal<Record<string, Settings>>({});
+/** This machine's settings, as it last said; null until it does. */
+export const settings = signal<Settings | null>(null);
 /** Each open project's files an Eval should skip, as the machine's read check last found them. */
 export const skips = signal<Record<string, Finding[]>>({});
 /** Each open project's teams, as the machine last said each one's view. */
@@ -204,6 +204,15 @@ export function close(): void {
   update.value = null;
   panes.value = 1;
   jobs.value = {};
+  settings.value = null;
+  unanswered('left');
+}
+
+/** What was asked and not answered has no answer: whether it was done is not
+ * known (`unknown`), or the person left that machine (`left`). */
+function unanswered(code: 'unknown' | 'left'): void {
+  for (const done of waiting.values()) done({ type: 'error', code, lost: true, message: 'Not known: the connection closed.' });
+  waiting.clear();
 }
 
 /** Not reached yet: after a while the page says it is waiting. */
@@ -250,7 +259,8 @@ async function connect(): Promise<void> {
     clearTimeout(opening);
     void greet(s, m, kept);
   };
-  s.onmessage = (e) => heard(s, m, JSON.parse(String(e.data)));
+  // What a connection let go of still says is of the machine left.
+  s.onmessage = (e) => socket === s && heard(s, m, JSON.parse(String(e.data)));
   s.onclose = () => {
     if (socket === s) lost();
   };
@@ -353,7 +363,7 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       harnesses.value = msg.harnesses as Start[];
       break;
     case 'settings':
-      settings.value = { ...settings.value, [String(msg.project)]: msg.settings as Settings };
+      settings.value = msg.settings as Settings;
       break;
     case 'pending':
       pendings.value = [...pendings.value.filter((p) => p.id !== msg.id), msg as unknown as Pending];
@@ -419,8 +429,7 @@ function lost(): void {
   clearInterval(pinger);
   clearTimeout(pongDue);
   // `lost`: the machine may still be doing what was asked.
-  for (const done of waiting.values()) done({ type: 'error', code: 'unknown', lost: true, message: 'Not known: the connection closed.' });
-  waiting.clear();
+  unanswered('unknown');
   if (!machine || link.value === 'refused') return;
   // Until it first answers, it is still connecting.
   link.value = welcomed.value ? 'reconnecting' : 'connecting';
@@ -481,28 +490,28 @@ export function request(message: Record<string, unknown>): Asked | null {
   return Object.assign(new Promise<Record<string, unknown>>((done) => waiting.set(req, done)), { req });
 }
 
-/** A project's settings, asked of the machine. */
-export async function askSettings(project: string): Promise<void> {
-  const r = await request({ type: 'settings', project });
-  if (r?.type === 'ok') settings.value = { ...settings.value, [project]: r.settings as Settings };
+/** The machine's settings, asked of it. */
+export async function askSettings(): Promise<void> {
+  const r = await request({ type: 'settings' });
+  if (r?.type === 'ok') settings.value = r.settings as Settings;
 }
 
-/** What Settings reads of RingFrame through the machine: its `rules`, a
- * `preview` (`<host>|<route>|<task>`) or a harness's `profile`; or, when
- * RingFrame would not say, `refused` with its reason. */
-export async function readSettings(project: string, what: 'rules' | 'harnesses', unit: string): Promise<unknown> {
-  const r = await request({ type: 'settings', project, what, unit });
+/** What else Settings shows: the `rules` an Eval's readers keep, or the
+ * `harnesses` Weft supports; or, when the machine would not say, `refused` with
+ * its reason. */
+export async function readSettings(what: 'rules' | 'harnesses'): Promise<unknown> {
+  const r = await request({ type: 'settings', what });
   if (r?.type === 'error') return { refused: String(r.message ?? r.code) };
   return r?.type === 'ok' ? (r.settings as Record<string, unknown>) : null;
 }
 
-/** One setting changed on the machine, for every project or this one; every
- * device is told. What the machine would not take, it says. */
-export async function setSetting(project: string, scope: 'machine' | 'project', key: string[], value: unknown): Promise<string | null> {
+/** One of the machine's settings changed; every device is told. What the
+ * machine would not take, it says. */
+export async function setSetting(key: string[], value: unknown): Promise<string | null> {
   // Said saving while it goes; what the machine would not take stays said.
-  const r = await save(() => request({ type: 'set', project, scope, key, value }));
+  const r = await save(() => request({ type: 'set', scope: 'machine', key, value }));
   if (r?.type === 'ok') {
-    settings.value = { ...settings.value, [project]: r.settings as Settings };
+    settings.value = r.settings as Settings;
     return null;
   }
   return r ? String(r.message ?? r.code) : null;

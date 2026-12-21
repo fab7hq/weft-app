@@ -1,28 +1,25 @@
 // The parts of a machine's settings that Settings' sections share (its name, a
-// setting's control, a reader's row, how long finished sessions stay), and a
-// project's own settings, from its row's ⋯: what differs from
-// every project's. Each is the machine's, changed there at once; every device
-// is told.
+// setting's control, a reader's row, how long finished sessions stay), and what
+// stands behind a project's row. Each setting is the machine's, changed there at
+// once; every device is told.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type * as api from '../api';
 import * as m from '../machine';
 import { back } from '../nav';
-import { ENTRIES, type Entry, type JudgeEval, KEEP_CHOICES, KEEP_FOREVER, KEEP_KEY, at, differs, digitsOnly, effortChoices, keepChoice, keepDays, keepValue, machineName, modelChoices, shownValue } from '../settings';
+import { ENTRIES, type Entry, type JudgeEval, KEEP_CHOICES, KEEP_FOREVER, KEEP_KEY, at, digitsOnly, effortChoices, keepChoice, keepDays, keepValue, machineName, modelChoices } from '../settings';
 import { fill, w } from '../words';
-import { ProjectNever } from './Never';
+import { useSupported } from './Apps';
 import { Mark } from './Tree';
-import { Coming, Saving } from './Wait';
+import { Saving } from './Wait';
 import { DecisionsSection } from './Decisions';
 import { SkipSection } from './Skip';
 
-
-/** The project the machine answers for: any open one says its settings, and
- * with none open (`''`) the machine itself does. */
-export function useSettings(project: string | undefined) {
+/** The machine's settings, asked again each time it is reached. */
+export function useSettings() {
+  const reached = m.link.value === 'connected' ? m.current.value?.id : undefined;
   useEffect(() => {
-    if (project !== undefined) void m.askSettings(project);
-  }, [project]);
-  return project !== undefined ? m.settings.value[project] : undefined;
+    if (reached) void m.askSettings();
+  }, [reached]);
+  return m.settings.value;
 }
 
 /** The page's bar: on a desktop the mark and Back, on a phone Back and the title. */
@@ -41,10 +38,6 @@ function Bar({ wide, title, backTo }: { wide: boolean; title: string; backTo: st
   );
 }
 
-function label(e: Entry): string {
-  return e.role ? fill(e.label, { role: w(e.role) }) : w(e.label);
-}
-
 /** What nothing set reads as for a judge's effort: its default by its value. */
 function effortNone(judge: JudgeEval | undefined, role: string): string {
   const [key, effort] = effortChoices(judge, role).none;
@@ -52,13 +45,13 @@ function effortNone(judge: JudgeEval | undefined, role: string): string {
 }
 
 /** A setting's control: a choice of harnesses, efforts or models, or a model typed and kept on Enter or leaving. A
- * judge's efforts and models are its harness's (`judge`). A project's own offers every project's value first, which
- * takes its own away. */
-export function Control({ e, value, project, scope, every, judge }: { e: Entry; value: string | undefined; project: string; scope: 'machine' | 'project'; every?: string; judge?: JudgeEval }) {
-  const set = (v: string | null) => void m.setSetting(project, scope, e.key, v === '' ? null : v);
+ * judge's efforts and models are its harness's (`judge`). */
+function Control({ e, value, judge }: { e: Entry; value: string | undefined; judge?: JudgeEval }) {
+  const supported = useSupported();
+  const set = (v: string | null) => void m.setSetting(e.key, v === '' ? null : v);
   const [typed, setTyped] = useState(value ?? '');
   useEffect(() => setTyped(value ?? ''), [value]);
-  const id = `${scope}-${e.key.join('-')}`;
+  const id = `machine-${e.key.join('-')}`;
   const role = e.key[2] ?? '';
   const models = modelChoices(judge);
   if (e.kind === 'model' && models.typed) {
@@ -70,12 +63,11 @@ export function Control({ e, value, project, scope, every, judge }: { e: Entry; 
     );
   }
   if (e.kind === 'model' && models.models.length === 0) return <span class="settings-sub settings-session">{w('desktop.settings.own_model')}</span>;
-  const none = every !== undefined ? fill('desktop.project.every', { value: every })
-    : e.kind === 'effort' ? effortNone(judge, role) : w(shownValue(e, undefined, []));
+  const none = e.kind === 'effort' ? effortNone(judge, role) : w(e.kind === 'model' ? 'desktop.settings.own_model' : 'desktop.settings.where_eval_runs');
   const options: [string, string][] =
     e.kind === 'effort' ? effortChoices(judge, role).efforts.map((x) => [x, x])
     : e.kind === 'model' ? models.models.map((x) => [x, x])
-    : m.harnesses.value.filter((h) => h.project === project).map((h) => [h.harness, h.title]);
+    : (supported ?? []).map((h) => [h.harness, h.title]);
   return (
     <span class="settings-pick">
       <select id={id} class="settings-select" value={value ?? ''} onChange={(ev) => set((ev.target as HTMLSelectElement).value)}>
@@ -118,12 +110,12 @@ export function useSettingField(applies: () => string, keep: (text: string, appl
 
 /** The machine's name: what Weft and the person's devices call it, typed and kept on Enter or
  * leaving. Emptied, or the system's own again, it is the system's: the machine forgets it. */
-export function MachineName({ project, listed }: { project: string; listed: string }) {
+export function MachineName({ listed }: { listed: string }) {
   const field = useSettingField(
-    () => machineName(m.settings.value[project], listed),
+    () => machineName(m.settings.value, listed),
     (text, named) => {
       const name = text.trim();
-      return name === named ? undefined : m.setSetting(project, 'machine', ['name'], name === '' ? null : name);
+      return name === named ? undefined : m.setSetting(['name'], name === '' ? null : name);
     },
   );
   return (
@@ -139,16 +131,16 @@ export function MachineName({ project, listed }: { project: string; listed: stri
 
 /** Keep finished sessions: 3 days, a week, a month, Custom or Keep forever, each a number of days.
  * Custom shows a field of digits, kept on Enter or leaving; emptied, the machine's default applies again. */
-export function KeepSessions({ project }: { project: string }) {
-  const days = keepDays(m.settings.value[project]);
+export function KeepSessions() {
+  const days = keepDays(m.settings.value);
   // Custom, once shown, stays: a preset value typed or told keeps the field where it was.
   const [custom, setCustom] = useState(false);
   useEffect(() => void (keepChoice(days) === 'custom' && setCustom(true)), [days]);
   const field = useSettingField(
-    () => String(keepDays(m.settings.value[project])),
+    () => String(keepDays(m.settings.value)),
     (text, said) => {
       const value = keepValue(text);
-      return value === undefined || String(value) === said ? undefined : m.setSetting(project, 'machine', KEEP_KEY, value);
+      return value === undefined || String(value) === said ? undefined : m.setSetting(KEEP_KEY, value);
     },
     digitsOnly,
   );
@@ -156,7 +148,7 @@ export function KeepSessions({ project }: { project: string }) {
   const pick = (v: string) => {
     if (v === 'custom') return setCustom(true);
     setCustom(false);
-    if (Number(v) !== days) void m.setSetting(project, 'machine', KEEP_KEY, Number(v));
+    if (Number(v) !== days) void m.setSetting(KEEP_KEY, Number(v));
   };
   return (
     <div class="settings-row settings-row--setting settings-keep">
@@ -185,7 +177,7 @@ export function KeepSessions({ project }: { project: string }) {
 
 /** A judge on one row: its model and its effort. On a phone the row says its
  * model under its name and its effort beside it, and opens both. */
-export function RoleRow({ role, word, s, project, judge }: { role: string; word: string; s: Record<string, unknown> | null | undefined; project: string; judge?: JudgeEval }) {
+export function RoleRow({ role, word, s, judge }: { role: string; word: string; s: Record<string, unknown> | undefined; judge?: JudgeEval }) {
   const [open, setOpen] = useState(false);
   const [model, effort] = ['model', 'effort'].map((f) => ENTRIES.find((e) => e.key.join('.') === `eval.debate.${role}.${f}`) as Entry);
   const chosen = at(s, effort.key);
@@ -198,66 +190,37 @@ export function RoleRow({ role, word, s, project, judge }: { role: string; word:
       </button>
       <span class="settings-role-said">{chosen ?? effortNone(judge, role)}</span>
       <span class="settings-role-controls">
-        <Control e={model} value={at(s, model.key)} project={project} scope="machine" judge={judge} />
-        <Control e={effort} value={chosen} project={project} scope="machine" judge={judge} />
+        <Control e={model} value={at(s, model.key)} judge={judge} />
+        <Control e={effort} value={chosen} judge={judge} />
       </span>
     </div>
   );
 }
 
-/** One setting's row: its name and what it does, and its control; a project's own also says every project's and Reset. */
-export function Row({ e, s, project, scope, every, named }: { e: Entry; s: Record<string, unknown> | null | undefined; project: string; scope: 'machine' | 'project'; every?: string; named?: [label: string, what: string] }) {
-  const what = named ? named[1] : e.what;
+/** One setting's row: its name and what it does, and its control. */
+export function Row({ e, s, named: [label, what] }: { e: Entry; s: Record<string, unknown> | undefined; named: [label: string, what: string] }) {
   return (
     <div class="settings-row settings-row--setting">
-      <label class="settings-text" for={`${scope}-${e.key.join('-')}`}>
-        <span>{named ? w(named[0]) : label(e)}</span>
-        {every !== undefined ? (
-          <span class="settings-sub">{fill('desktop.project.every', { value: every })}</span>
-        ) : (
-          what && <span class="settings-sub">{w(what)}</span>
-        )}
+      <label class="settings-text" for={`machine-${e.key.join('-')}`}>
+        <span>{w(label)}</span>
+        <span class="settings-sub">{w(what)}</span>
       </label>
-      <Control e={e} value={at(s, e.key)} project={project} scope={scope} every={every} />
-      {scope === 'project' && (
-        <button class="settings-reset" type="button" onClick={() => void m.setSetting(project, 'project', e.key, null)}>{w('act.reset')}</button>
-      )}
+      <Control e={e} value={at(s, e.key)} />
     </div>
   );
 }
 
-export function ProjectSettings({ machine, project, wide }: { machine: api.Machine; project: string; wide: boolean }) {
-  const s = useSettings(project);
-  const titles = m.harnesses.value.filter((h) => h.project === project);
-  const [adding, setAdding] = useState<string | null>(null);
-  const shown = [...differs(s), ...ENTRIES.filter((e) => e.name === adding && at(s?.project, e.key) === undefined)];
-  const addable = ENTRIES.filter((e) => !shown.includes(e));
-  const named = { project };
+/** What of a project stands behind its row's ⋯: the person's decisions in it, and the files an Eval should skip. */
+export function ProjectSettings({ project, wide }: { project: string; wide: boolean }) {
+  const title = fill('desktop.project.title', { project });
   return (
     <div class="app">
-      <Bar wide={wide} title={fill('desktop.project.title', named)} backTo={project} />
+      <Bar wide={wide} title={title} backTo={project} />
       <div class="settings settings--machine settings--project">
-        {wide && <h1 class="settings-title">{fill('desktop.project.title', named)}</h1>}
-        <p class="settings-sub settings-differs">{w('desktop.project.differs')}</p>
+        {wide && <h1 class="settings-title">{title}</h1>}
         <Saving />
-        {!s && <Coming />}
-        {s && shown.length === 0 && <p class="settings-sub settings-none">{fill('desktop.project.none', named)}</p>}
-        {shown.map((e) => {
-          const every = at(s?.machine, e.key);
-          const said = shownValue(e, every, titles);
-          return <Row key={e.name} e={e} s={s?.project} project={project} scope="project" every={every === undefined ? w(said) : said} />;
-        })}
-        <ProjectNever project={project} />
-        <select class="settings-select settings-add" value="" onChange={(ev) => setAdding((ev.target as HTMLSelectElement).value || null)}>
-          <option value="">{w('desktop.project.add')}</option>
-          {addable.map((e) => <option key={e.name} value={e.name}>{label(e)}</option>)}
-        </select>
         <DecisionsSection project={project} />
         <SkipSection project={project} />
-        <div class="settings-foot">
-          <p class="settings-foot--wide">{fill('web.project.foot', { machine: machine.name })}</p>
-          <p class="settings-foot--phone">{fill('web.project.foot_phone', { machine: machine.name })}</p>
-        </div>
       </div>
     </div>
   );

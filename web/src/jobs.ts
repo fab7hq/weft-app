@@ -144,15 +144,13 @@ export function preparing(project?: string): Held | null {
 /** A number as a person reads it: `15,902`. */
 const num = (n: number) => Math.round(n).toLocaleString('en-US');
 
-/** A count, in its unit's words: `38 of 103 files`, `41 of 94 MB`, `3 of 7 read`, `2 of 3 readers`, `step 2 of 5`. */
+/** A count, in its unit's words: `38 of 103 files`, `3 of 7 read`, `2 of 3 readers`, `step 2 of 5`. */
 export function countWords(s: Step): string | null {
   if (s.done === undefined || s.total === undefined) return null;
   const values = (d: number, t: number) => ({ done: num(d), total: num(t) });
   switch (s.unit) {
     case 'files':
       return fill('count.files', values(s.done, s.total));
-    case 'bytes':
-      return fill('count.mb', values(s.done / 1_000_000, s.total / 1_000_000));
     case 'reads':
       return fill('count.read', values(s.done, s.total));
     case 'readers':

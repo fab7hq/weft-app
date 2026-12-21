@@ -96,9 +96,8 @@ describe('the jobs said after a welcome', () => {
 });
 
 describe('a job\'s steps in words', () => {
-  it('counts files, MB, reads, readers and steps in their words', () => {
+  it('counts files, reads, readers and steps in their words', () => {
     expect(J.countWords({ key: 'k', state: 'now', done: 8412, total: 15902, unit: 'files' })).toBe('8,412 of 15,902 files');
-    expect(J.countWords({ key: 'k', state: 'now', done: 41_200_000, total: 94_000_000, unit: 'bytes' })).toBe('41 of 94 MB');
     expect(J.countWords({ key: 'k', state: 'now', done: 3, total: 7, unit: 'reads' })).toBe('3 of 7 read');
     expect(J.countWords({ key: 'k', state: 'now', done: 2, total: 5, unit: 'steps' })).toBe('step 2 of 5');
     expect(J.countWords({ key: 'k', state: 'now', done: 2, total: 3, unit: 'readers' })).toBe('2 of 3 readers');

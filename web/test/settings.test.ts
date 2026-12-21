@@ -44,7 +44,9 @@ describe('a setting', () => {
   });
 });
 
-import { HOW_HARD, effortChoices, howHard, judgesIn, modelChoices, type JudgeEval } from '../src/settings';
+import { HOW_HARD, effortChoices, howHard, judgesIn, modelChoices, offersOf, type JudgeEval, type Offers } from '../src/settings';
+
+const byId = (ids: string[]) => ids.map((id) => ({ id, name: id }));
 
 describe("Eval's judges", () => {
   const claude: JudgeEval = {
@@ -70,15 +72,24 @@ describe("Eval's judges", () => {
   });
 
   it('offer the efforts the harness takes, a default by its value, and the common ones without a file', () => {
-    expect(effortChoices(claude, 'question')).toEqual({ none: ['desktop.settings.effort_default', 'medium'], efforts: claude.efforts });
-    expect(effortChoices(null, 'read')).toEqual({ none: ['desktop.settings.own_effort', null], efforts: ['low', 'medium', 'high', 'xhigh'] });
+    expect(effortChoices({ judge: claude }, 'question')).toEqual({ none: ['desktop.settings.effort_default', 'medium'], efforts: byId(claude.efforts) });
+    expect(effortChoices({}, 'read')).toEqual({ none: ['desktop.settings.own_effort', null], efforts: byId(['low', 'medium', 'high', 'xhigh']) });
   });
 
   it('offer the models the harness takes, a typed one where it takes any, and none where a judge runs on the session', () => {
-    expect(modelChoices(claude)).toEqual({ models: ['haiku', 'sonnet'], typed: false });
-    expect(modelChoices({ ...claude, models: [], model_typed: true })).toEqual({ models: [], typed: true });
-    expect(modelChoices({ ...claude, models: [] })).toEqual({ models: [], typed: false });
-    expect(modelChoices(undefined)).toEqual({ models: [], typed: true });
+    expect(modelChoices({ judge: claude })).toEqual({ models: byId(['haiku', 'sonnet']), typed: false });
+    expect(modelChoices({ judge: { ...claude, models: [], model_typed: true } })).toEqual({ models: [], typed: true });
+    expect(modelChoices({ judge: { ...claude, models: [] } })).toEqual({ models: [], typed: false });
+    expect(modelChoices({})).toEqual({ models: [], typed: true });
+  });
+
+  it('offer what the app itself said once it has: its models by name, and the efforts of the one set', () => {
+    const offers: Offers = { model: 'sol', effort: 'high', models: [{ id: 'sol', name: 'GPT Sol', efforts: byId(['high', 'max']) }, { id: 'luna', name: 'GPT Luna', efforts: byId(['low']) }] };
+    const on = { judge: { ...claude, model_typed: true }, offers };
+    expect(modelChoices(on)).toEqual({ models: offers.models, typed: false });
+    expect(effortChoices(on, 'read').efforts).toEqual(byId(['high', 'max']));
+    expect(effortChoices(on, 'read', 'luna').efforts).toEqual(byId(['low']));
+    expect(offersOf({ machine: {}, effective: {}, models: { codex: offers, grok: { ...offers, models: [] } } }, 'grok')).toBeUndefined();
   });
 
 });

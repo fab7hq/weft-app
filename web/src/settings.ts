@@ -1,6 +1,15 @@
 // A machine's own settings, as it last said them: what each of
 // Settings' switches shows. Nothing here is kept: the machine is asked again.
 
+import type { Named } from './session';
+
+/** What an agent app said it can run on: the model and effort it starts on, and every model with its efforts. */
+export interface Offers {
+  model: string;
+  effort: string | null;
+  models: (Named & { efforts: Named[] })[];
+}
+
 /** What `settings` carries: config.get's answer. */
 export interface Settings {
   machine: Record<string, unknown>;
@@ -9,6 +18,14 @@ export interface Settings {
    * as they stop. */
   retired?: unknown[];
   what_stops?: { name: string; said: string }[];
+  /** By the harness's name. */
+  models?: Record<string, Offers>;
+}
+
+/** What an agent app on the machine offers, once it has said. */
+export function offersOf(s: Settings | null, harness: string | undefined): Offers | undefined {
+  const offers = harness ? s?.models?.[harness] : undefined;
+  return offers?.models.length ? offers : undefined;
 }
 
 /** A machine switch: Start at login is off until turned on, Notify me on
@@ -122,15 +139,22 @@ export function howHard(s: Record<string, unknown> | null | undefined): HowHard 
   return all(null) ? 'balanced' : all('low') ? 'quick' : all('high') ? 'thorough' : 'custom';
 }
 
-/** A judge's efforts, and what nothing set reads as: its default by its value. */
-export function effortChoices(e: JudgeEval | undefined, role: string): { none: [string, string | null]; efforts: string[] } {
-  const dflt = e?.default[role];
-  return { none: dflt ? ['desktop.settings.effort_default', dflt] : ['desktop.settings.own_effort', null], efforts: e?.efforts ?? EFFORTS };
+/** What a judge can run on: what its app said it offers, else what its harness file says. */
+export interface RunsOn { judge?: JudgeEval; offers?: Offers }
+
+const byId = (ids: string[]): Named[] => ids.map((id) => ({ id, name: id }));
+
+/** A judge's efforts on `model`, else on the one its app starts on, and what nothing set reads as: its default by its value. */
+export function effortChoices({ judge, offers }: RunsOn, role: string, model?: string): { none: [string, string | null]; efforts: Named[] } {
+  const dflt = judge?.default[role];
+  const said = offers?.models.find((x) => x.id === (model ?? offers.model))?.efforts;
+  return { none: dflt ? ['desktop.settings.effort_default', dflt] : ['desktop.settings.own_effort', null], efforts: said ?? byId(judge?.efforts ?? EFFORTS) };
 }
 
-/** A judge's models, and whether any other may be typed; without a file, typed. */
-export function modelChoices(e: JudgeEval | undefined): { models: string[]; typed: boolean } {
-  return e ? { models: e.models ?? [], typed: e.model_typed } : { models: [], typed: true };
+/** A judge's models, and whether any other may be typed; where nothing says them, typed. */
+export function modelChoices({ judge, offers }: RunsOn): { models: Named[]; typed: boolean } {
+  if (offers) return { models: offers.models, typed: false };
+  return judge ? { models: byId(judge.models ?? []), typed: judge.model_typed } : { models: [], typed: true };
 }
 
 /** The value at `key` in a settings table, if it holds one. */

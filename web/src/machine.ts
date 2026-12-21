@@ -509,7 +509,7 @@ export async function readSettings(what: 'rules' | 'harnesses'): Promise<unknown
  * machine would not take, it says. */
 export async function setSetting(key: string[], value: unknown): Promise<string | null> {
   unsaved.value = null;
-  // Said saving while it goes; what the machine would not take stays said.
+  // What the machine would not take stays said.
   const r = await save(() => request({ type: 'set', scope: 'machine', key, value }));
   if (r?.type === 'ok') {
     settings.value = r.settings as Settings;

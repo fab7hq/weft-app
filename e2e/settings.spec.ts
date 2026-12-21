@@ -111,7 +111,16 @@ test('each reader\'s model and effort open in place, and close again', async ({ 
   await each.click();
   await expect(each).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('.settings-readers')).toHaveCount(2);
+  // Its app says what it offers: its models by name, and the efforts of the one chosen.
+  const byId = (...ids: string[]) => ids.map((id) => ({ id, name: id }));
+  const models = { codex: { model: 'sol', effort: 'high', models: [{ id: 'sol', name: 'GPT Sol', efforts: byId('high', 'max') }, { id: 'luna', name: 'GPT Luna', efforts: byId('low') }] } };
+  machine.settings = { machine: { eval: { debate: { harness: 'codex', read: { model: 'luna' } } } }, effective: { name: 'studio', keep_days: 7 }, models };
+  machine.send({ type: 'settings', settings: machine.settings });
+  const model = page.locator('#machine-eval-debate-read-model');
+  await expect(model).toHaveValue('luna');
+  await expect(model.locator('option')).toHaveText(['Session\'s model', 'GPT Sol', 'GPT Luna']);
   const effort = page.locator('#machine-eval-debate-read-effort');
+  await expect(effort.locator('option')).toHaveText([/efault/, 'low']);
   await effort.selectOption('low');
   await expect.poll(() => machine.of('set').at(-1)).toMatchObject({ key: ['eval', 'debate', 'read', 'effort'], value: 'low' });
   await each.click();
@@ -323,12 +332,11 @@ test('a change on its way when another machine is opened is not sent there, and 
   await expect(name).toHaveValue('Studio');
   await page.locator('label.settings-row', { hasText: 'Start Weft at login' }).click();
   await expect.poll(() => studio.of('set')).toHaveLength(1);
-  await expect(page.locator('.settings-saving')).toBeVisible();
   if (!desktop(info)) await page.getByRole('button', { name: '‹ Settings' }).click();
   await at.selectOption({ label: 'lab' });
   if (!desktop(info)) await page.locator('.set-list').getByRole('button', { name: /^General/ }).click();
   await expect(name).toHaveValue('Lab');
-  await expect(page.locator('.settings-saving')).toHaveCount(0);
+  await expect(page.locator('.settings-refused')).toHaveCount(0);
   await expect(page.getByRole('checkbox', { name: /^Start Weft at login/ })).not.toBeChecked();
   expect(lab.of('set')).toEqual([]);
   await studio.close();

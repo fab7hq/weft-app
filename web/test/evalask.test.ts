@@ -42,23 +42,36 @@ const session = (harness: string, more: Partial<AgentSession> = {}): AgentSessio
 });
 
 describe('who reads it', () => {
-  const all = [session('codex', { model: 'gpt', models: [{ id: 'gpt', name: 'GPT' }], effort: 'low' }), session('claude-code')];
+  const byId = (...ids: string[]) => ids.map((id) => ({ id, name: id }));
+  const offers = {
+    'claude-code': { model: 'haiku', effort: null, models: [{ id: 'opus', name: 'Opus 5.5', efforts: byId('low', 'high') }, { id: 'haiku', name: 'Haiku', efforts: byId('low') }] },
+    codex: { model: 'gpt', effort: 'low', models: [{ id: 'gpt', name: 'GPT', efforts: byId('low') }] },
+  };
+  const own = session('claude-code');
   const none = { harness: null, model: null, effort: null };
 
   it("is the work's own app, on what its session runs on", () => {
-    const r = readerOf({}, 'claude-code', none, all);
+    const r = readerOf({}, 'claude-code', none, offers, own);
     expect(r).toMatchObject({ harness: 'claude-code', model: { name: 'Opus 5.5' }, effort: { name: 'high' }, set: false });
     expect(openMessage('/w', 'session:s', 'r1', r)).toEqual({ type: 'eval', project: '/w', unit: 'session:s', request: 'r1', harness: 'claude-code', model: 'opus', effort: 'high' });
   });
 
   it('is who settings say, and what they say it runs on is not sent again', () => {
-    const r = readerOf({ routing: { eval: 'codex' }, eval: { debate: { read: { model: 'gpt-big' } } } }, 'claude-code', none, all);
+    const r = readerOf({ routing: { eval: 'codex' }, eval: { debate: { read: { model: 'gpt-big' } } } }, 'claude-code', none, offers, own);
     expect(r).toMatchObject({ harness: 'codex', model: { id: 'gpt-big', name: 'gpt-big' }, set: true });
     expect(openMessage('/w', 'u', 'r', r)).toEqual({ type: 'eval', project: '/w', unit: 'u', request: 'r', harness: 'codex' });
   });
 
-  it('is who the person picks, on its own model, whose efforts are known only where a session runs on it', () => {
-    const r = readerOf({ eval: { debate: { harness: 'codex', read: { model: 'gpt-big' } } } }, 'codex', { ...none, harness: 'claude-code', model: 'haiku' }, all);
-    expect(r).toMatchObject({ harness: 'claude-code', model: { name: 'Haiku' }, effort: null, efforts: [], set: false });
+  it('is who the person picks, with no session of it open, on what it starts on', () => {
+    expect(readerOf({}, 'claude-code', { ...none, harness: 'codex' }, offers, own)).toMatchObject({ model: { name: 'GPT' }, effort: { id: 'low' }, models: [{ id: 'gpt' }] });
+  });
+
+  it('offers the efforts of the model picked, and leaves out one it does not take', () => {
+    const r = readerOf({ eval: { debate: { harness: 'codex', read: { model: 'gpt-big' } } } }, 'codex', { ...none, harness: 'claude-code', model: 'haiku' }, offers, own);
+    expect(r).toMatchObject({ harness: 'claude-code', model: { name: 'Haiku' }, effort: null, efforts: byId('low'), set: false });
+  });
+
+  it('is on what its session runs on alone, until its app has said what it offers', () => {
+    expect(readerOf({}, 'claude-code', none, undefined, own)).toMatchObject({ model: { id: 'opus' }, effort: null, models: [], efforts: [] });
   });
 });

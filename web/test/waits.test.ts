@@ -19,7 +19,6 @@ beforeEach(() => {
   use(words);
   W.working.value = null;
   W.failed.value = null;
-  W.saving.value = 0;
   J.jobs.value = {};
 });
 
@@ -88,13 +87,12 @@ describe('an act after a yes', () => {
 });
 
 describe('a setting saved', () => {
-  it('says saving until the machine answers, and keeps what it would not take', async () => {
+  it('says only what the machine would not take', async () => {
     const m = later();
     const going = W.save(() => m.answer);
-    expect(W.saving.value).toBe(1);
+    expect(W.failed.value).toBeNull();
     m.give({ type: 'error', code: 'refused', message: 'RingFrame overrides it' });
     await going;
-    expect(W.saving.value).toBe(0);
     expect(W.failed.value).toBe('RingFrame overrides it');
   });
 });

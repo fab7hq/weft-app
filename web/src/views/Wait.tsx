@@ -10,7 +10,7 @@ import type { Agent } from '../machine';
 import { here } from '../nav';
 import * as J from '../jobs';
 import type { StepLine } from '../jobs';
-import { acted, elapsed, failed, isLong, saving, working } from '../waits';
+import { acted, elapsed, failed, isLong, working } from '../waits';
 import { fill, w } from '../words';
 import { opening } from '../opening';
 export { Coming, ReadFailed } from './Read';
@@ -153,11 +153,9 @@ export function PreparingBar() {
   );
 }
 
-/** A settings page's one line: Saving… while a setting goes, else what the machine would not take, else empty. */
-export function Saving() {
-  // It floats over the page, so nothing under the person's finger moves as a save comes and goes.
-  if (saving.value > 0) return <p class="settings-saving"><Asking words={w('wait.saving')} /></p>;
-  return failed.value ? <p class="settings-saving ask-hint" role="alert">{failed.value}</p> : null;
+/** A settings page's one line: what the machine would not take. It floats over the page, so nothing under the person's finger moves. */
+export function NotSaved() {
+  return failed.value ? <p class="settings-refused ask-hint" role="alert">{failed.value}</p> : null;
 }
 
 /** The last failure, one amber line where the act was, until the person acts again. */

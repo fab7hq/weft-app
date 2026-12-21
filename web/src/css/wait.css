@@ -85,7 +85,7 @@
 .start-button[aria-busy="true"] { position: relative; overflow: hidden; pointer-events: none; }
 .start-button[aria-busy="true"]::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent); transform: translateX(-100%); animation: working 1s ease-in-out infinite; }
 .tree-row .wait-coming { flex: 1; padding: 0; }
-.settings-saving {
+.settings-refused {
   position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20;
   margin: 0; padding: 8px 14px; max-width: calc(100vw - 32px); font-size: 13px; line-height: 19px;
   background: var(--fab7-panel); border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-panel);

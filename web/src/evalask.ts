@@ -2,7 +2,7 @@
 // against what, what can't be checked, and who reads it on which model.
 import { shortTime } from './bar';
 import type { AgentSession, Named } from './session';
-import { at, judgesIn } from './settings';
+import { type Offers, at, judgesIn } from './settings';
 import type { Finding } from './skip';
 import { fill, w } from './words';
 
@@ -62,7 +62,7 @@ export interface Reader {
   harness: string;
   model: Named | null;
   effort: Named | null;
-  /** The lists its own app gave, where a session of it has said them. */
+  /** What its own app offers, and the efforts of that model. */
   models: Named[];
   efforts: Named[];
   /** Settings say what it runs on: that is not sent again. */
@@ -71,19 +71,23 @@ export interface Reader {
 
 const named = (id: string | null | undefined, all: Named[]) => (id ? (all.find((x) => x.id === id) ?? { id, name: id }) : null);
 
-/** Who reads the work of `own`: who the person picked, else who settings say, else the work's own app. `sessions`: the work's session first. */
-export function readerOf(settings: Record<string, unknown> | undefined, own: string, picked: Picked, sessions: AgentSession[]): Reader {
+/** Who reads the work of `own`: who the person picked, else who settings say, else the work's own app. `offers` is what each app said it can run on; `session`, the work's own. */
+export function readerOf(settings: Record<string, unknown> | undefined, own: string, picked: Picked, offers: Record<string, Offers> | undefined, session: AgentSession | undefined): Reader {
   const routed = judgesIn(settings) ?? own;
   // What settings say of the reading is of the app they say reads.
   const role = (key: string) => (!picked.harness || picked.harness === routed ? at(settings, ['eval', 'debate', 'read', key]) : undefined) || undefined;
   const harness = picked.harness && picked.harness !== routed ? picked.harness : (role('harness') ?? routed);
-  const said = sessions.find((s) => s.harness === harness && s.models.length > 0);
-  const models = said?.models ?? [];
+  const app = offers?.[harness];
+  const models = app?.models ?? [];
   const set = role('model') !== undefined || role('effort') !== undefined;
-  const model = picked.model ?? (set ? role('model') : said?.model) ?? null;
-  // The efforts said are of the model that session is on.
-  const efforts = said && model === said.model ? said.efforts : [];
-  const effort = picked.effort ?? (set ? role('effort') : efforts.length ? said?.effort : null) ?? null;
+  // The work's own app reads on what its session runs on; another on what it starts on.
+  const starts = session?.harness === harness && session.model ? session : app;
+  const model = picked.model ?? (set ? role('model') : starts?.model) ?? null;
+  const efforts = models.find((x) => x.id === model)?.efforts ?? [];
+  // Another model may not take the effort of the one before.
+  const before = set ? role('effort') : starts?.effort;
+  const takes = (set && !picked.model) || efforts.some((x) => x.id === before);
+  const effort = picked.effort ?? (takes ? before : null) ?? null;
   return { harness, model: named(model, models), effort: named(effort, efforts), models, efforts, set: set && !picked.model && !picked.effort };
 }
 

@@ -10,7 +10,7 @@ import { appsNeeding } from '../apps';
 import { Confirm, type Cost } from './Confirm';
 import * as m from '../machine';
 import { back, go, reset, swap, type Section } from '../nav';
-import { ENTRIES, HOW_HARD, type HowHard, KEYS, ROLES, howHard, judgesIn, machineName, machineSwitch } from '../settings';
+import { ENTRIES, HOW_HARD, type HowHard, KEYS, ROLES, howHard, judgesIn, machineName, machineSwitch, offersOf } from '../settings';
 import { fill, w } from '../words';
 import { Mark } from './Tree';
 import * as push from '../push';
@@ -20,7 +20,7 @@ import { KeepSessions, MachineName, RoleRow, Row, useSettings } from './MachineS
 import { AppsSection, useSupported } from './Apps';
 import { EvalNever, Head } from './Never';
 import { Unsaved } from './Unsaved';
-import { Coming, Saving } from './Wait';
+import { Coming, NotSaved } from './Wait';
 
 /** Notifications from the open machine on this device: on or off, and why not when they cannot be. */
 function usePush(): [on: boolean, said: string | null, toggle: () => Promise<void>] {
@@ -283,7 +283,9 @@ function Care() {
 function EvalSection() {
   const s = m.settings.value?.machine;
   const supported = useSupported();
-  const judge = supported?.find((h) => h.harness === judgesIn(s))?.eval ?? undefined;
+  const harness = judgesIn(s);
+  const judge = supported?.find((h) => h.harness === harness)?.eval ?? undefined;
+  const offers = offersOf(m.settings.value, harness);
   const [each, setEach] = useState(false);
   return (
     <>
@@ -294,7 +296,7 @@ function EvalSection() {
         <span class="settings-text">{w('settings.eval.each')}</span>
         <span class="settings-sub" aria-hidden="true">{each ? '▾' : '▸'}</span>
       </button>
-      {each && ROLES.map(([role, , word]) => <RoleRow key={role} role={role} word={word} s={s} judge={judge} />)}
+      {each && ROLES.map(([role, , word]) => <RoleRow key={role} role={role} word={word} s={s} on={{ judge, offers }} />)}
       <EvalNever />
     </>
   );
@@ -457,7 +459,7 @@ export function Settings({ login, wide, machine, section }: { login: string; wid
           <span class="spacer" />
         </div>
         <div class={`settings settings--machine${at ? '' : ' set-list'}`}>
-          <Saving />
+          <NotSaved />
           {at ? <Shown section={at} login={login} machine={machine} /> : <PhoneList login={login} machine={machine} />}
         </div>
         {foot}
@@ -492,7 +494,7 @@ export function Settings({ login, wide, machine, section }: { login: string; wid
         <div class="settings settings--machine set-col">
           {at === 'detail' && <button class="set-up" type="button" onClick={back}>{`‹ ${up}`}</button>}
           <h2 class="set-title">{at && title(at)}</h2>
-          <Saving />
+          <NotSaved />
           {at && <Shown section={at} login={login} machine={machine} />}
         </div>
       </div>

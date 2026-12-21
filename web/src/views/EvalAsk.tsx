@@ -78,7 +78,7 @@ function ReadBy({ a, own, r }: { a: Asked; own: string; r: Reader }) {
         <button class={a.menu === 'reader' ? 'small-act is-open' : 'small-act'} type="button" aria-haspopup="listbox" aria-expanded={a.menu === 'reader'} onClick={() => open('reader')}>{title(r.harness)} <i aria-hidden="true">{a.menu === 'reader' ? '▴' : '▾'}</i></button>
       </span>
       {r.model && <button class="msg-pick" type="button" aria-label={w('composer.model')} aria-expanded={a.menu === 'model'} disabled={r.models.length === 0} onClick={() => open('model')}>{r.model.name}</button>}
-      {r.effort && <button class="msg-pick msg-pick--effort" type="button" aria-label={w('composer.effort')} aria-expanded={a.menu === 'effort'} disabled={r.efforts.length === 0} onClick={() => open('effort')}>{r.effort.name}</button>}
+      {r.efforts.length > 0 && <button class="msg-pick msg-pick--effort" type="button" aria-label={w('composer.effort')} aria-expanded={a.menu === 'effort'} onClick={() => open('effort')}>{r.effort?.name ?? w('desktop.settings.own_effort')}</button>}
     </div>
   );
 }
@@ -96,11 +96,10 @@ export function EvalAsk({ wide }: { wide: boolean }) {
   }, [a?.request, a?.menu]);
   if (!a) return null;
   const settings = m.settings.value?.effective;
-  const all = Object.values(m.sessions.value).map((t) => t.session);
-  // The work's own session first: what its app offers is known best there.
+  const session = Object.values(m.sessions.value).map((t) => t.session).find((s) => s.unit === a.unit);
   const review = a.read.got?.review ?? null;
   const own = a.own ?? a.read.got?.agent ?? '';
-  const r = readerOf(settings, own, a.picked, [...all.filter((s) => s.unit === a.unit), ...all]);
+  const r = readerOf(settings, own, a.picked, m.settings.value?.models, session);
   const now = Date.now();
   const rows = review && rowsOf(review, a.unit, a.project.split('/').pop()!, now, -new Date(now).getTimezoneOffset() * 60_000);
   const ready = m.link.value === 'connected' && (review?.to_read.files ?? 0) > 0;

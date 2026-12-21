@@ -43,11 +43,7 @@ export function acted(): void {
   failed.value = null;
 }
 
-/** How many settings this device has sent the machine and it has not answered yet. */
-export const saving = signal(0);
-
-/** A setting sent: said saving until the machine answers; what it would not
- * take, or that nothing could be sent, stays said until the person acts again. */
+/** A setting sent, saved as it is changed: what the machine would not take, or that nothing could be sent, stays said until the person acts again. */
 export async function save(ask: () => Promise<Answer> | null): Promise<Answer | null> {
   failed.value = null;
   const asked = ask();
@@ -55,16 +51,11 @@ export async function save(ask: () => Promise<Answer> | null): Promise<Answer | 
     failed.value = w('web.why.not_connected');
     return null;
   }
-  saving.value += 1;
-  try {
-    const answer = await asked;
-    // One the connection dropped under is said at its row; one for a machine
-    // the person left is not said on another's page.
-    if (answer.type === 'error' && !answer.lost) failed.value = why(answer);
-    return answer;
-  } finally {
-    saving.value -= 1;
-  }
+  const answer = await asked;
+  // One the connection dropped under is said at its row; one for a machine
+  // the person left is not said on another's page.
+  if (answer.type === 'error' && !answer.lost) failed.value = why(answer);
+  return answer;
 }
 
 /** What a refusal says: the machine's sentence, else its code. */

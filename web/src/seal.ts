@@ -20,9 +20,9 @@ const REASONS: Record<Disposition, string[]> = {
 
 export const reasonsFor = (d: Disposition): string[] => REASONS[d];
 
-/** What Seal sends: the Eval it decides on, the disposition, the reason picked, and the answers to its Eval's questions when it asked any. */
-export function sealMessage(project: string, eval_: string, disposition: Disposition, reason: string | null, answers: SealAnswer[] | null = null): Record<string, unknown> {
-  const draft = { ...(reason ? { reason } : {}), ...(answers ? { answers } : {}) };
+/** What Seal sends: the Eval it decides on, the disposition, the reason picked, the answers to its Eval's questions when it asked any, and a Git note when ticked. */
+export function sealMessage(project: string, eval_: string, disposition: Disposition, reason: string | null, answers: SealAnswer[] | null = null, gitNote = false): Record<string, unknown> {
+  const draft = { ...(reason ? { reason } : {}), ...(answers ? { answers } : {}), ...(gitNote ? { git_note: true } : {}) };
   return { act: 'seal', project, eval: eval_, text: disposition, ...(Object.keys(draft).length ? { draft } : {}) };
 }
 
@@ -30,3 +30,25 @@ export function sealMessage(project: string, eval_: string, disposition: Disposi
 export function questionsRead(project: string, eval_: string): Record<string, unknown> {
   return { type: 'read', what: 'questions', project, unit: eval_ };
 }
+
+/** The commit a Git note of a Seal goes on, shortened, and its repository. */
+export type NoteOn = { commit: string; repo: string };
+
+/** The commit the read before a Seal named; null while none holds what the Eval read. */
+export function noteOn(read: unknown): NoteOn | null {
+  return placeOf((read as { git?: unknown } | undefined)?.git);
+}
+
+const placeOf = (at: unknown): NoteOn | null => {
+  const { commit, repo } = (at ?? {}) as Partial<NoteOn>;
+  return commit && repo ? { commit: commit.slice(0, 7), repo } : null;
+};
+
+/** Why a note that a recorded Seal asked for was not added, and where it was to go; null when it was added, or not asked for. */
+export function noteFailed(note: unknown): { on: NoteOn | null; why: string } | null {
+  const why = (note as { failed?: string | null } | null)?.failed;
+  return why ? { on: placeOf(note), why: why.trim().replace(/\.$/, '') } : null;
+}
+
+/** The Eval whose Seal is recorded without its Git note, and why, until the person puts it away. */
+export const noteNotAdded = signal<{ eval: string; on: NoteOn | null; why: string } | null>(null);

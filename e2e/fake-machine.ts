@@ -163,9 +163,11 @@ export interface Reads {
   reviews: Record<string, Reviewed>;
   /** The questions an Eval left for its Seal, by the Eval. */
   questions: Record<string, unknown[]>;
+  /** The commit a Git note of an Eval's Seal would go on. */
+  commits: Record<string, { commit: string; repo: string }>;
 }
 
-const noReads = (): Reads => ({ units: {}, details: {}, evals: {}, seals: {}, earlier: {}, past: {}, reviews: {}, questions: {} });
+const noReads = (): Reads => ({ units: {}, details: {}, evals: {}, seals: {}, earlier: {}, past: {}, reviews: {}, questions: {}, commits: {} });
 
 /** How many rows a page holds. */
 export const PAGE = 50;
@@ -431,7 +433,7 @@ export class FakeMachine {
         return s ? ok('receipt', { receipt: s.receipt, holds: s.holds, broken: s.broken }) : refused('no_seal');
       }
       case 'questions':
-        return ok('questions', { questions: r.questions?.[String(m.unit)] ?? [], eval: null });
+        return ok('questions', { questions: r.questions?.[String(m.unit)] ?? [], eval: null, git: r.commits?.[String(m.unit)] ?? { commit: null, repo: null } });
       case 'sessions': {
         const q = typeof m.q === 'string' ? m.q.toLowerCase() : '';
         const found = (r.earlier[String(m.project)] ?? []).filter((x) => !q || [x.title ?? '', x.harness, x.session].some((t) => t.toLowerCase().includes(q)));

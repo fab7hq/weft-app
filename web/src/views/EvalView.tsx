@@ -13,7 +13,7 @@ import { type Head, type Item, MARK, type Payload, aside, chosen, pageOf, place,
 import { RuleBlock } from './Rule';
 import * as m from '../machine';
 import { back, go, leave, swap } from '../nav';
-import { decidedAt } from '../seal';
+import { decidedAt, noteNotAdded } from '../seal';
 import type { NotRead } from '../skip';
 import { setDraft, talkOf } from '../talks';
 import { fill, w } from '../words';
@@ -200,6 +200,14 @@ export function EvalView({ machine, project, eval: id, at, wide = false }: { mac
       {head.may_undo && <Sign icon="undo" class="small-act is-icon" label={w('offer.undo')} onClick={() => void undo(project, id)} />}
     </div>
   );
+  const lost = noteNotAdded.value;
+  const note = lost?.eval === id && (
+    <div class="held held--note" role="alert">
+      <span class="needs">■</span>
+      <div>{lost.on ? fill('seal.note_failed', lost.on) : w('seal.note_nowhere')}<small>{fill('seal.note_why', { why: lost.why })}</small></div>
+      <Sign icon="close" class="icon-act bare" label={w('act.close')} onClick={() => (noteNotAdded.value = null)} />
+    </div>
+  );
   // Its session's own line and field; where none is known, only Stop while it reads.
   const foot = agent ? <Foot key={agent} agent={agent} wide={wide} on={id} /> : running && <div class={wide ? 'detail-acts detail-acts--wide' : 'detail-acts'}><span class="spacer" /><StopEval project={project} eval={id} /></div>;
   const crumb = (
@@ -221,6 +229,7 @@ export function EvalView({ machine, project, eval: id, at, wide = false }: { mac
       <>
       <div class="detail-pane ev ev--wide" role="region" aria-label={w('act.eval_view')}>
         {top}
+        {note}
         <div class="ev-body">
           <div class="ev-side">
             <div class="ev-crumb">{crumb}</div>
@@ -272,6 +281,7 @@ export function EvalView({ machine, project, eval: id, at, wide = false }: { mac
     <div class="app">
       <div class="appbar ev-bar">{bar}</div>
       {page.name === 'list' && top}
+      {note}
       <div class="page ev-page" role="region" aria-label={w('act.eval_view')}>
         <div class={running && !v?.waiting ? 'ev ev--running' : 'ev'}>{body}</div>
       </div>

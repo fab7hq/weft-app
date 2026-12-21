@@ -167,9 +167,3 @@ export function withDeny(list: unknown, which: '+' | number, value: string | nul
   else if (typeof which === 'number') lines.splice(which, 1);
   return lines;
 }
-
-/** Whether this project records each Seal as a Git note: its own setting, never every project's. */
-export function gitNoteOn(s: Settings | undefined): boolean {
-  const e = (s?.project as { export?: { git_note?: unknown } } | null | undefined)?.export;
-  return e?.git_note === true;
-}

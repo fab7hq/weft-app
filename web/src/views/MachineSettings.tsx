@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type * as api from '../api';
 import * as m from '../machine';
 import { back } from '../nav';
-import { ENTRIES, type Entry, type JudgeEval, KEEP_CHOICES, KEEP_FOREVER, KEEP_KEY, at, differs, digitsOnly, effortChoices, keepChoice, keepDays, keepValue, machineName, modelChoices, shownValue, gitNoteOn } from '../settings';
+import { ENTRIES, type Entry, type JudgeEval, KEEP_CHOICES, KEEP_FOREVER, KEEP_KEY, at, differs, digitsOnly, effortChoices, keepChoice, keepDays, keepValue, machineName, modelChoices, shownValue } from '../settings';
 import { fill, w } from '../words';
 import { ProjectNever } from './Never';
 import { Mark } from './Tree';
@@ -254,52 +254,11 @@ export function ProjectSettings({ machine, project, wide }: { machine: api.Machi
         </select>
         <DecisionsSection project={project} />
         <SkipSection project={project} />
-        <GitNote project={project} on={gitNoteOn(s)} />
         <div class="settings-foot">
           <p class="settings-foot--wide">{fill('web.project.foot', { machine: machine.name })}</p>
           <p class="settings-foot--phone">{fill('web.project.foot_phone', { machine: machine.name })}</p>
         </div>
       </div>
     </div>
-  );
-}
-
-/** A project's Git note of each Seal: off unless turned on here.
- * Turning it on asks once, showing what a note holds; off needs no dialog. */
-function GitNote({ project, on }: { project: string; on: boolean }) {
-  const [asking, setAsking] = useState(false);
-  const name = project.split('/').pop() ?? project;
-  const flip = () => (on ? void m.setSetting(project, 'project', ['export', 'git_note'], null) : setAsking(true));
-  const turnOn = () => {
-    setAsking(false);
-    void m.setSetting(project, 'project', ['export', 'git_note'], true);
-  };
-  return (
-    <>
-      <div class="fab7-group settings-group">{w('export.section')}</div>
-      <label for="project-git-note" class="settings-row">
-        <span class="settings-text">
-          <span>{w('export.git_note')}</span>
-          <span class="settings-sub">{w('export.git_note_what')}</span>
-        </span>
-        <span class="switch">
-          <input id="project-git-note" type="checkbox" checked={on} onChange={flip} class="switch-input" />
-          <span class="switch-track" aria-hidden="true"><span class="switch-knob" /></span>
-        </span>
-      </label>
-      <p class="settings-sub export-foot">{w('export.foot')}</p>
-      {asking && (
-        <div class="pending-bar export-bar" role="dialog" aria-label={w('dialog.export.title')}>
-          <div class="pending-head"><span class="pending-what">{w('dialog.export.title')}</span></div>
-          <span class="pending-why">{fill('dialog.export.why', { project: name })}</span>
-          <pre class="pending-text">{w('dialog.export.sample')}</pre>
-          <div class="pending-acts">
-            <span class="spacer" />
-            <button type="button" class="tree-act" onClick={() => setAsking(false)}>{w('act.cancel')}</button>
-            <button type="button" class="tree-act tree-act--go" onClick={turnOn}>{w('dialog.export.go')}</button>
-          </div>
-        </div>
-      )}
-    </>
   );
 }

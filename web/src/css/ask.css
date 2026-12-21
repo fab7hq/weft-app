@@ -206,8 +206,18 @@
   .seal-key { width: 72px; flex: none; }
 }
 
-/* Turning a project's Git note on: its one dialog, at the foot of the page. */
-.export-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; }
+/* One tick on a Seal, for that Seal only; and the line of a note that was not added. */
+.tick { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 20px; cursor: pointer; }
+.tick input { appearance: none; flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin: 1px 0 0; box-sizing: border-box; border: 1px solid var(--fab7-line-hover); border-radius: var(--weft-radius-control); background: var(--fab7-surface); }
+.tick input:checked { background: var(--fab7-button); border-color: var(--fab7-accent); }
+.tick input:checked::before { content: '✓'; font-size: 12px; line-height: 1; color: var(--fab7-canvas); }
+.tick-on { color: var(--fab7-faint); }
+.held.held--note { padding-inline: 20px; border-top: 0; border-bottom: 1px solid var(--fab7-line); }
+@media (max-width: 767px) {
+  .seal-key--git { display: none; }
+  .tick { padding: 10px 0; }
+  .tick-on { display: block; font-size: 13px; color: var(--fab7-muted); }
+}
 
 /* Undo: the commits from where the work started, newest first, in a
    list that scrolls; the label above it on a phone, beside it on a desktop. */

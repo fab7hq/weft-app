@@ -167,6 +167,33 @@ test('an Eval that asked nothing keeps the Seal to one decision', async ({ begin
   expect(acts(a)[0].draft).toBeUndefined();
 });
 
+test('a Git note is asked for with a tick, on the commit named; one not added is said once, and not tried again', async ({ begin }, info) => {
+  const git = { commit: '3f2a91c0d4', repo: 'weft' };
+  const a = await begin(base((s) => {
+    s.reads.questions = { evl_1: QUESTIONS };
+    s.reads.commits = { evl_1: git };
+    s.sessions[CLAUDE].session.eval = { is: 'found', eval: 'evl_1', found: FOUND };
+  }));
+  a.machine.onAct = (m) => [{ type: 'ok', req: m.req, pending: null, note: { ...git, failed: 'fatal: File exists.' } }];
+  const seal = await toSeal(a);
+  for (const answer of ['Not wanted', 'Not sure']) {
+    await seal.getByRole('radio', { name: answer }).click();
+    await seal.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+  const tick = seal.getByRole('checkbox', { name: 'Add Git note for this Seal to 3f2a91c in weft' });
+  await expect(tick).not.toBeChecked();
+  await tick.check();
+  await a.page.screenshot({ path: info.outputPath('tick.png') });
+  await seal.getByRole('button', { name: 'Seal', exact: true }).click();
+  await expect.poll(() => acts(a).map((m) => m.draft)).toEqual([expect.objectContaining({ git_note: true })]);
+  const line = a.page.getByRole('alert').filter({ hasText: 'The Git note was not added to 3f2a91c in weft.' });
+  await expect(line).toContainText('fatal: File exists. Your Seal is recorded.');
+  await a.page.screenshot({ path: info.outputPath('failed.png') });
+  await line.getByRole('button', { name: 'Close' }).click();
+  await expect(line).toHaveCount(0);
+  expect(acts(a)).toHaveLength(1);
+});
+
 test('a long answer stays beside its question, never over it', async ({ begin }) => {
   const long = 'The initial critique listing each concept’s flaws and suggested scope cuts needed to be saved as a permanent document in the project.';
   const a = await begin(sealing([{ ...QUESTIONS[1], readings: ['Short.', long] }]));

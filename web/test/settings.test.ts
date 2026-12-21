@@ -1,6 +1,6 @@
 // A machine's switches, as its settings say them.
 import { describe, expect, it } from 'vitest';
-import { KEEP_DAYS, KEEP_KEY, KEYS, digitsOnly, gitNoteOn, keepDays, keepValue, machineName, machineSwitch, type Settings } from '../src/settings';
+import { KEEP_DAYS, KEEP_KEY, KEYS, digitsOnly, keepDays, keepValue, machineName, machineSwitch, type Settings } from '../src/settings';
 
 const said = (machine: Record<string, unknown>): Settings => ({ machine, project: null, effective: {} });
 
@@ -113,16 +113,6 @@ describe('what judges must not do', () => {
     expect(withDeny(undefined, '+', 'Push.')).toEqual(['Push.']);
     expect(withDeny(['Push.', 'Delete.'], 0, null)).toEqual(['Delete.']);
     expect(withDeny(['Push.'], 0, null)).toEqual([]);
-  });
-});
-
-describe('a project\'s Git note', () => {
-  it('is on only where the project turned it on', () => {
-    const project = (p: Record<string, unknown> | null): Settings => ({ machine: { export: { git_note: true } }, project: p, effective: {} });
-    expect(gitNoteOn(undefined)).toBe(false);
-    expect(gitNoteOn(project(null))).toBe(false);
-    expect(gitNoteOn(project({ export: { git_note: true } }))).toBe(true);
-    expect(gitNoteOn(project({ export: { git_note: false } }))).toBe(false);
   });
 });
 

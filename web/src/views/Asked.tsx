@@ -30,8 +30,9 @@ export async function resume(machine: string, project: string, harness: string, 
 
 /** An act; the pending it staged is shown when the machine answers. With
  * `shows`, the bar says it works until then. Why it was not done stays said
- * where the act was until the person acts again: null once it was done. */
-export async function act(message: Record<string, unknown>, shows?: Omit<Working, 'since'>): Promise<string | null> {
+ * where the act was until the person acts again: null once it was done, and
+ * then `done` has the machine's answer. */
+export async function act(message: Record<string, unknown>, shows?: Omit<Working, 'since'>, done?: (answer: Record<string, unknown>) => void): Promise<string | null> {
   if (acting.value || working.value) return null;
   acting.value = String(message.act);
   failed.value = null;
@@ -39,8 +40,9 @@ export async function act(message: Record<string, unknown>, shows?: Omit<Working
   const answer = shows ? await during(shows, ask, () => true) : await ask();
   batch(() => {
     acting.value = null;
-    if (answer?.type === 'ok' && answer.pending) shown.value = String(answer.pending);
-    else if (answer?.type !== 'ok') failed.value = answer ? String(answer.message ?? answer.code) : w('web.why.not_connected');
+    if (answer?.type !== 'ok') return void (failed.value = answer ? String(answer.message ?? answer.code) : w('web.why.not_connected'));
+    if (answer.pending) shown.value = String(answer.pending);
+    done?.(answer);
   });
   return failed.value;
 }

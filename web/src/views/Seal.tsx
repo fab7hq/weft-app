@@ -6,10 +6,11 @@
 // others, an optional reason. Picking sends nothing; Seal records it all at
 // once, and nothing is sent to an agent.
 import { signal } from '@preact/signals';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import * as m from '../machine';
 import * as A from '../answering';
-import { DISPOSITIONS, decidedAt, questionsRead, reasonsFor, sealMessage, type Disposition } from '../seal';
+import { DISPOSITIONS, type NoteOn, decidedAt, noteFailed, noteNotAdded, noteOn, questionsRead, reasonsFor, sealMessage, type Disposition } from '../seal';
 import { fill, w } from '../words';
 import { act } from './Asked';
 import { Sign } from './Icon';
@@ -44,6 +45,9 @@ export function SealDialog({ wide }: { wide: boolean }) {
   const [disposition, setDisposition] = useState<Disposition>('accepted');
   const [reason, setReason] = useState<string | null>(null);
   const [questions, setQuestions] = useState<Questions>('reading');
+  // The commit a Git note of this Seal can go on, and whether one is asked for.
+  const [note, setNote] = useState<NoteOn | null>(null);
+  const [noted, setNoted] = useState(false);
   // Try again reads the questions again.
   const [tries, setTries] = useState(0);
   // The own-words field, whether it is open, and since when the question shown is shown.
@@ -55,6 +59,8 @@ export function SealDialog({ wide }: { wide: boolean }) {
     setDisposition('accepted');
     setReason(null);
     setQuestions('reading');
+    setNote(null);
+    setNoted(false);
     setWords('');
   };
   useLayoutEffect(() => {
@@ -85,7 +91,9 @@ export function SealDialog({ wide }: { wide: boolean }) {
       if (gone || sealing.value !== on) return;
       // A read that failed says why, and is never taken for no questions.
       if (answer?.type === 'error' && answer.lost !== true) return setQuestions({ failed: fill('wait.could_not_read', { why: String(answer.message ?? answer.code) }) });
-      const read = answer?.type === 'ok' ? (answer.questions as { questions?: A.Question[] } | undefined)?.questions : undefined;
+      const said = answer?.type === 'ok' ? answer.questions : undefined;
+      setNote(noteOn(said));
+      const read = (said as { questions?: A.Question[] } | undefined)?.questions;
       if (read?.length) show(A.start(read));
       else setQuestions(null);
     });
@@ -100,13 +108,17 @@ export function SealDialog({ wide }: { wide: boolean }) {
     if (questions === 'reading' || (questions && !answers)) return;
     close();
     // Sealing… in the bar's place until the machine answers; why not, there, after.
-    await act(sealMessage(on.project, on.eval, disposition, reason, answers), { words: w('wait.sealing'), about: `${on.title} · ${w(`seal.d.${disposition}`)}` });
+    await act(sealMessage(on.project, on.eval, disposition, reason, answers, noted), { words: w('wait.sealing'), about: `${on.title} · ${w(`seal.d.${disposition}`)}` }, (a) => {
+      const not = noteFailed(a.note);
+      noteNotAdded.value = not && { eval: on.eval, ...not };
+    });
     decidedAt.value = Date.now();
   };
   const pick = (d: Disposition) => {
     setDisposition(d);
     setReason(null);
   };
+  const tick = note && <NoteTick on={note} ticked={noted} set={setNoted} />;
   const work = on.title;
   const agent = on.agent ?? w('dialog.seal.agent');
   const leave = <Sign icon="close" class="icon-act bare" label={w('act.close')} onClick={close} />;
@@ -162,7 +174,7 @@ export function SealDialog({ wide }: { wide: boolean }) {
           {on.scope && <p class="seal-scope">{on.scope}</p>}
           {q
             ? <Asking a={questions} q={q} words={words} setWords={setWords} open={open} setOpen={setOpen} show={show} setQuestions={setQuestions} shownAt={shownAt.current} />
-            : <Review a={questions} show={show} disposition={disposition} reason={reason} pick={pick} setReason={setReason} agent={agent} seal={() => void seal()} />}
+            : <Review a={questions} show={show} disposition={disposition} reason={reason} pick={pick} setReason={setReason} agent={agent} tick={tick} seal={() => void seal()} />}
         </div>
       </div>
     );
@@ -188,11 +200,22 @@ export function SealDialog({ wide }: { wide: boolean }) {
           <span class="seal-optional seal-optional--after">{w('dialog.seal.optional')}</span>
         </div>
       )}
+      {tick && <div class="seal-kv"><span class="ask-eyebrow seal-key--git">{w('seal.q.git')}</span>{tick}</div>}
       <div class="pending-acts">
         <span class="pending-why seal-records">{records}</span>
         <button type="button" class="tree-act tree-act--go" onClick={() => void seal()}>{w('act.seal')}</button>
       </div>
     </div>
+  );
+}
+
+/** The tick for a Git note of this Seal, and the commit it would go on. */
+function NoteTick({ on, ticked, set }: { on: NoteOn; ticked: boolean; set: (on: boolean) => void }) {
+  return (
+    <label class="tick">
+      <input type="checkbox" checked={ticked} onChange={(e) => set(e.currentTarget.checked)} />
+      <span>{w('seal.note')} <span class="tick-on">{fill('seal.note_on', on)}</span></span>
+    </label>
   );
 }
 
@@ -305,9 +328,9 @@ function Asking({ a, q, words, setWords, open, setOpen, show, setQuestions, show
 }
 
 /** Every answer, each with Change; the decision and its reason; Back and Seal. */
-function Review({ a, show, disposition, reason, pick, setReason, agent, seal }: {
+function Review({ a, show, disposition, reason, pick, setReason, agent, tick, seal }: {
   a: A.Answering; show: (a: A.Answering) => void; disposition: Disposition; reason: string | null;
-  pick: (d: Disposition) => void; setReason: (r: string | null) => void; agent: string; seal: () => void;
+  pick: (d: Disposition) => void; setReason: (r: string | null) => void; agent: string; tick: ComponentChildren; seal: () => void;
 }) {
   const back = A.back(a);
   return (
@@ -344,6 +367,7 @@ function Review({ a, show, disposition, reason, pick, setReason, agent, seal }: 
           <span class="seal-optional seal-optional--after">{w('dialog.seal.optional')}</span>
         </div>
       )}
+      {tick && <div class="seal-decide"><span class="seal-key seal-key--git">{w('seal.q.git')}</span>{tick}</div>}
       <div class="seal-acts seal-acts--review">
         <button type="button" class="seal-quiet seal-back" data-waits={!back || undefined} onClick={() => back && show(back)}>{w('seal.q.back')}</button>
         <span class="spacer" />

@@ -131,7 +131,7 @@
   .what-stops .spacer { display: none; }
 }
 .settings-pick { position: relative; display: inline-flex; min-width: 0; max-width: 60%; }
-.settings-pick .settings-select { max-width: 100%; padding-right: 16px; border: 0; background: none; color: var(--fab7-muted); appearance: none; text-align: right; text-align-last: right; }
+.settings-pick .settings-select { max-width: 100%; padding-right: 16px; border: 0; background: none; color: var(--fab7-muted); appearance: none; text-align: right; text-align-last: right; text-overflow: ellipsis; }
 .settings-pick::after { content: "›"; position: absolute; right: 0; top: 50%; transform: translateY(-50%); color: var(--fab7-muted); pointer-events: none; }
 .settings-session { white-space: nowrap; }
 /* How hard they look: one choice for all three judges, and what it changes there. */
@@ -141,6 +141,7 @@
   .settings-pick { max-width: 55%; }
   .set-offline { margin: 10px 0 0; }
   .settings-readers-own .settings-input, .settings-readers-own .settings-pick { flex: none; width: 150px; }
+  .settings-readers-own > :first-child { width: 190px; }
   .settings-readers-own .settings-pick .settings-select { width: 100%; }
   .settings-pick .settings-select { padding: 7px 26px 7px 10px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-text); text-align: left; text-align-last: left; }
   .settings-pick::after { content: "▾"; right: 10px; font-size: 9px; }

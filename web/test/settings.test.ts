@@ -15,24 +15,22 @@ describe('the machine\'s name', () => {
 });
 
 describe('a machine switch', () => {
-  it('is Turbo and Start at login off, and Notifications on, until set', () => {
+  it('is Start at login off, and Notify me on, until set', () => {
     for (const s of [undefined, said({})]) {
-      expect(machineSwitch(s, 'turbo')).toBe(false);
       expect(machineSwitch(s, 'login')).toBe(false);
       expect(machineSwitch(s, 'notify')).toBe(true);
     }
   });
 
   it('is what the machine says once it says it', () => {
-    const s = said({ turbo: true, notify: false, service: { start_at_login: true } });
-    expect(machineSwitch(s, 'turbo')).toBe(true);
+    const s = said({ notify: false, service: { start_at_login: true } });
     expect(machineSwitch(s, 'login')).toBe(true);
     expect(machineSwitch(s, 'notify')).toBe(false);
   });
 
   it('is kept where the desktop keeps it', () => {
     expect(KEYS.login).toEqual(['service', 'start_at_login']);
-    expect(KEYS.turbo).toEqual(['turbo']);
+    expect(KEYS.notify).toEqual(['notify']);
   });
 });
 

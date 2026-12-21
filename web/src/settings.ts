@@ -5,20 +5,18 @@
 export interface Settings {
   machine: Record<string, unknown>;
   effective: Record<string, unknown>;
+  /** The tables projects still hold of their own, and what changes for each
+   * as they stop. */
+  retired?: unknown[];
+  what_stops?: { name: string; said: string }[];
 }
 
-/** A machine switch: Turbo and Start at login are off until turned on;
- * Notifications are on until turned off. */
-export function machineSwitch(s: Settings | null, which: 'turbo' | 'login' | 'notify'): boolean {
+/** A machine switch: Start at login is off until turned on, Notify me on
+ * until turned off. */
+export function machineSwitch(s: Settings | null, which: 'login' | 'notify'): boolean {
   const m = s?.machine ?? {};
-  switch (which) {
-    case 'turbo':
-      return m.turbo === true;
-    case 'login':
-      return (m.service as { start_at_login?: unknown } | undefined)?.start_at_login === true;
-    case 'notify':
-      return m.notify !== false;
-  }
+  if (which === 'notify') return m.notify !== false;
+  return (m.service as { start_at_login?: unknown } | undefined)?.start_at_login === true;
 }
 
 /** What the machine is called: the name its settings say, set or the system's own, else what the
@@ -61,8 +59,7 @@ export function keepValue(text: string): number | null | undefined {
 export const digitsOnly = (text: string): string => text.replace(/\D/g, '');
 
 /** Where each switch is kept in the machine's settings. */
-export const KEYS: Record<'turbo' | 'login' | 'notify', string[]> = {
-  turbo: ['turbo'],
+export const KEYS: Record<'login' | 'notify', string[]> = {
   login: ['service', 'start_at_login'],
   notify: ['notify'],
 };

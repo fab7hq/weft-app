@@ -1,7 +1,7 @@
-// History in the list's place: a project's ended sessions, each Eval with
-// what was decided on it, and the work recorded before 0.9, which is only
-// read. Beside it, or over it on a phone, what a row opens: a session's
-// conversation with Resume, an Eval, or the record of earlier work.
+// History in the list's place: a project's ended sessions, and its Evals
+// with how each came out. Beside it, or over it on a phone, what a row opens:
+// a session's conversation with Resume, an Eval, or the record of one an
+// earlier Weft made, which is only read.
 import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import type { Machine } from '../api';
@@ -74,7 +74,7 @@ export function HistoryList({ machine, project, wide }: { machine: Machine; proj
   const p = projectOf(project);
   // Read again as a session's Eval, or the decision on it, moves on.
   const moved = Object.values(m.sessions.value).map((t) => [t.session.eval, t.evals.length]);
-  const read = useRead<{ reviewed: Past[]; before: Past[] }>({ project }, 'past', [JSON.stringify(moved), p?.agents.ended]);
+  const read = useRead<{ evals: Past[] }>({ project }, 'past', [JSON.stringify(moved), p?.agents.ended]);
   useEffect(() => {
     if (!q) return void (l.of && set({ of: '', rows: [], total: null, next: null, failed: null }));
     if (l.of === q) return;
@@ -84,15 +84,15 @@ export function HistoryList({ machine, project, wide }: { machine: Machine; proj
   const v = here();
   const at = v?.name === 'past_session' ? v.session : v?.name === 'eval' ? v.eval : v?.name === 'work' ? v.unit : null;
   const earlier = p?.agents.earlier ?? 0;
-  const past = read.got ?? { reviewed: [], before: [] };
+  const past = read.got?.evals ?? [];
   const own = endedIn(carried(project), q);
   const pages = l.of === q ? l.rows : [];
   const ended = [...own, ...pages];
   const rest = left(pages.length, l.of === q && l.total !== null ? l.total : q ? 0 : earlier);
-  const [reviewed, before] = [foundIn(past.reviewed, q), foundIn(past.before, q)];
-  const total = carried(project).length + earlier + past.reviewed.length + past.before.length;
+  const evals = foundIn(past, q);
+  const total = carried(project).length + earlier + past.length;
   const reading = !read.got && !read.failed;
-  const any = ended.length > 0 || rest || l.asking || l.failed || reviewed.length > 0 || before.length > 0;
+  const any = ended.length > 0 || rest || l.asking || l.failed || evals.length > 0;
   const to = { machine: machine.id, project };
   const decided = (r: Past) => <>{r.decided}{r.found && <>{' · '}<span class={r.clean ? 'good' : 'needs'}>{r.found}</span></>}</>;
   return (
@@ -120,10 +120,8 @@ export function HistoryList({ machine, project, wide }: { machine: Machine; proj
             <span class="tree-name">{rest.more}</span><span class="tree-aside">{rest.shown}</span>
           </div>
         )}
-      {reviewed.length > 0 && <Section name={w('past.reviewed')} />}
-      {reviewed.map((r) => <Row key={r.id} title={r.title} by={r.by} at={r.at} said={decided(r)} on={wide && at === r.id} wide={wide} open={() => go({ name: 'eval', ...to, eval: r.id })} />)}
-      {before.length > 0 && <Section name={w('past.before')} />}
-      {before.map((r) => <Row key={r.id} title={r.title} by={r.by} at={r.at} said={decided(r)} on={wide && at === r.id} wide={wide} open={() => go({ name: 'work', ...to, unit: r.id })} />)}
+      {evals.length > 0 && <Section name={w('past.evals')} />}
+      {evals.map((r) => <Row key={r.id} title={r.title} by={r.by} at={r.at} said={decided(r)} on={wide && at === r.id} wide={wide} open={() => go(r.earlier ? { name: 'work', ...to, unit: r.id } : { name: 'eval', ...to, eval: r.id })} />)}
       {reading && <div class="tree-row"><Coming lines={[70]} /></div>}
       {read.failed && <ReadFailed text={fill('wait.could_not_read', { why: read.failed })} again={read.again} />}
       {!any && !reading && !read.failed && <p class="tree-next">{q ? fill('past.none', { q }) : w('past.empty')}</p>}
@@ -164,7 +162,7 @@ type Was =
   | { step: 'not_sealed' };
 interface Work { unit: string; title: string; harness: string; status: m.Status; aside: string; steps: Was[] }
 
-/** Work from before 0.9, read only: what was asked, found and decided, in order. */
+/** Work an earlier Weft had read: what was asked, found and decided, in order. */
 export function PastWork({ machine, project, unit, wide }: { machine: Machine; project: string; unit: string; wide: boolean }) {
   const r = useRead<Work>({ project, unit }, 'work');
   const d = r.failed ? null : r.got;
@@ -186,13 +184,13 @@ export function PastWork({ machine, project, unit, wide }: { machine: Machine; p
   };
   return (
     <Page title={d.title} status={!wide && d.status.state === 'sealed' ? decision(d.status.decision) : statusWord(d.status)} tone={statusTone(d.status)} aside={d.aside} from={from} wide={wide}>
-      <span class="detail-label unit-label">{w('unit.workflow')}</span>
+      <p class="set-save set-save--no unit-earlier" role="note"><span aria-hidden="true">■</span><span>{w('unit.earlier')}</span></p>
       <div class="workflow">{d.steps.map(step)}</div>
     </Page>
   );
 }
 
-/** An Ask from before 0.9: its words, and the session it was asked in. */
+/** An Ask of earlier work: its words, and the session it was asked in. */
 export function PastAsk({ machine, project, unit, wide }: { machine: Machine; project: string; unit: string; wide: boolean }) {
   const r = useRead<{ title: string; harness: string; ask: { aside: string; lines: string[] }; session: Ended | null }>({ unit }, 'detail');
   const d = r.failed ? null : r.got;
@@ -209,7 +207,7 @@ export function PastAsk({ machine, project, unit, wide }: { machine: Machine; pr
 
 interface Sealed { seal: string; decision: string; at: number | null; eval: { eval: string; n: number; report: m.Report | null } | null; asks: { unit: string; title: string; harness: string }[]; next: string | null; total: number }
 
-/** A Seal from before 0.9: the decision, the Eval and the Asks it covered, and whether its receipt still holds. */
+/** A Seal of earlier work: the decision, the Eval and the Asks it covered, and whether its receipt still holds. */
 export function PastSeal({ machine, project, seal, wide }: { machine: Machine; project: string; seal: string; wide: boolean }) {
   const r = useRead<Sealed>({ project, seal }, 'seal');
   // RingFrame checks the receipt against the work as it is now, which takes a while: nothing else waits for it.

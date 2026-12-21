@@ -234,6 +234,38 @@ const SCREENS: Record<string, Screen> = {
     await expect(at.page.locator('.workflow')).toBeVisible();
   } },
   'settings-agent-apps': { run: (at) => settings(at, /^Agent apps/) },
+  'settings-unsaved': { run: async (at) => {
+    at.machine.settings = { machine: {}, effective: { name: 'studio', keep_days: 7 } };
+    const setting = at.machine.setting.bind(at.machine);
+    at.machine.setting = (m) => (m.type === 'set' ? { type: 'ok', req: -1 } : setting(m));
+    await settings(at, /^General/);
+    await at.page.locator('#machine-keep').selectOption({ label: 'A month' });
+    await expect.poll(() => at.machine.of('set')).toHaveLength(1);
+    at.machine.down = true;
+    at.machine.drop();
+    await expect(at.page.locator('.set-offline')).toBeVisible();
+  } },
+  'settings-review': { run: async (at) => {
+    at.machine.settings = { machine: {}, effective: { name: 'studio' }, retired: [{}], what_stops: [{ name: 'Codex reads for weft', said: 'The agent’s own app reads it' }, { name: 'docs asks for Git notes', said: 'No Git note is added on its own' }] };
+    await open(at);
+    await button(at, 'Menu').click();
+    if (at.wide) await at.page.getByRole('menu').getByRole('button', { name: 'Settings…' }).click();
+    await expect(at.page.getByRole('dialog')).toBeVisible();
+  } },
+  settings: { only: 'phone', run: async (at) => {
+    await open(at);
+    await button(at, 'Menu').click();
+  } },
+  'eval-skip': { sample: claudeIs({}, {}, (s) => {
+    Object.assign(s.reads.reviews[CLAUDE_UNIT].review, { to_read: { files: 217, not_read: 0 }, skip: [
+      { kind: 'untracked_bulk', path: 'output/', files: 212, bytes: 0, kinds_of_files: [], fix: { file: '.gitignore', line: '/output/' } },
+      { kind: 'large_text', path: 'tests/orders.json', files: 1, bytes: 1_200_000, kinds_of_files: [], fix: { file: '.gitattributes', line: 'tests/orders.json linguist-generated=true' } },
+    ] });
+  }), run: async (at) => {
+    await agent(at);
+    await at.page.locator('.evline').getByRole('button', { name: 'Eval', exact: true }).click();
+    await expect(at.page.locator('.skip-row')).toHaveCount(2);
+  } },
   reconnecting: { run: async (at) => {
     await agent(at);
     await field(at).fill('Now show it on the account page');

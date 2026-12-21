@@ -8,7 +8,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer, type Server } from 'node:https';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { Told } from '../web/src/session';
-import type { Finding } from '../web/src/skip';
 
 // A test-only certificate: a machine is reached over wss:// as through its
 // tunnel, and WebKit refuses ws:// from an https:// page. Playwright ignores
@@ -93,7 +92,7 @@ export interface Start {
   review?: string | null;
 }
 
-/** An Ask from before 0.9. */
+/** An Ask of earlier work. */
 export interface Ask {
   unit: string;
   title: string;
@@ -149,7 +148,7 @@ export interface Reviewed { unit: string | null; agent: string | null; works: bo
 
 /** What the machine answers each read with, by its id; the fake pages the lists, 50 at a time. */
 export interface Reads {
-  /** Work from before 0.9, by its first Ask; its Asks, by id. */
+  /** Work an earlier Weft had read, by its first Ask; its Asks, by id. */
   units: Record<string, UnitDetail>;
   details: Record<string, Detail>;
   /** By Eval. */
@@ -157,8 +156,8 @@ export interface Reads {
   seals: Record<string, SealDetail>;
   /** By project, newest first: the ended sessions past the tree's. */
   earlier: Record<string, Earlier[]>;
-  /** By project: each Eval with what was decided, and the work from before 0.9. */
-  past: Record<string, { reviewed: Past[]; before: Past[] }>;
+  /** By project: each Eval with how it came out. */
+  past: Record<string, { evals: Past[] }>;
   /** By unit, or by agent. */
   reviews: Record<string, Reviewed>;
   /** The questions an Eval left for its Seal, by the Eval. */
@@ -227,9 +226,7 @@ export class FakeMachine {
   onText: ((m: Record<string, unknown>) => Record<string, unknown>) | null = null;
   /** How a `start` is answered; else `ok` with a new agent. */
   onStart: ((m: Record<string, unknown>) => Record<string, unknown>[]) | null = null;
-  /** Each project's files an Eval should skip, said after a welcome. */
-  skip: Record<string, Finding[]> = {};
-  /** How a `skip_check` or a `skip_add` is answered; else `ok` with the project's findings. */
+  /** How a `skip_add` is answered; else plain `ok`. */
   onSkip: ((m: Record<string, unknown>) => Record<string, unknown>[]) | null = null;
   /** Each project's teams, as weftd's view of each (`weave.state`), said after a welcome with its templates. */
   weaves: Record<string, Record<string, unknown>[]> = {};
@@ -237,8 +234,6 @@ export class FakeMachine {
   templates: Record<string, string[]> = {};
   /** How a team's verb (`weave`) is answered; else `ok` with an empty answer. */
   onWeave: ((m: Record<string, unknown>) => Record<string, unknown>[]) | null = null;
-  /** The person's decisions, by project, as `decisions` answers them; a project with none set is not answered. */
-  decisions: Record<string, unknown> = {};
   /** Answer `pair` with `asking`, then `paired` at once. */
   allowAtOnce = true;
   /** Each agent's conversation, by its id; an agent with none cannot be read. */
@@ -289,7 +284,6 @@ export class FakeMachine {
             return;
           }
           ws.send(JSON.stringify(this.welcome()));
-          for (const [project, findings] of Object.entries(this.skip)) ws.send(JSON.stringify({ type: 'skip', project, findings }));
           for (const project of new Set([...Object.keys(this.weaves), ...Object.keys(this.templates)])) {
             ws.send(JSON.stringify({ type: 'weaves', project, weaves: this.weaves[project] ?? [], templates: this.templates[project] ?? [] }));
           }
@@ -307,15 +301,13 @@ export class FakeMachine {
           for (const o of this.onSession ? this.onSession(m) : [{ type: 'ok', req: m.req, answer: {} }]) ws.send(JSON.stringify(o));
         } else if (m.type === 'eval') {
           for (const o of this.onEval ? this.onEval(m) : [{ type: 'ok', req: m.req, answer: { eval: 'evl_new' } }]) ws.send(JSON.stringify(o));
-        } else if (m.type === 'settings' || m.type === 'set') {
+        } else if (['settings', 'set', 'retire'].includes(m.type)) {
           ws.send(JSON.stringify(this.setting(m)));
-        } else if (m.type === 'skip_check' || m.type === 'skip_add') {
-          const out = this.onSkip ? this.onSkip(m) : [{ type: 'ok', req: m.req, findings: this.skip[String(m.project)] ?? [] }];
+        } else if (m.type === 'skip_add') {
+          const out = this.onSkip ? this.onSkip(m) : [{ type: 'ok', req: m.req, findings: [] }];
           for (const o of out) ws.send(JSON.stringify(o));
         } else if (m.type === 'weave') {
           for (const o of this.onWeave ? this.onWeave(m) : [{ type: 'ok', req: m.req, answer: {} }]) ws.send(JSON.stringify(o));
-        } else if (m.type === 'decisions' && this.decisions[String(m.project)]) {
-          ws.send(JSON.stringify({ type: 'ok', req: m.req, decisions: this.decisions[String(m.project)] }));
         } else if (m.type === 'follow') {
           const all = [m, ...(Array.isArray(m.also) ? m.also : [])].filter((f): f is { agent: string; after?: string } => typeof f.agent === 'string');
           this.following.set(ws, new Set(all.map((f) => f.agent)));
@@ -347,7 +339,6 @@ export class FakeMachine {
   /** The machine's own settings, as the cards draw them. */
   settings: Record<string, unknown> = {
     machine: {
-      turbo: true,
       routing: { eval: 'claude' },
       eval: { debate: { harness: 'codex', reduce: { model: 'gpt-6-luna' } } },
       ringframe: { deltas: {
@@ -373,7 +364,7 @@ export class FakeMachine {
   /** RingFrame's own list of what an Eval's readers never do; null when it cannot be read. */
   never: string[] | null = ['Push to any remote.'];
 
-  /** What `settings` reads and `set` changes: the settings, RingFrame's rules, the agent apps. */
+  /** What `settings` reads, `set` changes and `retire` takes out: the settings, RingFrame's rules, the agent apps. */
   setting(m: Record<string, unknown>): Record<string, unknown> {
     const ok = (settings: unknown) => ({ type: 'ok', req: m.req, settings });
     if (m.what === 'rules') {
@@ -383,6 +374,7 @@ export class FakeMachine {
     if (m.what === 'harnesses') {
       return ok(this.apps);
     }
+    if (m.type === 'retire') this.settings = { ...this.settings, retired: [], what_stops: [] };
     return ok(this.settings);
   }
 
@@ -419,7 +411,7 @@ export class FakeMachine {
       case 'files':
         return ok('files', this.names.filter((f) => f.toLowerCase().includes(String(m.q ?? '').toLowerCase())).slice(0, 8));
       case 'past':
-        return ok('past', r.past[String(m.project)] ?? { reviewed: [], before: [] });
+        return ok('past', r.past[String(m.project)] ?? { evals: [] });
       case 'seal': {
         const s = r.seals[String(m.seal)];
         if (!s) return refused('no_seal');

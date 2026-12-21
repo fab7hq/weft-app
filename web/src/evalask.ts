@@ -3,6 +3,7 @@
 import { shortTime } from './bar';
 import type { AgentSession, Named } from './session';
 import { at, judgesIn } from './settings';
+import type { Finding } from './skip';
 import { fill, w } from './words';
 
 /** A unit's review, as the machine read it just now; `agent`, whose work it is: its app. */
@@ -19,22 +20,23 @@ export interface Review {
   unattributed: string[];
   gaps: string[];
   to_read: { files: number; not_read: number };
+  /** Files Git could be told to skip, with the line that does it. */
+  skip: Finding[];
   messages: number;
   decisions: number;
 }
 
 /** One row: its name, what stands out and the rest of its sentence. */
-export interface Row { name: string; strong: string; rest: string; faint?: string }
+export interface Row { name: string; strong: string; rest: string }
 
 const n = (key: string, count: number, more: Record<string, string> = {}) => fill(count === 1 ? `${key}_one` : key, { n: String(count), ...more });
-const files = (count: number) => (count === 1 ? w('count.file') : fill('count.n_files', { n: String(count) }));
+export const files = (count: number) => (count === 1 ? w('count.file') : fill('count.n_files', { n: count.toLocaleString('en-US') }));
 
 export function rowsOf(r: Review, unit: string, project: string, now: number, offset: number): Row[] {
   const since = r.start?.from === 'eval' ? 'dialog.eval.since_eval' : unit.startsWith('item:') ? 'dialog.eval.since_item' : 'dialog.eval.since_began';
   const until = r.cutoff ? shortTime(Date.parse(r.cutoff), now, offset) : '';
-  const skipped = r.to_read.not_read;
   return [
-    { name: w('dialog.eval.reads'), strong: files(r.to_read.files), rest: fill(since, { at: until }), ...(skipped > 0 && { faint: n('dialog.eval.skipped', skipped) }) },
+    { name: w('dialog.eval.reads'), strong: files(r.to_read.files), rest: fill(since, { at: until }) },
     {
       name: w('dialog.eval.against'),
       strong: r.messages ? n('dialog.eval.messages', r.messages) : w('dialog.eval.no_messages'),

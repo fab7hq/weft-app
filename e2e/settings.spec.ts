@@ -38,9 +38,9 @@ test('a phone\'s Settings lists the machine\'s sections, each with what it holds
   await settings(page, info);
   await expect(page.locator('.appbar h1')).toHaveText('Settings');
   await expect(page.getByRole('combobox', { name: 'Machines' })).toHaveValue(/.+/);
-  await expect(page.locator('.set-list .fab7-group')).toHaveText(['studio', 'You']);
+  await expect(page.locator('.set-list .fab7-group')).toHaveText(['You']);
   const rows = page.locator('.set-list-row');
-  await expect(rows).toHaveText([/^General/, /^EvalBalanced · /, /^Agent apps■ 2 need you/, /^Accountocto/]);
+  await expect(rows).toHaveText([/^General/, /^EvalBalanced›$/, /^Agent apps■ 2 need you/, /^Accountocto/]);
   // An agent starts from a project's +, not from here.
   await expect(page.getByRole('button', { name: 'Start an agent', exact: true })).toHaveCount(0);
   // A row opens its page, and Back comes back.
@@ -59,10 +59,8 @@ test('a new machine, no project open: Settings shows and changes the machine\'s 
   await page.goto('/');
   await expect(page.getByText('Open a project in Weft on your machine. It then shows here.')).toBeVisible();
   await settings(page, info, /^General/);
-  const turbo = page.locator('label.settings-row', { hasText: 'Turbo' });
-  await expect(turbo).toBeVisible();
-  await turbo.click();
-  await expect.poll(() => machine.of('set').at(-1)).toMatchObject({ scope: 'machine', key: ['turbo'] });
+  await page.locator('label.settings-row', { hasText: 'Start Weft at login' }).click();
+  await expect.poll(() => machine.of('set').at(-1)).toMatchObject({ scope: 'machine', key: ['service', 'start_at_login'], value: true });
   if (desktop(info)) await page.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name: /^Agent apps/ }).click();
   else {
     await page.getByRole('button', { name: '‹ Settings' }).click();
@@ -105,28 +103,67 @@ test('☰ at the top right opens the menu under it: the machines, Settings… an
   await machine.close();
 });
 
-test('Advanced settings shows each section\'s expert controls, marks every page, and is kept by the browser', async ({ page, context }, info) => {
+test('each reader\'s model and effort open in place, and close again', async ({ page, context }, info) => {
   const machine = await opened(page, context);
   await settings(page, info, /^Eval/);
-  const mark = page.locator('.set-mode');
-  await expect(mark).toHaveCount(0);
-  await expect(page.getByText('Each reader')).toHaveCount(0);
-  if (!desktop(info)) await page.getByRole('button', { name: '‹ Settings' }).click();
-  await page.getByLabel('Advanced settings').click({ force: true });
-  await expect(mark).toHaveText('ADVANCED');
-  await expect(page.locator('.appbar')).toHaveClass(/appbar--advanced/);
-  if (!desktop(info)) await page.locator('.set-list').getByRole('button', { name: /^Eval/ }).click();
-  await expect(page.locator('.rf-head')).toContainText(['How carefully it reads your work', 'Who reads it', 'Each readerADVANCED', 'While reading, Eval never']);
-  await expect(mark).toHaveText('ADVANCED');
-  // A reload starts at the machines; Settings is still advanced.
-  await page.reload();
-  await page.getByRole('button', { name: /studio/ }).click();
-  await settings(page, info);
-  await expect(mark).toHaveText('ADVANCED');
+  const each = page.getByRole('button', { name: 'Each reader’s model and effort' });
+  await expect(page.locator('.settings-readers')).toHaveCount(0);
+  await each.click();
+  await expect(each).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('.settings-readers')).toHaveCount(2);
+  const effort = page.locator('#machine-eval-debate-read-effort');
+  await effort.selectOption('low');
+  await expect.poll(() => machine.of('set').at(-1)).toMatchObject({ key: ['eval', 'debate', 'read', 'effort'], value: 'low' });
+  await each.click();
+  await expect(page.locator('.settings-readers')).toHaveCount(0);
   await machine.close();
 });
 
-test('General names the machine, the system’s name until changed; the section says it', async ({ page, context }, info) => {
+test('a change the connection dropped under says it may not be saved, is not sent again, and is read again', async ({ page, context }, info) => {
+  const machine = await opened(page, context);
+  machine.settings = { machine: {}, effective: { name: 'studio', keep_days: 7 } };
+  const setting = machine.setting.bind(machine);
+  machine.setting = (m) => (m.type === 'set' ? { type: 'ok', req: -1 } : setting(m));
+  await settings(page, info, /^General/);
+  const keep = page.getByRole('combobox', { name: /^Keep finished sessions/ });
+  await keep.selectOption({ label: 'A month' });
+  await expect.poll(() => machine.of('set')).toHaveLength(1);
+  machine.down = true;
+  machine.drop();
+  await expect(page.getByRole('alert').filter({ hasText: 'studio is not connected. You can change this again when it is.' })).toBeVisible();
+  await expect(page.locator('.settings-keep').getByRole('status')).toHaveText('A month may not be saved. It was A week.');
+  await expect(keep).toHaveValue('7');
+  await expect(keep).toBeDisabled();
+  machine.down = false;
+  await expect(page.locator('.set-save')).toHaveCount(0, { timeout: 15_000 });
+  await expect(keep).toBeEnabled();
+  expect(machine.of('set')).toHaveLength(1);
+  await machine.close();
+});
+
+test('what stops with projects\' own settings is read over Eval\'s alone; Proceed takes them out, Close does not', async ({ page, context }, info) => {
+  const machine = await opened(page, context);
+  const mine = machine.settings;
+  machine.settings = { ...mine, effective: { name: 'studio' }, retired: [{ table: 'projects.weft' }], what_stops: [{ name: 'weft', said: 'Codex read its Evals' }, { name: 'docs', said: 'It wrote Git notes' }] };
+  await settings(page, info);
+  const review = page.getByRole('dialog', { name: 'Your projects’ own settings stop' });
+  await expect(review).toContainText('Every project on studio uses the settings above');
+  await expect(review.locator('.move')).toHaveText(['weftCodex read its Evals', 'docsIt wrote Git notes']);
+  await expect(page.locator('.set-nav, .set-list')).toHaveCount(0);
+  await expect(page.getByText('Read by', { exact: true })).toBeVisible();
+  await review.getByRole('button', { name: 'Close' }).click();
+  await expect(review).toHaveCount(0);
+  expect(machine.of('retire')).toHaveLength(0);
+
+  await settings(page, info);
+  await review.getByRole('button', { name: 'Proceed' }).click();
+  await expect.poll(() => machine.of('retire')).toHaveLength(1);
+  await expect(review).toHaveCount(0);
+  await expect(page.locator(desktop(info) ? '.set-nav' : '.set-list')).toBeVisible();
+  await machine.close();
+});
+
+test('General names the machine, the system’s name until changed', async ({ page, context }, info) => {
   const machine = await opened(page, context);
   const system = 'Ada’s MacBook Pro';
   machine.settings = { ...machine.settings, effective: { name: system } };
@@ -142,14 +179,10 @@ test('General names the machine, the system’s name until changed; the section 
   await settings(page, info, /^General/);
   const field = page.getByRole('textbox', { name: /^Name/ });
   await expect(field).toHaveValue(system);
-  const title = page.locator('.settings .fab7-group').first();
-  await expect(title).toHaveText(system);
-  await expect(page.locator('.settings .fab7-group')).toHaveText([system, 'Agents']);
-  await expect(page.locator('.settings-row .settings-text > span:first-child')).toContainText(['Name', 'Start Weft at login', 'Notify me', 'Keep finished sessions', '⚡ Turbo']);
+  await expect(page.locator('.settings-row .settings-text > span:first-child')).toHaveText(['Name', 'Start Weft at login', 'Notify me', 'Keep finished sessions']);
 
   await field.fill('  Studio  ');
   await field.press('Enter');
-  await expect(title).toHaveText('Studio');
   await expect(field).toHaveValue('Studio');
   expect(sets).toEqual(['Studio']);
   // Emptied, it is the system's own name again: the machine forgets it.
@@ -237,7 +270,6 @@ test('what the machine says while a field is typed in neither replaces what is t
     machine.send({ type: 'ok', req, settings: machine.settings });
   };
   await settings(page, info, /^General/);
-  const title = page.locator('.settings .fab7-group').first();
   const name = page.getByRole('textbox', { name: /^Name/ });
   const days = page.getByRole('textbox', { name: 'days' });
   await expect(name).toHaveValue(system);
@@ -256,7 +288,8 @@ test('what the machine says while a field is typed in neither replaces what is t
     answer(said(first));
     machine.settings = told({ name: 'Elsewhere', keep_days: 99 });
     machine.send({ type: 'settings', settings: machine.settings });
-    await expect(title).toHaveText('Elsewhere');
+    const [other, told_] = key === '["name"]' ? [days, '99'] : [name, 'Elsewhere'];
+    await expect(other).toHaveValue(told_);
     await expect(field).toHaveValue(second);
     // Left, what was typed is sent, and once answered the field says it.
     await field.press('Enter');
@@ -276,7 +309,7 @@ test('a change on its way when another machine is opened is not sent there, and 
   const [studio, lab] = [await FakeMachine.start(), await FakeMachine.start()];
   for (const [machine, name] of [[studio, 'Studio'], [lab, 'Lab']] as const) {
     Object.assign(machine, agree(sample()));
-    machine.settings = { machine: { turbo: false }, effective: { name, keep_days: 7 } };
+    machine.settings = { machine: {}, effective: { name, keep_days: 7 } };
   }
   // The studio never answers the change.
   const setting = studio.setting.bind(studio);
@@ -302,7 +335,7 @@ test('a change on its way when another machine is opened is not sent there, and 
   await lab.close();
 });
 
-test('Eval is how carefully it reads, who reads it and what it never does; a line is removed on the machine', async ({ page, context }, info) => {
+test('Eval is who reads it, how carefully and what it never does; a line is removed on the machine', async ({ page, context }, info) => {
   const machine = await opened(page, context);
   await settings(page, info, /^Eval/);
   const care = page.getByRole('radiogroup', { name: 'How carefully it reads your work' });

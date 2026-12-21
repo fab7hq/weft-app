@@ -1,15 +1,15 @@
-// Files an Eval should skip: each finding as a project's settings say it, its
+// Files an Eval may not need to read: each finding as its dialog says it, its
 // line's button, and what an Eval counted and did not read.
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { findingWhat, fixLabel, inSettings, lineWords, megabytes, notRead, type Finding } from '../src/skip';
+import { findingWhat, fixLabel, lineWords, megabytes, notRead, type Finding } from '../src/skip';
 import { use } from '../src/words';
 
 const words: Record<string, string> = JSON.parse(readFileSync('web/public/words.json', 'utf8'));
 
 beforeEach(() => use(words));
 
-const finding = (f: Partial<Finding> & Pick<Finding, 'kind' | 'path'>): Finding => ({ files: 0, bytes: 0, commits: 0, kinds_of_files: [], fix: null, ...f });
+const finding = (f: Partial<Finding> & Pick<Finding, 'kind' | 'path'>): Finding => ({ files: 0, bytes: 0, kinds_of_files: [], fix: null, ...f });
 
 /** What the check found in fab7. */
 const OUTPUT = finding({ kind: 'untracked_bulk', path: 'output/', files: 329, kinds_of_files: [['png', 300], ['json', 29]], fix: { file: '.gitignore', line: '/output/' } });
@@ -17,7 +17,6 @@ const EVIDENCE = finding({ kind: 'data_bulk', path: 'research/papers/to-err-is-a
 const MEDIA = finding({ kind: 'committed_media', path: 'marketing/weft/assets/final/', files: 24, kinds_of_files: [['png', 20], ['mp4', 4]], fix: { file: '.gitattributes', line: 'marketing/weft/assets/final/** linguist-generated=true' } });
 const DIST = finding({ kind: 'committed_build', path: 'web/dist/', files: 41, fix: { file: '.gitattributes', line: 'web/dist/** linguist-generated=true' } });
 const DUMP = finding({ kind: 'large_text', path: 'data/dump.sql', files: 1, bytes: 48_200_000, fix: { file: '.gitattributes', line: 'data/dump.sql linguist-generated=true' } });
-const HOMEPAGE = finding({ kind: 'sub_repo', path: 'homepage/', files: 12 });
 
 describe('a finding', () => {
   it('says what it holds, after its path, by its kind', () => {
@@ -31,7 +30,7 @@ describe('a finding', () => {
 
   it('is taken with a button named for the file its line goes in', () => {
     expect(fixLabel(OUTPUT.fix!)).toBe('Add to .gitignore');
-    expect(fixLabel(EVIDENCE.fix!)).toBe('Mark as generated');
+    expect(fixLabel(EVIDENCE.fix!)).toBe('Add to .gitattributes');
   });
 
   it('has its line wrapped only between its words', () => {
@@ -51,14 +50,6 @@ describe('a finding', () => {
     expect(findingWhat({ ...EVIDENCE, kinds_of_files: [] })).toBe('13,708 files');
   });
 });
-
-describe('a project\'s settings', () => {
-  it('list every finding but a nested repository', () => {
-    expect(inSettings([OUTPUT, HOMEPAGE, EVIDENCE, MEDIA, DUMP])).toEqual([OUTPUT, EVIDENCE, MEDIA, DUMP]);
-    expect(inSettings([HOMEPAGE])).toEqual([]);
-  });
-});
-
 
 describe('what an Eval did not read', () => {
   /** 11.16, less what was ignored. */

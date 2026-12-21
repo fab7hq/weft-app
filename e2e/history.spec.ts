@@ -1,5 +1,5 @@
-// History: a project's ended sessions, its Evals with what was decided, and
-// the work from before 0.9, which is only read.
+// History: a project's ended sessions and its Evals, those an earlier Weft
+// made among them, which are only read.
 import { base, button, expect, open, row, test, type At } from './app';
 import { WEFT, tab, told } from './sample';
 
@@ -11,14 +11,15 @@ const history = async (a: At) => {
 const rows = (a: At) => a.page.locator('.done-row');
 const LINT = '0199c0a8-3c4d-7e5f-8a61-72b3c4d5e6f7';
 
-test('the list: ended sessions, what was reviewed and decided, and the work from before 0.9', async ({ begin }) => {
+test('the list: ended sessions, and every Eval with how it came out', async ({ begin }) => {
   const a = await begin();
   await history(a);
   const list = a.page.getByRole('tree', { name: 'History' });
-  await expect(list.locator('.tree-section-name')).toHaveCount(3);
+  await expect(list.locator('.tree-section-name')).toHaveText(['SESSIONS', 'EVALS']);
   await expect(row(a, 'lint pass · grok')).toContainText('ended');
   await expect(row(a, 'login redirect · claude')).toContainText('accepted · nothing found');
   await expect(row(a, 'retry the upload · codex')).toContainText('no decision · 2 found');
+  await expect(row(a, 'sort the settings · codex').locator('.done-said')).toHaveText('stopped');
   await expect(row(a, 'health endpoint · codex')).toContainText('rejected · broke something · 1 found');
   await button(a, '‹ weft').click();
   await expect(row(a, 'fix login · claude')).toBeVisible();
@@ -73,10 +74,11 @@ test('a session its app cannot bring back says why, with no Resume', async ({ be
   await expect(a.page.locator('.ask-hint')).toBeVisible();
 });
 
-test('work from before 0.9 is read, and nothing on it acts', async ({ begin }) => {
+test('an Eval from an earlier Weft says so and is read, and nothing on it acts', async ({ begin }) => {
   const a = await begin();
   await history(a);
   await row(a, 'health endpoint · codex').click();
+  await expect(a.page.getByRole('note')).toContainText('An earlier Weft made this Eval.');
   const steps = a.page.locator('.workflow .step');
   await expect(steps).toHaveCount(4);
   const before = a.machine.heard.filter((m) => !['read', 'ping', 'follow', 'seen'].includes(String(m.type))).length;

@@ -2,12 +2,15 @@
 // and what can't be checked; who reads it, on which model. Proceed starts it,
 // and nothing else does.
 import { signal } from '@preact/signals';
+import { Fragment } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { type Picked, type Reader, type Reviewed, openMessage, readerOf, rowsOf, scopeOf } from '../evalask';
 import * as m from '../machine';
+import { go } from '../nav';
 import { type Read, failed, readOf } from '../waits';
 import { w } from '../words';
 import type { Supported } from '../apps';
+import { SkipRows } from './Skip';
 import { Coming, FailedLine } from './Wait';
 
 interface Asked {
@@ -33,14 +36,14 @@ export function askEval(project: string, unit: string, own: string | null = null
   asked.value = { project, unit, own, request: crypto.randomUUID(), read: { got: null, failed: null }, picked: { harness: null, model: null, effort: null }, menu: null };
   void m.askSettings();
   void m.readSettings('harnesses').then((r) => Array.isArray(r) && (standing.value = r as Supported[]));
-  readAgain();
+  void readAgain();
 }
 
 /** What it would read, read now. */
-function readAgain(): void {
+async function readAgain(): Promise<void> {
   const { project, unit, request } = asked.value!;
-  const still = () => asked.value?.request === request;
-  void m.request({ type: 'read', what: 'review', project, unit })?.then((r) => still() && change({ read: readOf(r, 'review') }));
+  const r = await m.request({ type: 'read', what: 'review', project, unit });
+  if (r && asked.value?.request === request) change({ read: readOf(r, 'review') });
 }
 
 function ReadBy({ a, own, r }: { a: Asked; own: string; r: Reader }) {
@@ -104,7 +107,10 @@ export function EvalAsk({ wide }: { wide: boolean }) {
   const proceed = async () => {
     const asks = m.request(openMessage(a.project, a.unit, a.request, r));
     shut();
-    const answer = m.answered(await asks);
+    const said = await asks;
+    // What stops with projects' own settings is read there first.
+    if (said?.code === 'settings_review') return go({ name: 'settings', machine: m.current.value?.id, section: 'eval' });
+    const answer = m.answered(said);
     if ('why' in answer) failed.value = answer.why;
   };
   return (
@@ -117,10 +123,13 @@ export function EvalAsk({ wide }: { wide: boolean }) {
       {!review && !a.read.failed && <Coming lines={[60, 40]} />}
       {a.read.failed && <p class="pending-why ask-hint" role="alert">{a.read.failed}</p>}
       {rows?.map((row, i) => (
-        <div key={i} class="pending-reads">
-          <span class="pending-reads-label">{row.name}</span>
-          <span class="pending-reads-what">{i === 0 ? <span class="mono">{row.strong}</span> : row.strong}{row.rest && <> <span class="pending-reads-since">{row.rest}</span></>}{row.faint && <> <span class="pending-reads-faint">{row.faint}</span></>}</span>
-        </div>
+        <Fragment key={i}>
+          <div class="pending-reads">
+            <span class="pending-reads-label">{row.name}</span>
+            <span class="pending-reads-what">{i === 0 ? <span class="mono">{row.strong}</span> : row.strong}{row.rest && <> <span class="pending-reads-since">{row.rest}</span></>}</span>
+          </div>
+          {i === 0 && <SkipRows project={a.project} findings={review!.skip} again={readAgain} />}
+        </Fragment>
       ))}
       <FailedLine />
       <div class="pending-acts">

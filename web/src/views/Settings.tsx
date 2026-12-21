@@ -1,12 +1,11 @@
 // Settings, grouped by what the person wants to do: the open
 // machine's General, Eval and Agent apps, then the account and its
 // detail. A desktop lists the sections beside the one shown; a phone lists
-// them, each opening its page. Advanced settings shows the expert controls in
-// place, and every page says so. And the desktop's ☰ menu: the
-// machines, Settings… and Sign out.
+// them, each opening its page. While projects' own settings stop, what that
+// changes stands under Eval's until the person proceeds. And the desktop's ☰
+// menu: the machines, Settings… and Sign out.
 import { useEffect, useState } from 'preact/hooks';
 import * as api from '../api';
-import { advanced, flipAdvanced } from '../advanced';
 import { appsNeeding } from '../apps';
 import { Confirm, type Cost } from './Confirm';
 import * as m from '../machine';
@@ -20,6 +19,7 @@ import { forget } from '../talks';
 import { KeepSessions, MachineName, RoleRow, Row, useSettings } from './MachineSettings';
 import { AppsSection, useSupported } from './Apps';
 import { EvalNever, Head } from './Never';
+import { Unsaved } from './Unsaved';
 import { Coming, Saving } from './Wait';
 
 /** Notifications from the open machine on this device: on or off, and why not when they cannot be. */
@@ -45,9 +45,9 @@ function usePush(): [on: boolean, said: string | null, toggle: () => Promise<voi
 }
 
 /** The switch the cards draw, kept a checkbox for whoever reads the page. */
-function Switch({ id, on, toggle, turbo = false }: { id: string; on: boolean; toggle: () => void; turbo?: boolean }) {
+function Switch({ id, on, toggle }: { id: string; on: boolean; toggle: () => void }) {
   return (
-    <span class={turbo ? 'switch switch--turbo' : 'switch'}>
+    <span class="switch">
       <input id={id} type="checkbox" checked={on} onChange={toggle} class="switch-input" />
       <span class="switch-track" aria-hidden="true">
         <span class="switch-knob" />
@@ -169,21 +169,6 @@ const SECTIONS: [Section, string][] = [
   ['apps', 'settings.apps'],
 ];
 
-/** The badge every Settings page carries while Advanced settings is on. */
-function AdvancedMark() {
-  return advanced.value ? <span class="set-mode">{w('settings.advanced_mark')}</span> : null;
-}
-
-/** Advanced settings' switch: at the foot of a desktop's list and of a phone's. */
-function AdvancedSwitch() {
-  return (
-    <label for="advanced" class={`set-advanced${advanced.value ? ' set-advanced--on' : ''}`}>
-      <span class="settings-text">{w('settings.advanced')}</span>
-      <Switch id="advanced" on={advanced.value} toggle={flipAdvanced} />
-    </label>
-  );
-}
-
 /** Which machine Settings is for: the account's machines, the open one picked. */
 function MachinePicker({ machine, section }: { machine: api.Machine | null; section?: Section }) {
   const connected = machine && m.link.value === 'connected';
@@ -202,18 +187,22 @@ function MachinePicker({ machine, section }: { machine: api.Machine | null; sect
   );
 }
 
-/** A machine's switch: its words, and the switch the cards draw. */
-function SwitchRow({ which, word, what, turbo = false }: { which: 'turbo' | 'login' | 'notify'; word: string; what: string; turbo?: boolean }) {
-  const s = m.settings.value;
-  const on = machineSwitch(s, which);
-  const id = `machine-${which}`;
+/** What a switch's change that may not be saved says. */
+const SwitchUnsaved = ({ which, on }: { which: 'login' | 'notify'; on: boolean }) => (
+  <Unsaved of={KEYS[which]} asked={(v) => w(v ? 'settings.on' : 'settings.off')} was={w(on ? 'settings.on' : 'settings.off')} />
+);
+
+/** Start Weft at login: the machine's switch. */
+function LoginRow() {
+  const on = machineSwitch(m.settings.value, 'login');
   return (
-    <label for={id} class="settings-row">
+    <label for="machine-login" class="settings-row">
       <span class="settings-text">
-        <span>{word}</span>
-        <span class="settings-sub">{what}</span>
+        <span>{w('settings.login')}</span>
+        <span class="settings-sub">{w('settings.login_what')}</span>
+        <SwitchUnsaved which="login" on={on} />
       </span>
-      <Switch id={id} on={on} turbo={turbo} toggle={() => void m.setSetting(KEYS[which], !on)} />
+      <Switch id="machine-login" on={on} toggle={() => void m.setSetting(KEYS.login, !on)} />
     </label>
   );
 }
@@ -235,6 +224,7 @@ function NotifyRow() {
         <span class="settings-text">
           <span>{w('settings.notify')}</span>
           <span class="settings-sub">{w('settings.notify_what')}</span>
+          <SwitchUnsaved which="notify" on={told} />
         </span>
         <Switch id="machine-notify" on={on} toggle={() => void flip()} />
       </label>
@@ -243,19 +233,15 @@ function NotifyRow() {
   );
 }
 
-/** General: the machine's name, Start Weft at login, Notify me,
- * how long finished sessions stay, and Turbo. */
+/** General: the machine's name, Start Weft at login, Notify me and how long
+ * finished sessions stay. */
 function General({ machine }: { machine: api.Machine }) {
-  const named = machineName(m.settings.value, machine.name);
   return (
     <>
-      <div class="fab7-group settings-group">{named}</div>
       <MachineName listed={machine.name} />
-      <SwitchRow which="login" word={w('settings.login')} what={fill('settings.login_what', { machine: named })} />
+      <LoginRow />
       <NotifyRow />
       <KeepSessions />
-      <div class="fab7-group settings-group">{w('settings.agents')}</div>
-      <SwitchRow which="turbo" word={w('desktop.menu.turbo')} what={w('settings.turbo_what')} turbo />
     </>
   );
 }
@@ -270,8 +256,9 @@ const CARE: [Exclude<HowHard, 'custom'>, string, string][] = [
  * Custom once a reader is set on its own. */
 function Care() {
   const hard = howHard(m.settings.value?.machine);
+  // One that did not go is not followed by the rest.
   const choose = async (h: Exclude<HowHard, 'custom'>) => {
-    for (const [role] of ROLES) await m.setSetting(['eval', 'debate', role, 'effort'], HOW_HARD[h]);
+    for (const [role] of ROLES) if (await m.setSetting(['eval', 'debate', role, 'effort'], HOW_HARD[h])) return;
   };
   return (
     <div class="set-care" role="radiogroup" aria-label={w('settings.eval.care')}>
@@ -291,27 +278,47 @@ function Care() {
   );
 }
 
-/** Eval: how carefully it reads, which agent app reads, and what
- * it never does; Advanced settings adds each reader. */
+/** Eval: which agent app reads, how carefully, each reader's own model and
+ * effort once opened, and what it never does. */
 function EvalSection() {
   const s = m.settings.value?.machine;
   const supported = useSupported();
   const judge = supported?.find((h) => h.harness === judgesIn(s))?.eval ?? undefined;
-  const more = advanced.value;
+  const [each, setEach] = useState(false);
   return (
     <>
+      <Row e={ENTRIES[0]} s={s} named={['settings.eval.read_by', 'settings.eval.read_by_what']} />
       <Head label={w('settings.eval.care')} />
       <Care />
-      <Head label={w('settings.eval.who')} />
-      <Row e={ENTRIES[0]} s={s} named={['settings.eval.read_by', 'settings.eval.read_by_what']} />
-      {more && (
-        <>
-          <Head label={w('settings.eval.each')} more />
-          {ROLES.map(([role, , word]) => <RoleRow key={role} role={role} word={word} s={s} judge={judge} />)}
-        </>
-      )}
+      <button class="settings-row set-each" type="button" aria-expanded={each} onClick={() => setEach(!each)}>
+        <span class="settings-text">{w('settings.eval.each')}</span>
+        <span class="settings-sub" aria-hidden="true">{each ? '▾' : '▸'}</span>
+      </button>
+      {each && ROLES.map(([role, , word]) => <RoleRow key={role} role={role} word={word} s={s} judge={judge} />)}
       <EvalNever />
     </>
+  );
+}
+
+/** What changes for each project whose own settings stop, as the machine says
+ * it: nothing is taken out before Proceed. */
+function WhatStops({ rows, named }: { rows: { name: string; said: string }[]; named: string }) {
+  return (
+    <div class="pending-bar what-stops" role="dialog" aria-label={w('settings.review.title')}>
+      <div class="pending-head">
+        <span class="pending-what">{w('settings.review.title')}</span>
+        <span class="pending-into">{fill('settings.review.every', { machine: named })}</span>
+      </div>
+      <div class="moves">
+        {rows.map((r, i) => <div key={i} class="move"><span>{r.name}</span><span>{r.said}</span></div>)}
+      </div>
+      <div class="pending-acts">
+        <span class="pending-why">{w('settings.review.why')}</span>
+        <span class="spacer" />
+        <button class="tree-act" type="button" onClick={back}>{w('act.close')}</button>
+        <button class="tree-act tree-act--go" type="button" disabled={m.link.value !== 'connected'} onClick={() => void m.retireProjects()}>{w('act.proceed')}</button>
+      </div>
+    </div>
   );
 }
 
@@ -375,9 +382,15 @@ function Shown({ section, login, machine }: { section: Section; login: string; m
   if (section === 'you') return <Account login={login} />;
   if (section === 'detail') return <Detail login={login} />;
   if (!machine) return null;
-  if (section === 'apps') return <AppsSection />;
-  if (!s) return <Coming />;
-  return section === 'general' ? <General machine={machine} /> : <EvalSection />;
+  const off = m.link.value !== 'connected';
+  return (
+    <>
+      {off && <p class="set-save set-save--no set-offline" role="alert"><span aria-hidden="true">■</span><span>{fill('settings.offline', { machine: machineName(s, machine.name) })}</span></p>}
+      <fieldset class="set-fields" disabled={off}>
+        {section === 'apps' ? <AppsSection /> : !s ? !off && <Coming /> : section === 'general' ? <General machine={machine} /> : <EvalSection />}
+      </fieldset>
+    </>
+  );
 }
 
 /** Agent apps' mark in a desktop's list: how many need the person. */
@@ -388,21 +401,13 @@ function AppsMark() {
 
 /** A phone's list: each section with what it holds now, then the account. */
 function PhoneList({ login, machine }: { login: string; machine: api.Machine | null }) {
-  const named = machine ? machineName(m.settings.value, machine.name) : '';
   const open = (section: Section) => go({ name: 'settings', machine: machine?.id, section });
   return (
     <>
       <MachinePicker machine={machine} />
-      {machine && (
-        <>
-          <div class="fab7-group settings-group">{named}</div>
-          <Summaries open={open} />
-        </>
-      )}
+      {machine && <Summaries open={open} />}
       <div class="fab7-group settings-group">{w('word.you')}</div>
       <ListRow word={w('settings.account')} said={login} onClick={() => open('you')} />
-      <span class="spacer" />
-      <AdvancedSwitch />
     </>
   );
 }
@@ -422,13 +427,11 @@ function Summaries({ open }: { open: (s: Section) => void }) {
   const s = useSettings();
   const supported = useSupported();
   const hard = howHard(s?.machine);
-  const reader = supported?.find((h) => h.harness === judgesIn(s?.machine))?.title;
-  const evalSaid = [w(hard === 'custom' ? 'desktop.settings.custom' : `desktop.settings.${hard}`), reader].filter(Boolean).join(' · ');
   const apps = appsNeeding(supported);
   return (
     <>
       <ListRow word={w('settings.general')} onClick={() => open('general')} />
-      <ListRow word={w('settings.eval')} said={s ? evalSaid : ''} onClick={() => open('eval')} />
+      <ListRow word={w('settings.eval')} said={s ? w(`desktop.settings.${hard}`) : ''} onClick={() => open('eval')} />
       <ListRow word={w('settings.apps')} said={apps.said} warn={apps.n > 0} onClick={() => open('apps')} />
     </>
   );
@@ -436,25 +439,28 @@ function Summaries({ open }: { open: (s: Section) => void }) {
 
 /** Settings: a desktop's list beside the section shown; a phone's list, or one section's page. */
 export function Settings({ login, wide, machine, section }: { login: string; wide: boolean; machine: api.Machine | null; section?: Section }) {
-  const more = advanced.value;
-  const at: Section | undefined = section ?? (wide ? (machine ? 'general' : 'you') : undefined);
+  const said = useSettings();
+  // One thing at a time: what stops, over Eval's settings alone.
+  const stops = machine && said?.retired?.length ? said.what_stops ?? [] : null;
+  const at: Section | undefined = stops ? 'eval' : section ?? (wide ? (machine ? 'general' : 'you') : undefined);
   const title = (sec: Section) => w(sec === 'you' ? 'settings.account' : sec === 'detail' ? 'web.settings.detail' : SECTIONS.find(([x]) => x === sec)?.[1] ?? '');
   // Account detail opens from Account, and goes back to it.
   const up = at === 'detail' ? w('settings.account') : w('web.settings.title');
+  const foot = stops && <WhatStops rows={stops} named={machineName(said, machine!.name)} />;
   if (!wide) {
-    const page = at && title(at);
+    const page = at && !stops;
     return (
       <div class="app">
-        <div class={`appbar${more ? ' appbar--advanced' : ''}`}>
-          <button class="back" type="button" onClick={back}>{`‹ ${at ? up : w('web.settings.back')}`}</button>
-          <h1>{page || w('web.settings.title')}</h1>
+        <div class="appbar">
+          <button class="back" type="button" onClick={back}>{`‹ ${page ? up : w('web.settings.back')}`}</button>
+          <h1>{page ? title(at) : w('web.settings.title')}</h1>
           <span class="spacer" />
-          <AdvancedMark />
         </div>
         <div class={`settings settings--machine${at ? '' : ' set-list'}`}>
           <Saving />
           {at ? <Shown section={at} login={login} machine={machine} /> : <PhoneList login={login} machine={machine} />}
         </div>
+        {foot}
       </div>
     );
   }
@@ -468,21 +474,21 @@ export function Settings({ login, wide, machine, section }: { login: string; wid
   );
   return (
     <div class="app">
-      <div class={`appbar${more ? ' appbar--advanced' : ''}`}>
+      <div class="appbar">
         <Mark />
         <span class="spacer" />
         <button class="back" type="button" onClick={back}>{`‹ ${w('web.settings.back')}`}</button>
       </div>
       <div class="set-wrap">
-        <nav class="set-nav" aria-label={w('web.settings.title')}>
-          <h1 class="settings-title">{w('web.settings.title')}<AdvancedMark /></h1>
-          <MachinePicker machine={machine} section={at} />
-          {machine && SECTIONS.map(([sec, word]) => item(sec, word))}
-          <div class="fab7-group settings-group">{w('word.you')}</div>
-          {item('you', 'settings.account')}
-          <span class="spacer" />
-          <AdvancedSwitch />
-        </nav>
+        {!stops && (
+          <nav class="set-nav" aria-label={w('web.settings.title')}>
+            <h1 class="settings-title">{w('web.settings.title')}</h1>
+            <MachinePicker machine={machine} section={at} />
+            {machine && SECTIONS.map(([sec, word]) => item(sec, word))}
+            <div class="fab7-group settings-group">{w('word.you')}</div>
+            {item('you', 'settings.account')}
+          </nav>
+        )}
         <div class="settings settings--machine set-col">
           {at === 'detail' && <button class="set-up" type="button" onClick={back}>{`‹ ${up}`}</button>}
           <h2 class="set-title">{at && title(at)}</h2>
@@ -490,6 +496,7 @@ export function Settings({ login, wide, machine, section }: { login: string; wid
           {at && <Shown section={at} login={login} machine={machine} />}
         </div>
       </div>
+      {foot}
     </div>
   );
 }

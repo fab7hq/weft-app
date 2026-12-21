@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import * as m from '../machine';
 import { withDeny } from '../settings';
 import { fill, w } from '../words';
+import { Unsaved } from './Unsaved';
 import { Asking } from './Wait';
 
 type Rules = { judges?: { deny: string[]; from: string }; refused?: string };
@@ -32,11 +33,11 @@ function Typed({ value, keep, placeholder }: { value: string; keep: (v: string) 
   );
 }
 
-/** A section's label, marked when only Advanced settings shows it, with its one act on the right. */
-export function Head({ label, act, onAct, more = false }: { label: string; act?: string; onAct?: () => void; more?: boolean }) {
+/** A section's label, with its one act on the right. */
+export function Head({ label, act, onAct }: { label: string; act?: string; onAct?: () => void }) {
   return (
     <div class="rf-head">
-      <span class="fab7-group">{label}{more && <span class="set-adv">{w('settings.advanced_mark')}</span>}</span>
+      <span class="fab7-group">{label}</span>
       {act && <button class="rf-link" type="button" onClick={onAct}>{act}</button>}
     </div>
   );
@@ -53,6 +54,7 @@ export function EvalNever() {
   return (
     <div class="rf">
       <Head label={w('settings.eval.never')} act={listed && w('desktop.settings.add')} onAct={() => setAdding(!adding)} />
+      <Unsaved of={['ringframe', 'eval', 'deny']} />
       {adding && listed && (
         <div class="set-add">
           <Typed value="" placeholder={w('settings.eval.never_new')} keep={(v) => (setAdding(false), v && setDeny(withDeny(listed, '+', v)))} />

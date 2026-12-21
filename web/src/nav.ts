@@ -11,11 +11,11 @@ export type View =
   | { name: 'agent'; machine: string; agent: string }
   /** A phone's inbox of an agent's session. */
   | { name: 'inbox'; machine: string; agent: string }
-  /** A project's ended sessions, its Evals with what was decided, and its work from before 0.9. */
+  /** A project's ended sessions, and its Evals with how each came out. */
   | { name: 'history'; machine: string; project: string }
   /** An ended session, as `harness/id`: its conversation, and Resume. */
   | { name: 'past_session'; machine: string; project: string; session: string }
-  /** Work from before 0.9, read only: its workflow, one of its Asks, one of its Seals. */
+  /** Work an earlier Weft had read: its workflow, one of its Asks, one of its Seals. */
   | { name: 'work'; machine: string; project: string; unit: string }
   | { name: 'detail'; machine: string; project: string; unit: string }
   | { name: 'seal'; machine: string; project: string; seal: string }

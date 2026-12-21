@@ -4,13 +4,15 @@ import { fill } from './words';
 
 /** One of History's rows, in the words a person reads. */
 export interface Past {
-  /** The Eval reviewed, or the first Ask of the work from before 0.9. */
+  /** The Eval; `earlier`, the first Ask of the work it read. */
   id: string;
+  /** An earlier Weft made it: it is only read. */
+  earlier: boolean;
   title: string;
   /** The app whose work it is, or the team. */
   by: string;
   at: number;
-  /** `rejected · broke something`, or `no decision`. */
+  /** `rejected · broke something`, `no decision`, or `stopped`. */
   decided: string;
   /** `1 found`, or `nothing found`; null when nothing read it. */
   found: string | null;

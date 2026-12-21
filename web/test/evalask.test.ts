@@ -10,13 +10,13 @@ beforeAll(() => use(JSON.parse(readFileSync('web/public/words.json', 'utf8'))));
 
 const NOW = Date.UTC(2026, 11, 20, 12, 0);
 const review = (more: Partial<Review> = {}): Review => ({
-  cutoff: '2026-12-20T11:24:00Z', start: { from: 'session' }, unattributed: [], gaps: [], to_read: { files: 3, not_read: 1 }, messages: 2, decisions: 4, ...more,
+  cutoff: '2026-12-20T11:24:00Z', start: { from: 'session' }, unattributed: [], gaps: [], to_read: { files: 3, not_read: 1 }, skip: [], messages: 2, decisions: 4, ...more,
 });
 
 describe('what an Eval would read', () => {
   it('says the files and since when, what you asked, and the decisions of the project', () => {
     expect(rowsOf(review(), 'session:s', 'weft', NOW, 0)).toEqual([
-      { name: 'Reads', strong: '3 files', rest: 'changed since the session began, as they were at 11:24', faint: '1 more is generated or binary, so not read' },
+      { name: 'Reads', strong: '3 files', rest: 'changed since the session began, as they were at 11:24' },
       { name: 'Against', strong: 'your 2 messages here', rest: 'and 4 earlier decisions in weft' },
     ]);
   });

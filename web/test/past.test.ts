@@ -9,7 +9,7 @@ beforeAll(() => use(JSON.parse(readFileSync('web/public/words.json', 'utf8'))));
 
 const NOW = Date.UTC(2026, 10, 30, 12, 0);
 const at = (day: number, h: number, m = 0) => Date.UTC(2026, 10, day, h, m);
-const row = (more: Partial<Past>): Past => ({ id: 'evl_1', title: 'fix login', by: 'claude', at: at(30, 9), decided: 'no decision', found: null, clean: false, ...more });
+const row = (more: Partial<Past>): Past => ({ id: 'evl_1', earlier: false, title: 'fix login', by: 'claude', at: at(30, 9), decided: 'no decision', found: null, clean: false, ...more });
 
 describe('History', () => {
   it('finds a row by its title, its agent app, its decision or its reason', () => {

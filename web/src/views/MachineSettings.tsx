@@ -3,9 +3,11 @@
 // setting is the machine's, changed there at once; every device is told.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as m from '../machine';
-import { ENTRIES, type Entry, type JudgeEval, KEEP_CHOICES, KEEP_FOREVER, KEEP_KEY, at, digitsOnly, effortChoices, keepChoice, keepDays, keepValue, machineName, modelChoices } from '../settings';
+import { ENTRIES, type Entry, type JudgeEval, KEEP_CHOICES, KEEP_DAYS, KEEP_FOREVER, KEEP_KEY, at, digitsOnly, effortChoices, keepChoice, keepDays, keepValue, machineName, modelChoices } from '../settings';
 import { fill, w } from '../words';
+import type { Supported } from '../apps';
 import { useSupported } from './Apps';
+import { Unsaved } from './Unsaved';
 
 /** The machine's settings, asked again each time it is reached. */
 export function useSettings() {
@@ -22,6 +24,13 @@ function effortNone(judge: JudgeEval | undefined, role: string): string {
   return effort ? fill(key, { effort }) : w(key);
 }
 
+/** A setting's choices, by value; the first is nothing set. */
+function choicesOf(e: Entry, judge: JudgeEval | undefined, supported: Supported[] | null): [string, string][] {
+  if (e.kind === 'effort') return [['', effortNone(judge, e.key[2])], ...effortChoices(judge, e.key[2]).efforts.map((x): [string, string] => [x, x])];
+  if (e.kind === 'model') return [['', w('desktop.settings.own_model')], ...modelChoices(judge).models.map((x): [string, string] => [x, x])];
+  return [['', w('desktop.settings.where_eval_runs')], ...(supported ?? []).map((h): [string, string] => [h.harness, h.title])];
+}
+
 /** A setting's control: a choice of harnesses, efforts or models, or a model typed and kept on Enter or leaving. A
  * judge's efforts and models are its harness's (`judge`). */
 function Control({ e, value, judge }: { e: Entry; value: string | undefined; judge?: JudgeEval }) {
@@ -30,9 +39,7 @@ function Control({ e, value, judge }: { e: Entry; value: string | undefined; jud
   const [typed, setTyped] = useState(value ?? '');
   useEffect(() => setTyped(value ?? ''), [value]);
   const id = `machine-${e.key.join('-')}`;
-  const role = e.key[2] ?? '';
-  const models = modelChoices(judge);
-  if (e.kind === 'model' && models.typed) {
+  if (e.kind === 'model' && modelChoices(judge).typed) {
     const keep = () => typed.trim() !== (value ?? '') && set(typed.trim());
     return (
       <input id={id} class="settings-input" value={typed} placeholder={w('desktop.settings.own_model')}
@@ -40,20 +47,22 @@ function Control({ e, value, judge }: { e: Entry; value: string | undefined; jud
         onKeyDown={(ev) => ev.key === 'Enter' && (ev.target as HTMLInputElement).blur()} />
     );
   }
-  if (e.kind === 'model' && models.models.length === 0) return <span class="settings-sub settings-session">{w('desktop.settings.own_model')}</span>;
-  const none = e.kind === 'effort' ? effortNone(judge, role) : w(e.kind === 'model' ? 'desktop.settings.own_model' : 'desktop.settings.where_eval_runs');
-  const options: [string, string][] =
-    e.kind === 'effort' ? effortChoices(judge, role).efforts.map((x) => [x, x])
-    : e.kind === 'model' ? models.models.map((x) => [x, x])
-    : (supported ?? []).map((h) => [h.harness, h.title]);
+  const options = choicesOf(e, judge, supported);
+  if (e.kind === 'model' && options.length === 1) return <span class="settings-sub settings-session">{w('desktop.settings.own_model')}</span>;
   return (
     <span class="settings-pick">
       <select id={id} class="settings-select" value={value ?? ''} onChange={(ev) => set((ev.target as HTMLSelectElement).value)}>
-        <option value="">{none}</option>
         {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
       </select>
     </span>
   );
+}
+
+/** A change to `e` the connection dropped under, in its choices' words. */
+function ChoiceUnsaved({ e, value, judge }: { e: Entry; value: string | undefined; judge?: JudgeEval }) {
+  const options = choicesOf(e, judge, useSupported());
+  const said = (v: unknown) => options.find(([x]) => x === (v ?? ''))?.[1] ?? String(v ?? '');
+  return <Unsaved of={e.key} asked={said} was={said(value)} />;
 }
 
 /** A setting field that keeps what is typed: it says what applies on the machine, except while it is
@@ -101,10 +110,18 @@ export function MachineName({ listed }: { listed: string }) {
       <label class="settings-text" for="machine-name">
         <span>{w('desktop.settings.name')}</span>
         <span class="settings-sub">{w('settings.name_what')}</span>
+        <Unsaved of={['name']} asked={(v) => String(v ?? listed)} was={machineName(m.settings.value, listed)} />
       </label>
       <input id="machine-name" class="settings-input" autocomplete="off" {...field} />
     </div>
   );
+}
+
+/** How long, in the choices' words, else as a number of days. */
+function keepSaid(days: number): string {
+  if (days === KEEP_FOREVER) return w('settings.keep.forever');
+  const [, word] = KEEP_CHOICES.find(([d]) => d === days) ?? [];
+  return word ? w(word) : `${days} ${w('settings.days')}`;
 }
 
 /** Keep finished sessions: 3 days, a week, a month, Custom or Keep forever, each a number of days.
@@ -133,6 +150,7 @@ export function KeepSessions() {
       <label class="settings-text" for="machine-keep">
         <span>{w('settings.keep')}</span>
         <span class="settings-sub">{w('settings.keep_what')}</span>
+        <Unsaved of={KEEP_KEY} asked={(v) => keepSaid(Number(v ?? KEEP_DAYS))} was={keepSaid(days)} />
       </label>
       <span class="settings-days">
         <span class="settings-pick settings-pick--boxed">
@@ -153,24 +171,17 @@ export function KeepSessions() {
   );
 }
 
-/** A judge on one row: its model and its effort. On a phone the row says its
- * model under its name and its effort beside it, and opens both. */
+/** A reader on one row: its model and its effort. */
 export function RoleRow({ role, word, s, judge }: { role: string; word: string; s: Record<string, unknown> | undefined; judge?: JudgeEval }) {
-  const [open, setOpen] = useState(false);
-  const [model, effort] = ['model', 'effort'].map((f) => ENTRIES.find((e) => e.key.join('.') === `eval.debate.${role}.${f}`) as Entry);
-  const chosen = at(s, effort.key);
+  const own = ['model', 'effort'].map((f) => ENTRIES.find((e) => e.key.join('.') === `eval.debate.${role}.${f}`) as Entry);
   return (
-    <div class={`settings-row settings-row--setting settings-role${open ? ' settings-role--open' : ''}`}>
-      <button class="settings-text settings-role-name" type="button" onClick={() => setOpen(!open)}>
+    <div class="settings-row settings-row--setting settings-readers">
+      <span class="settings-text">
         <span>{w(word)}</span>
-        <span class="settings-sub settings-role-what">{w(`${word}_what`)}</span>
-        <span class="settings-sub settings-role-model">{at(s, model.key) ?? w('desktop.settings.own_model')}</span>
-      </button>
-      <span class="settings-role-said">{chosen ?? effortNone(judge, role)}</span>
-      <span class="settings-role-controls">
-        <Control e={model} value={at(s, model.key)} judge={judge} />
-        <Control e={effort} value={chosen} judge={judge} />
+        <span class="settings-sub">{w(`${word}_what`)}</span>
+        {own.map((e) => <ChoiceUnsaved key={e.name} e={e} value={at(s, e.key)} judge={judge} />)}
       </span>
+      <span class="settings-readers-own">{own.map((e) => <Control key={e.name} e={e} value={at(s, e.key)} judge={judge} />)}</span>
     </div>
   );
 }
@@ -182,6 +193,7 @@ export function Row({ e, s, named: [label, what] }: { e: Entry; s: Record<string
       <label class="settings-text" for={`machine-${e.key.join('-')}`}>
         <span>{w(label)}</span>
         <span class="settings-sub">{w(what)}</span>
+        <ChoiceUnsaved e={e} value={at(s, e.key)} />
       </label>
       <Control e={e} value={at(s, e.key)} />
     </div>

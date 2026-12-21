@@ -68,8 +68,6 @@
 .menu-part--acts { gap: 8px; padding: 10px 16px; }
 .settings-row .eval-more:not(.settings-connected), .menu-machine .eval-more { font-weight: 600; }
 
-/* Turbo's switch in amber. */
-.switch--turbo .switch-input:checked + .switch-track { background: var(--fab7-amber); }
 /* Workflow's and a project's own settings: a choice, a model typed, Reset. */
 .settings-row--setting { cursor: default; }
 .settings-select, .settings-input { min-width: 0; max-width: 55%; padding: 7px 10px; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); color: var(--fab7-text); font: 14px var(--font-sans); }
@@ -109,39 +107,43 @@
      the accent, and the choice to add one as a link. */
 }
 
-/* Workflow: a choice as plain words with › on a phone; a judge's
-   role on one row, its model and effort, opened on a phone. */
+/* Workflow: a choice as plain words with › on a phone; each
+   reader on one row, its model and effort under its words on a phone. */
+.settings-readers-own { display: flex; gap: 8px; }
+.settings-readers-own .settings-input { flex: 1; min-width: 0; max-width: none; }
+.settings-readers-own .settings-pick { flex: 1; max-width: none; }
+@media (max-width: 767px) { .settings-readers { flex-direction: column; align-items: stretch; } }
+/* What may not be saved, under its setting; and a machine not reached, over them all. */
+.set-save { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; font-size: 13px; }
+.set-save--no { color: var(--fab7-amber-text); }
+.set-offline { margin: 12px 16px 0; }
+.set-fields { display: contents; }
+.set-fields:disabled :is(.switch, .settings-input, .settings-pick, .rf-link, .set-care-opt) { opacity: 0.45; cursor: default; }
+/* What stops with projects' own settings: a row each. */
+.moves { display: flex; flex-direction: column; font-size: 13px; line-height: 19px; }
+.move { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 2px 16px; padding: 9px 0; border-top: 1px solid var(--fab7-line); }
+.move > span:first-child { color: var(--fab7-muted); }
+@media (max-width: 767px) {
+  .move { grid-template-columns: minmax(0, 1fr); }
+  .what-stops .pending-head { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .what-stops .pending-acts { flex-wrap: wrap; }
+  .what-stops .pending-why { flex-basis: 100%; }
+  .what-stops .spacer { display: none; }
+}
 .settings-pick { position: relative; display: inline-flex; min-width: 0; max-width: 60%; }
 .settings-pick .settings-select { max-width: 100%; padding-right: 16px; border: 0; background: none; color: var(--fab7-muted); appearance: none; text-align: right; text-align-last: right; }
 .settings-pick::after { content: "›"; position: absolute; right: 0; top: 50%; transform: translateY(-50%); color: var(--fab7-muted); pointer-events: none; }
-.settings-role { flex-wrap: wrap; }
-.settings-role-name { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.settings-role-said { color: var(--fab7-muted); font-size: 15px; white-space: nowrap; }
-.settings-role-said::after { content: " ›"; }
-.settings-role-controls { display: none; flex-basis: 100%; gap: 8px; }
-.settings-role--open .settings-role-controls { display: flex; }
-.settings-role-controls .settings-input { flex: 1; max-width: none; }
-.settings-role { padding-left: 32px; }
-.settings-role-what { display: none; }
-.settings-role-controls .settings-pick { flex: 1; max-width: none; }
 .settings-session { white-space: nowrap; }
 /* How hard they look: one choice for all three judges, and what it changes there. */
 @media (min-width: 768px) {
   .settings.settings--machine { gap: 0; }
   .settings--machine .fab7-group.settings-group { padding: 14px 0 6px; }
   .settings-pick { max-width: 55%; }
+  .set-offline { margin: 10px 0 0; }
+  .settings-readers-own .settings-input, .settings-readers-own .settings-pick { flex: none; width: 150px; }
+  .settings-readers-own .settings-pick .settings-select { width: 100%; }
   .settings-pick .settings-select { padding: 7px 26px 7px 10px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-text); text-align: left; text-align-last: left; }
   .settings-pick::after { content: "▾"; right: 10px; font-size: 9px; }
-  .settings-role { flex-wrap: nowrap; }
-  .settings-role-name { cursor: default; }
-  .settings-role-said { display: none; }
-  .settings-role-controls { display: flex; flex-basis: auto; }
-  .settings-role-controls .settings-input { width: 160px; flex: none; }
-  .settings-role-controls .settings-pick { flex: none; width: 160px; }
-  .settings-role-controls .settings-pick .settings-select { width: 100%; }
-  .settings--machine .settings-row.settings-role { padding-left: 16px; }
-  .settings-role-what { display: block; }
-  .settings-role-model { display: none; }
 }
 @media (min-width: 768px) {
   .settings--machine .settings-title { margin-bottom: 14px; }
@@ -149,22 +151,13 @@
 
 /* A machine's own pages: what a setting does starts as a sentence does ("Studio tells you…"). */
 .settings--machine .settings-sub::first-letter { text-transform: uppercase; }
-/* A model is named as the harness spells it. */
-.settings--machine .settings-role-model::first-letter { text-transform: none; }
 
 /* Settings, grouped by what the person wants to do. A desktop:
    the list of sections beside the one shown; a phone: the list, then a page. */
-.appbar--advanced { border-bottom: 2px solid var(--fab7-accent); }
-.set-mode { flex: none; padding: 3px 8px; border-radius: var(--weft-radius-control); background: var(--fab7-accent); color: var(--fab7-canvas); font: 600 11px var(--font-mono); letter-spacing: 0.06em; }
-.set-adv { margin-left: 8px; padding: 1px 6px; border: 1px solid var(--fab7-accent); border-radius: var(--weft-radius-control); color: var(--fab7-accent); font: 600 10px var(--font-mono); letter-spacing: 0.06em; vertical-align: 1px; }
-.set-lede { margin: 0; padding: 12px 16px 0; font-size: 14px; color: var(--fab7-muted); line-height: 1.45; }
 .set-list { padding-bottom: 0; }
-.set-list > .spacer { flex: 1; }
 .set-list-row { min-height: 48px; }
 .set-said { font-size: 14px; color: var(--fab7-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }
 .set-said--warn { color: var(--fab7-amber-text); }
-.set-advanced { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--fab7-line); font-size: 15px; color: var(--fab7-muted); cursor: pointer; }
-.set-advanced--on { border-top: 2px solid var(--fab7-accent); background: var(--fab7-selected); color: var(--fab7-text); }
 .set-machine { position: relative; display: flex; align-items: center; gap: 10px; margin: 14px 16px 0; padding: 0 12px; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); }
 .set-machine-select { flex: 1; min-width: 0; padding: 12px 0; border: 0; background: none; color: var(--fab7-text); font: 16px var(--font-sans); appearance: none; cursor: pointer; }
 .set-machine-said { font-size: 13px; }
@@ -195,7 +188,6 @@ button.set-app { cursor: pointer; }
 .set-mark--ok { color: var(--fab7-teal); }
 .set-mark--warn { color: var(--fab7-amber-text); }
 .set-mark--no { color: var(--fab7-faint); }
-.set-version { margin-left: 8px; font: 11px var(--font-mono); color: var(--fab7-faint); }
 .set-chip { flex: none; padding: 3px 8px; border: 1px solid; border-radius: var(--weft-radius-control); font-size: 13px; white-space: nowrap; }
 .set-chip--ok { color: var(--fab7-teal); border-color: #1d4f4c; background: var(--fab7-teal-bg); }
 .set-chip--warn { color: var(--fab7-amber-text); border-color: #5c4416; background: var(--fab7-amber-bg); }
@@ -215,21 +207,15 @@ button.set-app { cursor: pointer; }
   .set-nav { flex: none; width: 210px; display: flex; flex-direction: column; gap: 2px; }
   .set-nav .settings-title { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
   .set-nav .fab7-group.settings-group { padding: 14px 10px 6px; }
-  .set-nav > .spacer { flex: 1; }
   .set-nav .set-machine { margin: 0 0 14px; padding: 0 10px; }
   .set-nav .set-machine-select { padding: 7px 0; font-size: 14px; }
   .set-nav .set-machine-said { display: none; }
   .set-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border: 0; background: none; color: var(--fab7-muted); font: 14px var(--font-sans); text-align: left; cursor: pointer; }
   .set-item--on { background: var(--fab7-selected); color: var(--fab7-text); font-weight: 600; box-shadow: inset 2px 0 0 var(--fab7-accent); }
-  .set-advanced { padding: 12px 10px 0; font-size: 13px; }
-  .set-advanced--on { background: none; }
-  .set-advanced .switch-track { width: 32px; height: 22px; }
-  .set-advanced .switch-knob { width: 14px; height: 14px; }
   .settings.set-col { flex: none; margin: 0; width: 600px; max-width: calc(100% - 258px); padding: 0; gap: 0; overflow: auto; align-items: stretch; }
   .set-title { margin: 0; font-size: 17px; font-weight: 600; }
   .set-col .fab7-group.settings-group, .set-col .rf-head { padding: 20px 0 6px; }
-  .set-col .settings-row, .set-col .settings-row.settings-role, .set-col .set-row, .set-col .set-app, .set-col .set-add { padding-left: 0; padding-right: 0; }
-  .set-col .set-lede { padding: 4px 0 0; font-size: 13px; }
+  .set-col .settings-row, .set-col .set-row, .set-col .set-app, .set-col .set-add { padding-left: 0; padding-right: 0; }
   .set-col .set-care { flex-direction: row; gap: 10px; padding: 0; }
   .set-care-opt { flex: 1; flex-direction: column; align-items: flex-start; gap: 4px; }
   .set-care-name { width: auto; font-size: 15px; }

@@ -5,8 +5,7 @@
 import type { Told } from './session';
 export type { Told };
 import type { Settings } from './settings';
-import type { Finding, Fix } from './skip';
-import type { Decisions } from './decisions';
+import type { Fix } from './skip';
 import { w } from './words';
 import { signal } from '@preact/signals';
 import * as api from './api';
@@ -140,8 +139,6 @@ export const resolved = signal<{ id: string; yes: boolean } | null>(null);
 export const current = signal<api.Machine | null>(null);
 /** This machine's settings, as it last said; null until it does. */
 export const settings = signal<Settings | null>(null);
-/** Each open project's files an Eval should skip, as the machine's read check last found them. */
-export const skips = signal<Record<string, Finding[]>>({});
 /** Each open project's teams, as the machine last said each one's view. */
 export const weaves = signal<Record<string, Record<string, any>[]>>({});
 /** The remote protocol's version this page speaks. */
@@ -205,6 +202,7 @@ export function close(): void {
   panes.value = 1;
   jobs.value = {};
   settings.value = null;
+  unsaved.value = null;
   unanswered('left');
 }
 
@@ -294,7 +292,6 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       harnesses.value = (msg.harnesses as Start[]) ?? [];
       pendings.value = (msg.pendings as Pending[]) ?? [];
       // Each open project's are said again after it.
-      skips.value = {};
       weaves.value = {};
       vapid.value = (msg.vapid as string | null) ?? null;
       update.value = (msg.update as { version?: string } | null)?.version ?? null;
@@ -377,9 +374,6 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       weaves.value = { ...weaves.value, [project]: withWeave(weaves.value[project] ?? [], view) };
       break;
     }
-    case 'skip':
-      skips.value = { ...skips.value, [String(msg.project)]: (msg.findings as Finding[]) ?? [] };
-      break;
     case 'resolved':
       pendings.value = pendings.value.filter((p) => p.id !== msg.id);
       resolved.value = { id: String(msg.id), yes: Boolean(msg.yes) };
@@ -493,8 +487,14 @@ export function request(message: Record<string, unknown>): Asked | null {
 /** The machine's settings, asked of it. */
 export async function askSettings(): Promise<void> {
   const r = await request({ type: 'settings' });
-  if (r?.type === 'ok') settings.value = r.settings as Settings;
+  if (r?.type !== 'ok') return;
+  settings.value = r.settings as Settings;
+  unsaved.value = null;
 }
+
+/** A change the connection dropped under: whether the machine took it is not
+ * known until its settings are read again. It is never sent again. */
+export const unsaved = signal<{ key: string; asked: unknown } | null>(null);
 
 /** What else Settings shows: the `rules` an Eval's readers keep, or the
  * `harnesses` Weft supports; or, when the machine would not say, `refused` with
@@ -508,37 +508,29 @@ export async function readSettings(what: 'rules' | 'harnesses'): Promise<unknown
 /** One of the machine's settings changed; every device is told. What the
  * machine would not take, it says. */
 export async function setSetting(key: string[], value: unknown): Promise<string | null> {
+  unsaved.value = null;
   // Said saving while it goes; what the machine would not take stays said.
   const r = await save(() => request({ type: 'set', scope: 'machine', key, value }));
   if (r?.type === 'ok') {
     settings.value = r.settings as Settings;
     return null;
   }
+  if (r?.code === 'unknown') unsaved.value = { key: key.join('.'), asked: value };
+  // Every control says again what the machine last confirmed.
+  settings.value = settings.value && { ...settings.value };
   return r ? String(r.message ?? r.code) : null;
 }
 
-/** The project checked again for files an Eval should skip; what the machine
- * would not do, it says. */
-export async function checkSkip(project: string): Promise<string | null> {
-  return skipAnswered(project, await request({ type: 'skip_check', project }));
+/** What stops with projects' own settings was read: the machine takes them out. */
+export async function retireProjects(): Promise<void> {
+  const r = await save(() => request({ type: 'retire' }));
+  if (r?.type === 'ok') settings.value = r.settings as Settings;
 }
 
-/** The person's decisions in a project, as its settings list them; null when the machine would not say. */
-export async function readDecisions(project: string): Promise<Decisions | null> {
-  const r = await request({ type: 'decisions', project });
-  return r?.type === 'ok' && r.decisions && typeof r.decisions === 'object' ? (r.decisions as Decisions) : null;
-}
-
-/** A finding's line written into its file, and the project checked again. */
+/** A line that skips files written into its file: null, or why not. */
 export async function addSkip(project: string, fix: Fix): Promise<string | null> {
-  return skipAnswered(project, await request({ type: 'skip_add', project, file: fix.file, line: fix.line }));
-}
-
-function skipAnswered(project: string, r: Record<string, unknown> | null): string | null {
-  if (r?.type === 'ok') {
-    skips.value = { ...skips.value, [project]: (r.findings as Finding[]) ?? [] };
-    return null;
-  }
+  const r = await request({ type: 'skip_add', project, file: fix.file, line: fix.line });
+  if (r?.type === 'ok') return null;
   return r ? String(r.message ?? r.code) : w('web.why.not_connected');
 }
 

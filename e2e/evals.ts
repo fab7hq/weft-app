@@ -172,29 +172,6 @@ export const MEANT_QUESTIONS = [
   ...SEAL_QUESTIONS.slice(0, 4),
   { ...SEAL_QUESTIONS[4], readings: ['A short message under the field, in red.', 'A banner across the top of the page.'] },
 ];
-/** The person's decisions in weft, newest first, one asked again. */
-const decision = (id: string, behaviour: string, answer: string, answer_words: string, tone: string, day: string, files: string[], stale_line: string | null = null) =>
-  ({ id, behaviour, answer, answer_words, tone, day, files, stale: stale_line !== null, stale_line });
-export const DECISIONS = {
-  title: 'YOUR DECISIONS', count: '4 · 1 to ask again', changed: 'changed since',
-  list: [
-    decision('sel_2/d1', 'The sign-in button is off while it sends.', 'wanted', 'Wanted', 'teal', '10 Nov', ['src/login.rs']),
-    decision('sel_1/d1', 'Emails are written to the server log.', 'not_wanted', 'Not wanted', 'amber', '3 Nov', ['src/log.rs', 'AGENTS.md']),
-    decision('sel_1/d2', 'A session ends after 1 hour without activity.', 'wanted', 'Wanted', 'teal', '3 Nov', ['src/session.rs'],
-      'src/session.rs has changed since; the next Eval that touches it asks again'),
-    decision('sel_0/d1', 'The health page shows the build number.', 'wanted', 'Wanted', 'teal', '1 Nov', ['plans/weft/plan.md']),
-  ],
-};
-
-/** What the read check found in fab7. */
-export const SKIP_OUTPUT = { kind: 'untracked_bulk', path: 'output/', files: 329, bytes: 4_000_000, commits: 0, kinds_of_files: [['png', 329]], fix: { file: '.gitignore', line: '/output/' } };
-export const SKIP_EVIDENCE = {
-  kind: 'data_bulk', path: 'research/papers/to-err-is-agentic/evidence/', files: 13708, bytes: 52_000_000, commits: 0, kinds_of_files: [['json', 13708]],
-  fix: { file: '.gitattributes', line: 'research/papers/*/evidence/** linguist-generated=true' },
-};
-export const SKIP_MEDIA = { kind: 'committed_media', path: 'marketing/weft/assets/final/', files: 24, bytes: 0, commits: 0, kinds_of_files: [['png', 20], ['mp4', 4]], fix: { file: '.gitattributes', line: 'marketing/weft/assets/final/** linguist-generated=true' } };
-export const SKIP_DUMP = { kind: 'large_text', path: 'data/dump.sql', files: 1, bytes: 48_000_000, commits: 0, kinds_of_files: [['sql', 1]], fix: { file: '.gitattributes', line: 'data/dump.sql linguist-generated=true' } };
-
 /** claude, whose work it is. */
 const AGENT = '3f9a1c07b2de-0';
 export const EVAL: EvalPage = { view: VIEW, head: headOf(), agent: AGENT };
@@ -202,15 +179,15 @@ export const RUNNING_EVAL: EvalPage = { view: RUNNING, head: headOf({ eval: 'rea
 export const STILL_EVAL: EvalPage = { ...RUNNING_EVAL, view: STILL };
 export const RULED_EVAL: EvalPage = { ...EVAL, view: RULED };
 
-/** Each Eval with what was decided, and work recorded before 0.9 with one of them read whole. */
+/** Each Eval with how it came out, and one an earlier Weft made read whole. */
 export function pastReads(at: (h: number, m: number, back: number) => number): Reads {
-  const row = (id: string, title: string, by: string, when: number, decided: string, found: number): Past => ({ id, title, by, at: when, decided, found: found ? `${found} found` : 'nothing found', clean: found === 0 });
+  const row = (id: string, title: string, by: string, when: number, decided: string, found: number | null): Past => ({ id, earlier: id.startsWith('ask_'), title, by, at: when, decided, found: found === null ? null : found ? `${found} found` : 'nothing found', clean: found === 0 });
   const ask = { unit: 'ask_3', title: 'Add a health endpoint that reports the build number', harness: 'codex' };
   const session: Session = { session: '0199c1d4-2b3c-7d4e-9f50-61a2b3c4d5e6', harness: 'codex', state: 'ended', turn: null, title: 'health endpoint', started: at(10, 50, 36), at: at(11, 32, 36), resumable: true, asks: 2, agent: null };
   return {
     units: {
       ask_3: {
-        unit: 'ask_3', title: 'health endpoint', harness: 'codex', status: { state: 'sealed', decision: 'rejected' }, aside: '2 Asks · codex · Oct 25 · recorded before 0.9, read only',
+        unit: 'ask_3', title: 'health endpoint', harness: 'codex', status: { state: 'sealed', decision: 'rejected' }, aside: 'codex · Oct 25',
         steps: [
           { step: 'ask', ...ask, follow_up: false, aside: 'codex · sent 10:52' },
           { step: 'ask', unit: 'ask_5', title: 'Return 503 while the database is down', follow_up: true, aside: 'codex · sent 11:04' },
@@ -228,8 +205,7 @@ export function pastReads(at: (h: number, m: number, back: number) => number): R
     },
     past: {
       weft: {
-        reviewed: [row('evl_9', 'login redirect', 'claude', at(8, 40, 0), 'accepted', 0), row('evl_8', 'Round · Nov 28', 'game research', at(9, 0, 1), 'accepted', 1), row('evl_7', 'retry the upload', 'codex', at(15, 0, 3), 'no decision', 2)],
-        before: [row('ask_3', 'health endpoint', 'codex', at(10, 52, 36), 'rejected · broke something', 1), row('ask_6', 'build number', 'codex', at(9, 0, 36), 'accepted', 0), row('ask_7', 'telemetry opt-out', 'claude', at(9, 0, 38), 'accepted', 0), row('ask_8', 'dark mode tokens', 'claude', at(9, 0, 40), 'rejected · wrong approach', 1)],
+        evals: [row('evl_9', 'login redirect', 'claude', at(8, 40, 0), 'accepted', 0), row('evl_8', 'Round · Nov 28', 'game research', at(9, 0, 1), 'accepted', 1), row('evl_7', 'retry the upload', 'codex', at(15, 0, 3), 'no decision', 2), row('evl_6', 'sort the settings', 'codex', at(9, 0, 4), 'stopped', null), row('ask_3', 'health endpoint', 'codex', at(10, 52, 36), 'rejected · broke something', 1), row('ask_6', 'build number', 'codex', at(9, 0, 36), 'accepted', 0), row('ask_7', 'telemetry opt-out', 'claude', at(9, 0, 38), 'accepted', 0), row('ask_8', 'dark mode tokens', 'claude', at(9, 0, 40), 'rejected · wrong approach', 1)],
       },
     },
   };

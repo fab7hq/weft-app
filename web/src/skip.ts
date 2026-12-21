@@ -11,14 +11,12 @@ export interface Fix {
 
 /** Something the readers would read that Git could be told to skip. */
 export interface Finding {
-  kind: 'untracked_bulk' | 'data_bulk' | 'committed_media' | 'committed_build' | 'large_text' | 'sub_repo';
+  kind: 'untracked_bulk' | 'data_bulk' | 'committed_media' | 'committed_build' | 'large_text';
   /** The folder (with a trailing `/`) or file, from the project's root. */
   path: string;
-  /** How many files it holds; for a nested repository, how many have changes. */
+  /** How many files it holds. */
   files: number;
   bytes: number;
-  /** For a nested repository, its commits since the work began. */
-  commits: number;
   /** Its files by extension, the most first. */
   kinds_of_files: [string, number][];
   /** Null when no line keeps it out. */
@@ -53,17 +51,11 @@ export function findingWhat(f: Finding): string {
       return fill('skip.media', { n });
     case 'large_text':
       return fill('skip.large_text', { size: megabytes(f.bytes) });
-    // Not listed: nothing there is part of this project's Evals.
-    case 'sub_repo':
-      return '';
   }
 }
 
 /** The button that takes a finding's line, by the file it goes in. */
-export const fixLabel = (fix: Fix) => w(fix.file === '.gitignore' ? 'skip.add_ignore' : 'skip.mark_generated');
-
-/** What a project's settings list: never a nested repository. */
-export const inSettings = (findings: Finding[]) => findings.filter((f) => f.kind !== 'sub_repo');
+export const fixLabel = (fix: Fix) => w(fix.file === '.gitignore' ? 'skip.add_ignore' : 'skip.add_attributes');
 
 /** A line's words, so it wraps only between them: `research/papers/*\/evidence/**`, `linguist-generated=true`. */
 export const lineWords = (line: string) => line.split(' ');

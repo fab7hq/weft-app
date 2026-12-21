@@ -44,6 +44,48 @@ test('an Eval the machine would not start says why, and is asked for again only 
   expect(a.machine.of('eval')).toHaveLength(1);
 });
 
+test('an Eval waiting on what stops with projects\' own settings opens Settings', async ({ begin }) => {
+  const a = await begin();
+  a.machine.settings = { ...a.machine.settings, retired: [{}], what_stops: [{ name: 'weft', said: 'Codex read its Evals' }] };
+  a.machine.onEval = (m) => [{ type: 'error', req: m.req, code: 'settings_review', message: 'Read what stops first' }];
+  await agent(a);
+  await start(a).click();
+  await dialog(a).getByRole('button', { name: 'Proceed' }).click();
+  await expect(a.page.getByRole('dialog', { name: 'Your projects’ own settings stop' })).toBeVisible();
+});
+
+test('files it may not need are each skipped with their own line; it is counted again, the reader picked kept', async ({ begin }) => {
+  const a = await begin(claudeIs({}, {}, (s) => {
+    const r = s.reads.reviews[CLAUDE_UNIT].review as { to_read: unknown; skip: unknown[] };
+    r.to_read = { files: 1217, not_read: 0 };
+    r.skip = [
+      { kind: 'untracked_bulk', path: 'output/', files: 1212, bytes: 0, kinds_of_files: [], fix: { file: '.gitignore', line: '/output/' } },
+      { kind: 'large_text', path: 'tests/orders.json', files: 1, bytes: 1_200_000, kinds_of_files: [], fix: { file: '.gitattributes', line: 'tests/orders.json linguist-generated=true' } },
+    ];
+  }));
+  const review = () => a.machine.reads.reviews[CLAUDE_UNIT].review as { skip: unknown[] };
+  a.machine.onSkip = (m) => {
+    if (m.file === '.gitattributes') return [{ type: 'error', req: m.req, code: 'refused', message: 'the file is not yours to write' }];
+    review().skip = review().skip.slice(1);
+    return [{ type: 'ok', req: m.req, findings: [] }];
+  };
+  await agent(a);
+  await start(a).click();
+  await expect(dialog(a)).toContainText('1,213 files it may not need to read');
+  const rows = dialog(a).locator('.skip-row');
+  await expect(rows).toHaveText([/output\/ 1,212 files Git does not track\.gitignore\/output\/Add to \.gitignore/, /tests\/orders\.json 1 MB of text/]);
+  await dialog(a).locator('.reader > button').first().click();
+  await a.page.getByRole('option', { name: /Antigravity/ }).click();
+  await button(a, 'Add to .gitignore').click();
+  await expect(rows).toHaveCount(1);
+  expect(a.machine.of('skip_add')).toEqual([expect.objectContaining({ project: 'weft', file: '.gitignore', line: '/output/' })]);
+  await expect(dialog(a).locator('.reader > button').first()).toContainText('Antigravity');
+  // One the machine would not write says why, and stays.
+  await button(a, 'Add to .gitattributes').click();
+  await expect(dialog(a).getByRole('alert')).toHaveText('the file is not yours to write');
+  await expect(rows).toHaveCount(1);
+});
+
 test('nothing to check, or a turn still running: Eval waits', async ({ begin }) => {
   const a = await begin(claudeIs(works));
   await agent(a);

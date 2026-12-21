@@ -32,7 +32,7 @@
 .unit-aside { font-size: 12px; color: var(--fab7-muted); }
 .unit-body { display: flex; flex-direction: column; padding: 12px 20px; }
 .detail-pane .detail.unit-body { padding: 12px 20px; }
-.unit-label { flex: none; padding: 0 0 4px; }
+.unit-earlier { flex: none; margin: 0 0 14px; }
 .workflow { display: flex; flex-direction: column; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); }
 .step { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--fab7-line); background: none; color: var(--fab7-text); font: inherit; text-align: left; }
 .step:last-child { border-bottom: 0; }

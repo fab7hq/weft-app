@@ -101,7 +101,7 @@ export function sample(): Sample {
       reviews: {
         [CLAUDE_UNIT]: {
           unit: CLAUDE_UNIT, agent: 'claude', works: false,
-          review: { open: null, completed: null, unit: CLAUDE_UNIT, revision: 1, start: { from: 'session' }, cutoff: new Date(at(11, 24)).toISOString(), files: [], unattributed: [], gaps: ['what people see when they are signed out'], to_read: { files: 3, not_read: 1 }, messages: 2, decisions: 2 },
+          review: { open: null, completed: null, unit: CLAUDE_UNIT, revision: 1, start: { from: 'session' }, cutoff: new Date(at(11, 24)).toISOString(), files: [], unattributed: [], gaps: ['what people see when they are signed out'], to_read: { files: 3, not_read: 1 }, skip: [], messages: 2, decisions: 2 },
         },
       },
     },

@@ -355,7 +355,7 @@ function stateOf(mark: unknown, word: () => string): TeamRow['state'] {
     case 'not_asked':
       return { said: `○ ${w('team.not_asked')}`, tone: 'faint' };
     case 'idle':
-      return { said: `○ ${w('team.idle')}`, tone: 'faint' };
+      return { said: `○ ${w('turn.ready')}`, tone: 'teal' };
     case 'needs_you':
       return { said: `■ ${word()}`, tone: 'amber' };
     default:
@@ -588,7 +588,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const waits = queued[0];
     if (kind === 'lead') {
       const note = decided ? fill('team.decided', { said: decided }) : w(hasSteps ? 'team.hands_out' : 'team.picks');
-      // While it works, it decides what comes next; between, it is idle while its team runs. It takes no steps: no dot.
+      // While it works, it decides what comes next; between, it is ready while its team runs. It takes no steps: no dot.
       const said: TeamRow['state'] = r.mark === 'working' ? { said: `● ${w('team.deciding')}`, tone: 'teal' } : state ?? (ends ? stateOf('idle', needWord(agent)) : null);
       return { ...base, name: agent, app, note, on: titles(r.items), state: said, dot: null, faint: base.missing };
     }

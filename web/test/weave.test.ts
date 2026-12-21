@@ -331,7 +331,7 @@ describe('a team', () => {
     expect(teamAt(view).work[0].stage.at(-1)).toEqual([{ text: 'reviewer ◌ held', tone: 'muted' }]);
     // Between its turns, the lead of a running team is idle, with no dot.
     view.rows.rows[0].mark = null;
-    expect([teamAt(view).rows[0].state?.said, teamAt(view).rows[0].dot]).toEqual(['○ idle', null]);
+    expect([teamAt(view).rows[0].state?.said, teamAt(view).rows[0].dot]).toEqual(['○ ready', null]);
   });
 
   it('says a work waits for a wake: pending until its soonest, unless something needs you', () => {
@@ -503,7 +503,7 @@ describe("a team's rows", () => {
     view.coach = { pane: 7, round: false, changes: [{ commit: 'a1', line: 'x', at: at(28, 10) }, { commit: 'b2', line: 'y', at: at(29, 10) }] };
     view.cards = view.cards.filter((c: View) => c.kind !== 'proposal');
     const team = teamAt(view);
-    expect(team.rows.at(-1)).toMatchObject({ kind: 'coach', name: 'coach', app: 'Claude Code · effort high', on: 'last change Yesterday', state: { said: '○ idle' }, dot: 'ring', pane: 7 });
+    expect(team.rows.at(-1)).toMatchObject({ kind: 'coach', name: 'coach', app: 'Claude Code · effort high', on: 'last change Yesterday', state: { said: '○ ready', tone: 'teal' }, dot: 'ring', pane: 7 });
     expect(team.edges.at(-1)).toEqual({ from: 5, to: 6, back: false, dashed: true });
     view.coach.round = true;
     expect(teamAt(view).rows.at(-1)?.state?.said).toBe('● coaching');

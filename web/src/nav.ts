@@ -24,8 +24,6 @@ export type View =
   | { name: 'start'; machine: string; from: string; harness?: string; project: string }
   /** Settings: the open machine's sections and this device's; a phone's list when no section is named. */
   | { name: 'settings'; machine?: string; section?: Section }
-  /** A project's own settings: what differs from every project's. */
-  | { name: 'project'; machine: string; project: string }
   /** A team: what needs you, its rows, its work; `at`, a notice to scroll to. */
   | { name: 'team'; machine: string; project: string; weave: string; at?: string }
   /** One piece of a team's work. */

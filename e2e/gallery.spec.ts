@@ -269,11 +269,6 @@ const SCREENS: Record<string, Screen> = {
     await expect(at.page.locator('.tree-skeleton')).toBeVisible();
   } },
   ...Object.fromEntries(([['general', /^General/], ['eval', /^Eval/], ['account', /^Account/]] as const).map(([name, section]): [string, Screen] => [`settings-${name}`, { run: (at) => settings(at, section) }])),
-  'settings-project': { run: async (at) => {
-    await open(at);
-    await button(at, 'weft\u2019s settings').or(button(at, "weft's settings")).first().click();
-    await expect(at.page.locator('.skip-section')).toBeVisible();
-  } },
   ...Object.fromEntries(Object.entries({ page: files.REPORT, sheet: files.Q3, html: files.HTML_PAGE, pdf: files.BOARD, loading: files.ORDERS, unshown: files.DECK, video: files.VIDEO, document: files.PROPOSAL, notebook: files.NOTEBOOK_FILE, code: files.SCRIPT })
     .map(([name, n]): [string, Screen] => [`file-${name}`, { sample: files.reporting, run: async (at) => {
       at.machine.files = await files.served();

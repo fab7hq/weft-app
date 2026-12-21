@@ -1,17 +1,11 @@
 // The parts of a machine's settings that Settings' sections share (its name, a
-// setting's control, a reader's row, how long finished sessions stay), and what
-// stands behind a project's row. Each setting is the machine's, changed there at
-// once; every device is told.
+// setting's control, a reader's row, how long finished sessions stay). Each
+// setting is the machine's, changed there at once; every device is told.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as m from '../machine';
-import { back } from '../nav';
 import { ENTRIES, type Entry, type JudgeEval, KEEP_CHOICES, KEEP_FOREVER, KEEP_KEY, at, digitsOnly, effortChoices, keepChoice, keepDays, keepValue, machineName, modelChoices } from '../settings';
 import { fill, w } from '../words';
 import { useSupported } from './Apps';
-import { Mark } from './Tree';
-import { Saving } from './Wait';
-import { DecisionsSection } from './Decisions';
-import { SkipSection } from './Skip';
 
 /** The machine's settings, asked again each time it is reached. */
 export function useSettings() {
@@ -20,22 +14,6 @@ export function useSettings() {
     if (reached) void m.askSettings();
   }, [reached]);
   return m.settings.value;
-}
-
-/** The page's bar: on a desktop the mark and Back, on a phone Back and the title. */
-function Bar({ wide, title, backTo }: { wide: boolean; title: string; backTo: string }) {
-  return wide ? (
-    <div class="appbar">
-      <Mark />
-      <span class="spacer" />
-      <button class="back" type="button" onClick={back}>{`‹ ${w('web.settings.back')}`}</button>
-    </div>
-  ) : (
-    <div class="appbar">
-      <button class="back" type="button" onClick={back}>{`‹ ${backTo}`}</button>
-      <h1>{title}</h1>
-    </div>
-  );
 }
 
 /** What nothing set reads as for a judge's effort: its default by its value. */
@@ -206,22 +184,6 @@ export function Row({ e, s, named: [label, what] }: { e: Entry; s: Record<string
         <span class="settings-sub">{w(what)}</span>
       </label>
       <Control e={e} value={at(s, e.key)} />
-    </div>
-  );
-}
-
-/** What of a project stands behind its row's ⋯: the person's decisions in it, and the files an Eval should skip. */
-export function ProjectSettings({ project, wide }: { project: string; wide: boolean }) {
-  const title = fill('desktop.project.title', { project });
-  return (
-    <div class="app">
-      <Bar wide={wide} title={title} backTo={project} />
-      <div class="settings settings--machine settings--project">
-        {wide && <h1 class="settings-title">{title}</h1>}
-        <Saving />
-        <DecisionsSection project={project} />
-        <SkipSection project={project} />
-      </div>
     </div>
   );
 }

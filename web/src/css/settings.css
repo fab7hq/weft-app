@@ -101,14 +101,12 @@
 @media (min-width: 768px) {
   /* A machine's own pages, as wide as their cards; rows flush with the column. */
   .settings.settings--machine { width: 560px; padding-top: 28px; }
-  .settings.settings--project { width: 720px; }
   .settings--machine .settings-row { padding: 12px 0; }
   .settings--machine .switch-track { width: 40px; height: 24px; }
   .settings--machine .switch-knob { width: 18px; height: 18px; }
   .rf .rf-head { padding: 12px 0 4px; }
   /* A project's own: what differs under the title, its own values in
      the accent, and the choice to add one as a link. */
-  .settings--project .settings-row--setting .settings-select { border-color: var(--fab7-accent); color: var(--fab7-accent); }
 }
 
 /* Workflow: a choice as plain words with › on a phone; a judge's

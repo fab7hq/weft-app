@@ -1,7 +1,7 @@
 // The menu and Settings: on a desktop the menu opens under its button and
 // Settings lists its sections beside the one shown; on a phone the button
 // opens Settings' list, each row its page. Leaving asks first, and is
-// coloured by what it costs. A project's settings list what an Eval should skip.
+// coloured by what it costs.
 import { expect, test, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 import { FakeMachine } from './fake-machine';
 import { CLAUDE, agree, sample, tab } from './sample';
@@ -11,10 +11,9 @@ const AMBER = 'rgb(237, 187, 91)';
 const RED = 'rgb(248, 81, 73)';
 const BLUE = 'rgb(88, 166, 255)';
 
-async function opened(page: Page, context: BrowserContext, skip: FakeMachine['skip'] = {}) {
+async function opened(page: Page, context: BrowserContext) {
   const machine = await FakeMachine.start();
   Object.assign(machine, agree(sample()));
-  machine.skip = skip;
   await signIn(context, person('octo', [{ name: 'studio', address: machine.address }, { name: 'laptop' }]));
   await page.goto('/');
   await page.getByRole('button', { name: /studio/ }).click();
@@ -489,46 +488,9 @@ test('forgetting this device drops what was being written, and makes the machine
   await machine.close();
 });
 
-const OUTPUT = { kind: 'untracked_bulk', path: 'output/', files: 329, bytes: 4_000_000, commits: 0, kinds_of_files: [['png', 329]], fix: { file: '.gitignore', line: '/output/' } };
-const EVIDENCE = {
-  kind: 'data_bulk', path: 'research/papers/to-err-is-agentic/evidence/', files: 13708, bytes: 52_000_000, commits: 0, kinds_of_files: [['json', 13708]],
-  fix: { file: '.gitattributes', line: 'research/papers/*/evidence/** linguist-generated=true' },
-};
-/** A path no screen is as wide as, and its line. */
-const DEEP = `${'very-long-folder-name/'.repeat(8)}generated-output-of-a-run/`;
-const LONG = { kind: 'committed_media', path: DEEP, files: 1200, bytes: 9_000_000, commits: 0, kinds_of_files: [['png', 1200]], fix: { file: '.gitattributes', line: `${DEEP}** linguist-generated=true` } };
-
-/** Nothing on the page is wider than the window. */
-async function fits(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-}
-
-test('a project\'s settings list the files an Eval should skip; a line taken goes, Check again asks the machine, and nothing left says so', async ({ page, context }) => {
-  const machine = await opened(page, context, { weft: [OUTPUT, EVIDENCE, LONG] });
-  machine.onSkip = (m) => [{ type: 'ok', req: m.req, findings: m.type === 'skip_add' ? [EVIDENCE, LONG] : [] }];
-  await page.getByRole('button', { name: "weft's settings" }).first().click();
-  const section = page.getByRole('region', { name: 'FILES AN EVAL SHOULD SKIP' });
-  await expect(section.locator('.skip-head')).toHaveText('FILES AN EVAL SHOULD SKIPCheck again');
-  await expect(section.locator('.skip-what')).toHaveText([
-    'output/ — 329 files Git does not track',
-    'research/papers/to-err-is-agentic/evidence/ — 13,708 data files (json)',
-    `${DEEP} — 1,200 images and videos`,
-  ]);
-  await expect(section.getByRole('button', { name: /^(Add to \.gitignore|Mark as generated)$/ })).toHaveText(['Add to .gitignore', 'Mark as generated', 'Mark as generated']);
-  await fits(page);
-
-  await section.getByRole('button', { name: 'Add to .gitignore' }).click();
-  await expect.poll(() => machine.of('skip_add')).toEqual([expect.objectContaining({ project: 'weft', file: '.gitignore', line: '/output/' })]);
-  await expect(section.locator('.skip-row')).toHaveCount(2);
-
-  // The machine finds otherwise: every device is told.
-  machine.send({ type: 'skip', project: 'weft', findings: [EVIDENCE] });
-  await expect(section.locator('.skip-row')).toHaveCount(1);
-
-  await section.getByRole('button', { name: 'Check again' }).click();
-  await expect.poll(() => machine.of('skip_check')).toEqual([expect.objectContaining({ project: 'weft' })]);
-  await expect(section.getByRole('status')).toHaveText('✓Every file to skip is already ignored');
-  await expect(section.locator('.skip-row')).toHaveCount(0);
-  await fits(page);
+test('a project\'s row starts an agent and has no settings of its own', async ({ page, context }) => {
+  const machine = await opened(page, context);
+  const row = page.getByRole('treeitem', { name: 'weft', exact: true });
+  await expect(row.getByRole('button')).toHaveText(['+']);
   await machine.close();
 });

@@ -208,7 +208,6 @@ function ProjectRows({ p, moves, q }: { p: m.Project; moves: Moves; q: string })
         {/* What a search found, or a project reopened; folded, what waits in it. */}
         {(q || p.reopened) && <span class="tree-aside">{q ? fill('tree.match', { n: String(agents.length + teams.length) }) : w('web.reopened')}</span>}
         {!open && !p.reopened && p.needs > 0 && <span class="tree-aside needs" data-needs-you="true">{`■ ${p.needs}`}</span>}
-        <button class="tree-plus" type="button" aria-label={fill('desktop.project.title', { project: p.project })} onClick={(e) => (e.stopPropagation(), go({ name: 'project', machine: machine.id, project: p.project }))}>⋯</button>
         <button class="tree-plus" type="button" aria-label={fill('web.start.in', { project: p.project })} onClick={(e) => (e.stopPropagation(), go({ name: 'start', machine: machine.id, from: p.project, project: p.project }))}>+</button>
       </div>
       {open && p.reopened && <Reopened p={p} machine={machine} />}

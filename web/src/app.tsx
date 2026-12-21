@@ -17,7 +17,6 @@ import { FailedLine, PreparingBar, WorkingBar } from './views/Wait';
 import { tapped } from './tapped';
 import { Mark, TreePage } from './views/Tree';
 import { Machines } from './views/Machines';
-import { ProjectSettings } from './views/MachineSettings';
 import { Settings } from './views/Settings';
 import { Wide } from './views/Wide';
 import { SignIn } from './views/SignIn';
@@ -221,12 +220,6 @@ export function App() {
       const m = a.machines.find((x) => x.id === (view.machine ?? machine.current.value?.id)) ?? null;
       if (m) machine.open(m);
       return <Settings login={a.login} wide={wide.value} machine={m} section={view.section} />;
-    }
-    case 'project': {
-      const m = a.machines.find((x) => x.id === view.machine);
-      if (!m) return <Machines list={a.machines} wide={wide.value} onRemoved={removed} />;
-      machine.open(m);
-      return <ProjectSettings project={view.project} wide={wide.value} />;
     }
     case 'notices': {
       const m = a.machines.find((x) => x.id === view.machine);

@@ -107,6 +107,12 @@ test('each reader\'s model and effort open in place, and close again', async ({ 
   const machine = await opened(page, context);
   await settings(page, info, /^Eval/);
   const each = page.getByRole('button', { name: 'Each reader’s model and effort' });
+  // The session's own app reads as it starts: there is nothing to choose.
+  machine.settings = { machine: {}, effective: { name: 'studio', keep_days: 7 } };
+  machine.send({ type: 'settings', settings: machine.settings });
+  await expect(each).toHaveCount(0);
+  machine.settings = { machine: { eval: { debate: { harness: 'codex' } } }, effective: { name: 'studio', keep_days: 7 } };
+  machine.send({ type: 'settings', settings: machine.settings });
   await expect(page.locator('.settings-readers')).toHaveCount(0);
   await each.click();
   await expect(each).toHaveAttribute('aria-expanded', 'true');
@@ -118,9 +124,12 @@ test('each reader\'s model and effort open in place, and close again', async ({ 
   machine.send({ type: 'settings', settings: machine.settings });
   const model = page.locator('#machine-eval-debate-read-model');
   await expect(model).toHaveValue('luna');
-  await expect(model.locator('option')).toHaveText(['Session\'s model', 'GPT Sol', 'GPT Luna']);
+  await expect(model.locator('option')).toHaveText(['GPT Sol', 'GPT Luna']);
   const effort = page.locator('#machine-eval-debate-read-effort');
-  await expect(effort.locator('option')).toHaveText([/efault/, 'low']);
+  await expect(effort.locator('option')).toHaveText(['Default', 'low']);
+  const asks = page.locator('#machine-eval-debate-question-effort');
+  await expect(asks.locator('option:checked')).toHaveText('high');
+  await expect(asks.locator('option')).toHaveText(['high', 'max']);
   await effort.selectOption('low');
   await expect.poll(() => machine.of('set').at(-1)).toMatchObject({ key: ['eval', 'debate', 'read', 'effort'], value: 'low' });
   await each.click();

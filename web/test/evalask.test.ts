@@ -62,6 +62,12 @@ describe('who reads it', () => {
     expect(openMessage('/w', 'u', 'r', r)).toEqual({ type: 'eval', project: '/w', unit: 'u', request: 'r', harness: 'codex' });
   });
 
+  it('is on no model of another app, and with only an effort set, on what its app starts on', () => {
+    const debate = (read: object, harness?: string) => ({ eval: { debate: { harness, read } } });
+    expect(readerOf(debate({ model: 'gpt', effort: 'low' }), 'claude-code', none, offers, own)).toMatchObject({ model: { id: 'haiku' }, effort: { id: 'low' }, efforts: byId('low'), set: true });
+    expect(readerOf(debate({ effort: 'low' }, 'codex'), 'claude-code', none, offers, own)).toMatchObject({ model: { id: 'gpt' }, efforts: byId('low'), set: true });
+  });
+
   it('is who the person picks, with no session of it open, on what it starts on', () => {
     expect(readerOf({}, 'claude-code', { ...none, harness: 'codex' }, offers, own)).toMatchObject({ model: { name: 'GPT' }, effort: { id: 'low' }, models: [{ id: 'gpt' }] });
   });

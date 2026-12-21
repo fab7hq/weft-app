@@ -144,17 +144,21 @@ export interface RunsOn { judge?: JudgeEval; offers?: Offers }
 
 const byId = (ids: string[]): Named[] => ids.map((id) => ({ id, name: id }));
 
-/** A judge's efforts on `model`, else on the one its app starts on, and what nothing set reads as: its default by its value. */
-export function effortChoices({ judge, offers }: RunsOn, role: string, model?: string): { none: [string, string | null]; efforts: Named[] } {
-  const dflt = judge?.default[role];
-  const said = offers?.models.find((x) => x.id === (model ?? offers.model))?.efforts;
-  return { none: dflt ? ['desktop.settings.effort_default', dflt] : ['desktop.settings.own_effort', null], efforts: said ?? byId(judge?.efforts ?? EFFORTS) };
+/** What a judge can be set to; `starts`, what it runs on with nothing set, where its app said it. */
+export interface Choices { starts?: Named; all: Named[] }
+
+/** A judge's efforts on `model`, else on the one its app starts on. */
+export function effortChoices({ judge, offers }: RunsOn, model?: string): Choices {
+  const on = model ?? offers?.model;
+  const all = offers?.models.find((x) => x.id === on)?.efforts;
+  if (!all) return { all: byId(judge?.efforts ?? EFFORTS) };
+  return { starts: on === offers?.model ? all.find((x) => x.id === offers?.effort) : undefined, all };
 }
 
 /** A judge's models, and whether any other may be typed; where nothing says them, typed. */
-export function modelChoices({ judge, offers }: RunsOn): { models: Named[]; typed: boolean } {
-  if (offers) return { models: offers.models, typed: false };
-  return judge ? { models: byId(judge.models ?? []), typed: judge.model_typed } : { models: [], typed: true };
+export function modelChoices({ judge, offers }: RunsOn): Choices & { typed: boolean } {
+  if (offers) return { starts: offers.models.find((x) => x.id === offers.model), all: offers.models, typed: false };
+  return judge ? { all: byId(judge.models ?? []), typed: judge.model_typed } : { all: [], typed: true };
 }
 
 /** The value at `key` in a settings table, if it holds one. */

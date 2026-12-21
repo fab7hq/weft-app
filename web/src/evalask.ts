@@ -76,13 +76,15 @@ export function readerOf(settings: Record<string, unknown> | undefined, own: str
   const routed = judgesIn(settings) ?? own;
   // What settings say of the reading is of the app they say reads.
   const role = (key: string) => (!picked.harness || picked.harness === routed ? at(settings, ['eval', 'debate', 'read', key]) : undefined) || undefined;
+  // A model is one app's: with no app set, it is of none.
+  const ofApp = judgesIn(settings) || role('harness') ? role('model') : undefined;
   const harness = picked.harness && picked.harness !== routed ? picked.harness : (role('harness') ?? routed);
   const app = offers?.[harness];
   const models = app?.models ?? [];
-  const set = role('model') !== undefined || role('effort') !== undefined;
+  const set = ofApp !== undefined || role('effort') !== undefined;
   // The work's own app reads on what its session runs on; another on what it starts on.
   const starts = session?.harness === harness && session.model ? session : app;
-  const model = picked.model ?? (set ? role('model') : starts?.model) ?? null;
+  const model = picked.model ?? (set ? (ofApp ?? app?.model) : starts?.model) ?? null;
   const efforts = models.find((x) => x.id === model)?.efforts ?? [];
   // Another model may not take the effort of the one before.
   const before = set ? role('effort') : starts?.effort;

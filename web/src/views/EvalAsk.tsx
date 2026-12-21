@@ -78,7 +78,7 @@ function ReadBy({ a, own, r }: { a: Asked; own: string; r: Reader }) {
         <button class={a.menu === 'reader' ? 'small-act is-open' : 'small-act'} type="button" aria-haspopup="listbox" aria-expanded={a.menu === 'reader'} onClick={() => open('reader')}>{title(r.harness)} <i aria-hidden="true">{a.menu === 'reader' ? '▴' : '▾'}</i></button>
       </span>
       {r.model && <button class="msg-pick" type="button" aria-label={w('composer.model')} aria-expanded={a.menu === 'model'} disabled={r.models.length === 0} onClick={() => open('model')}>{r.model.name}</button>}
-      {r.efforts.length > 0 && <button class="msg-pick msg-pick--effort" type="button" aria-label={w('composer.effort')} aria-expanded={a.menu === 'effort'} onClick={() => open('effort')}>{r.effort?.name ?? w('desktop.settings.own_effort')}</button>}
+      {r.efforts.length > 0 && <button class="msg-pick msg-pick--effort" type="button" aria-label={w('composer.effort')} aria-expanded={a.menu === 'effort'} onClick={() => open('effort')}>{r.effort?.name ?? w('desktop.settings.default')}</button>}
     </div>
   );
 }

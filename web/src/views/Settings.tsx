@@ -292,11 +292,14 @@ function EvalSection() {
       <Row e={ENTRIES[0]} s={s} named={['settings.eval.read_by', 'settings.eval.read_by_what']} />
       <Head label={w('settings.eval.care')} />
       <Care />
-      <button class="settings-row set-each" type="button" aria-expanded={each} onClick={() => setEach(!each)}>
-        <span class="settings-text">{w('settings.eval.each')}</span>
-        <span class="settings-sub" aria-hidden="true">{each ? '▾' : '▸'}</span>
-      </button>
-      {each && ROLES.map(([role, , word]) => <RoleRow key={role} role={role} word={word} s={s} on={{ judge, offers }} />)}
+      {/* The work's own app is another for each work: it reads as it starts. */}
+      {harness && (
+        <button class="settings-row set-each" type="button" aria-expanded={each} onClick={() => setEach(!each)}>
+          <span class="settings-text">{w('settings.eval.each')}</span>
+          <span class="settings-sub" aria-hidden="true">{each ? '▾' : '▸'}</span>
+        </button>
+      )}
+      {harness && each && ROLES.map(([role, , word]) => <RoleRow key={role} role={role} word={word} s={s} on={{ judge, offers }} />)}
       <EvalNever />
     </>
   );

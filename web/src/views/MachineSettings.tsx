@@ -3,7 +3,7 @@
 // setting is the machine's, changed there at once; every device is told.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as m from '../machine';
-import { ENTRIES, type Entry, KEEP_CHOICES, KEEP_DAYS, KEEP_FOREVER, KEEP_KEY, type RunsOn, at, digitsOnly, effortChoices, keepChoice, keepDays, keepValue, machineName, modelChoices } from '../settings';
+import { type Choices, ENTRIES, type Entry, KEEP_CHOICES, KEEP_DAYS, KEEP_FOREVER, KEEP_KEY, type RunsOn, at, digitsOnly, effortChoices, judgesIn, keepChoice, keepDays, keepValue, machineName, modelChoices } from '../settings';
 import { fill, w } from '../words';
 import type { Supported } from '../apps';
 import { useSupported } from './Apps';
@@ -18,24 +18,17 @@ export function useSettings() {
   return m.settings.value;
 }
 
-/** What nothing set reads as for a judge's effort: its default by its value. */
-function effortNone([key, effort]: [string, string | null]): string {
-  return effort ? fill(key, { effort }) : w(key);
-}
-
-/** A setting's choices, by value; the first is nothing set, and what is set
- * is one of them, offered now or not. */
+/** A setting's choices, by value; the first is nothing set, by what applies
+ * then, and what is set is one of them, offered now or not. */
 function choicesOf(e: Entry, on: RunsOn, value: string | undefined, supported: Supported[] | null): [string, string][] {
-  const [none, all] = (() => {
-    if (e.kind === 'effort') {
-      const c = effortChoices(on, e.key[2], at(m.settings.value?.machine, [...e.key.slice(0, 3), 'model']));
-      return [effortNone(c.none), c.efforts];
-    }
-    if (e.kind === 'model') return [w('desktop.settings.own_model'), modelChoices(on).models];
-    return [w('desktop.settings.where_eval_runs'), (supported ?? []).map((h) => ({ id: h.harness, name: h.title }))];
-  })();
+  const { starts, all }: Choices =
+    e.kind === 'effort' ? effortChoices(on, at(m.settings.value?.machine, [...e.key.slice(0, 3), 'model']))
+    : e.kind === 'model' ? modelChoices(on)
+    : { all: (supported ?? []).map((h) => ({ id: h.harness, name: h.title })) };
+  const none = starts?.name ?? w(e.kind === 'debate' ? 'desktop.settings.where_eval_runs' : 'desktop.settings.default');
   const known = !value || all.some((x) => x.id === value);
-  return [['', none], ...all.map((x): [string, string] => [x.id, x.name]), ...(known ? [] : [[value, value] as [string, string]])];
+  const other = all.filter((x) => x.id !== starts?.id);
+  return [['', none], ...other.map((x): [string, string] => [x.id, x.name]), ...(known ? [] : [[value, value] as [string, string]])];
 }
 
 /** A setting's control: a choice of harnesses, efforts or models, or a model typed and kept on Enter or leaving. A
@@ -49,16 +42,18 @@ function Control({ e, value, on = {} }: { e: Entry; value: string | undefined; o
   if (e.kind === 'model' && modelChoices(on).typed) {
     const keep = () => typed.trim() !== (value ?? '') && set(typed.trim());
     return (
-      <input id={id} class="settings-input" value={typed} placeholder={w('desktop.settings.own_model')}
+      <input id={id} class="settings-input" value={typed} placeholder={w('desktop.settings.default')}
         onInput={(ev) => setTyped((ev.target as HTMLInputElement).value)} onBlur={keep}
         onKeyDown={(ev) => ev.key === 'Enter' && (ev.target as HTMLInputElement).blur()} />
     );
   }
   const options = choicesOf(e, on, value, supported);
-  if (e.kind === 'model' && options.length === 1) return <span class="settings-sub settings-session">{w('desktop.settings.own_model')}</span>;
+  if (e.kind === 'model' && options.length === 1) return <span class="settings-sub settings-session">{w('desktop.settings.default')}</span>;
+  // What applies with nothing set is the first, also when it was set by its name.
+  const shown = options.some(([v]) => v === value) ? value : '';
   return (
     <span class="settings-pick">
-      <select id={id} class="settings-select" value={value ?? ''} onChange={(ev) => set((ev.target as HTMLSelectElement).value)}>
+      <select id={id} class="settings-select" value={shown} onChange={(ev) => set((ev.target as HTMLSelectElement).value)}>
         {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
       </select>
     </span>
@@ -68,7 +63,7 @@ function Control({ e, value, on = {} }: { e: Entry; value: string | undefined; o
 /** A change to `e` the connection dropped under, in its choices' words. */
 function ChoiceUnsaved({ e, value, on = {} }: { e: Entry; value: string | undefined; on?: RunsOn }) {
   const options = choicesOf(e, on, value, useSupported());
-  const said = (v: unknown) => options.find(([x]) => x === (v ?? ''))?.[1] ?? String(v ?? '');
+  const said = (v: unknown) => (options.find(([x]) => x === (v ?? '')) ?? (v === value ? options[0] : undefined))?.[1] ?? String(v ?? '');
   return <Unsaved of={e.key} asked={said} was={said(value)} />;
 }
 
@@ -195,14 +190,15 @@ export function RoleRow({ role, word, s, on }: { role: string; word: string; s: 
 
 /** One setting's row: its name and what it does, and its control. */
 export function Row({ e, s, named: [label, what] }: { e: Entry; s: Record<string, unknown> | undefined; named: [label: string, what: string] }) {
+  const value = e.kind === 'debate' ? judgesIn(s) : at(s, e.key);
   return (
     <div class="settings-row settings-row--setting">
       <label class="settings-text" for={`machine-${e.key.join('-')}`}>
         <span>{w(label)}</span>
         <span class="settings-sub">{w(what)}</span>
-        <ChoiceUnsaved e={e} value={at(s, e.key)} />
+        <ChoiceUnsaved e={e} value={value} />
       </label>
-      <Control e={e} value={at(s, e.key)} />
+      <Control e={e} value={value} />
     </div>
   );
 }

@@ -45,7 +45,7 @@ const SCREENS: Record<string, Screen> = {
     await button(at, 'Start an agent in weft').click();
   } },
   'agent-opening': { sample: base((s) => {
-    const a = { ...tab(`${WEFT}-9`, 'weft', 'claude'), opening: { since: NOW - 8_000, stuck: false, steps: [{ key: 'step.starting', state: 'done' as const, args: { harness: 'claude' } }, { key: 'step.waiting_ready', state: 'now' as const, args: { agent: 'claude' } }] } };
+    const a = tab(`${WEFT}-9`, 'weft', 'claude');
     s.agents.unshift(a);
     s.sessions[a.agent] = told(a.agent, 'claude', { runs: 'starting', turn: null }, { stands: { mark: 'works', said: 'starting' } });
     s.tree[0].agents.rows.unshift(sessionOf(a, null, at(11, 31)));

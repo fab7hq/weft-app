@@ -12,11 +12,10 @@ import { Conversation } from './Conversation';
 import { Foot, Letter } from './Foot';
 import { MakingSide, MakingUnder, makingOfAgent } from './NewTeam';
 import { HeaderPills } from './Status';
-import { FailedLine, PaneOpening } from './Wait';
+import { FailedLine } from './Wait';
 
 const Talk = ({ agent, wide }: { agent: string; wide: boolean }) => (
   <div class="pane-wrap">
-    <PaneOpening agent={[...m.agents.value, ...m.judges.value].find((x) => x.agent === agent)} />
     <Conversation key={agent} agent={agent} wide={wide} />
   </div>
 );

@@ -27,8 +27,6 @@ export interface Agent {
   since: number;
   /** The Eval it judges, for a judge the machine started. */
   judge?: string;
-  /** While Weft opens its pane: the steps, since when, and whether its agent never took what Weft typed. */
-  opening?: { steps: Record<string, unknown>[]; since: number; stuck: boolean } | null;
 }
 
 /** A session, as AGENTS lists it. */

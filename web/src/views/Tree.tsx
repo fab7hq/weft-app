@@ -12,6 +12,7 @@ import { go } from '../nav';
 import { SHAPE, TONE, standsOf } from '../stands';
 import { failed, why } from '../waits';
 import { teamOfAgent, titleOf } from '../weave';
+import { resolvedTheme } from '../theme';
 import { agentName, fill, w } from '../words';
 import { HeaderPills, Strips } from './Status';
 import { Dot } from './Wait';
@@ -43,8 +44,11 @@ function fold(key: string): void {
 
 /** Weft's banner: its woven mark and its name, as the desktop draws them. */
 export function Mark() {
-  return <img class="mark" src="/icons/weft-banner-dark.svg" alt="Weft" />;
+  return <img class="mark" src={banner()} alt="Weft" />;
 }
+
+/** The banner drawn for the sheet shown. */
+const banner = () => `/icons/weft-banner-${resolvedTheme.value}.svg`;
 
 /** The checklist's lines: what each says, and how to make it hold while it does not. */
 const NEEDS = [
@@ -257,7 +261,7 @@ export function Woven() {
   const none = !weaving && m.tree.value.length === 0;
   return (
     <div class={weaving ? 'woven hairline-grid woven--weaving' : 'woven hairline-grid'}>
-      <img class="woven-mark" src="/icons/weft-banner-dark.svg" alt="" aria-hidden="true" />
+      <img class="woven-mark" src={banner()} alt="" aria-hidden="true" />
       {none && <p class="woven-said">{w('web.workspace.empty')}</p>}
     </div>
   );

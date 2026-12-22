@@ -181,6 +181,24 @@ test('what stops with projects\' own settings is read over Eval\'s alone; Procee
   await machine.close();
 });
 
+test('Appearance is this device’s: System follows it, a choice stays after a reload', async ({ page, context }, info) => {
+  const machine = await opened(page, context);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await settings(page, info, /^General/);
+  const sheet = page.locator('html');
+  const group = page.getByRole('radiogroup', { name: 'Appearance' });
+  await expect(group.getByRole('radio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet).toHaveAttribute('data-theme', 'light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(sheet).toHaveAttribute('data-theme', 'dark');
+  await group.getByRole('radio', { name: 'Light' }).click();
+  await expect(sheet).toHaveAttribute('data-theme', 'light');
+  if (desktop(info)) await expect(page.locator('img.mark').first()).toHaveAttribute('src', /banner-light/);
+  await page.reload();
+  await expect(sheet).toHaveAttribute('data-theme', 'light');
+  await machine.close();
+});
+
 test('General names the machine, the system’s name until changed', async ({ page, context }, info) => {
   const machine = await opened(page, context);
   const system = 'Ada’s MacBook Pro';
@@ -197,7 +215,7 @@ test('General names the machine, the system’s name until changed', async ({ pa
   await settings(page, info, /^General/);
   const field = page.getByRole('textbox', { name: /^Name/ });
   await expect(field).toHaveValue(system);
-  await expect(page.locator('.settings-row .settings-text > span:first-child')).toHaveText(['Name', 'Start Weft at login', 'Notify me', 'Keep finished sessions']);
+  await expect(page.locator('.settings-row .settings-text > span:first-child')).toHaveText(['Appearance', 'Name', 'Start Weft at login', 'Notify me', 'Keep finished sessions']);
 
   await field.fill('  Studio  ');
   await field.press('Enter');

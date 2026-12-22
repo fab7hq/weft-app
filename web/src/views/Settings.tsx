@@ -11,6 +11,7 @@ import { Confirm, type Cost } from './Confirm';
 import * as m from '../machine';
 import { back, go, reset, swap, type Section } from '../nav';
 import { ENTRIES, HOW_HARD, type HowHard, KEYS, ROLES, howHard, judgesIn, machineName, machineSwitch, offersOf } from '../settings';
+import { type Appearance, appearance, setAppearance } from '../theme';
 import { fill, w } from '../words';
 import { Mark } from './Tree';
 import * as push from '../push';
@@ -233,6 +234,39 @@ function NotifyRow() {
   );
 }
 
+const APPEARANCES: [Appearance, string][] = [
+  ['system', 'settings.appearance.system'],
+  ['light', 'settings.appearance.light'],
+  ['dark', 'settings.appearance.dark'],
+];
+
+/** Appearance: System, Light or Dark, stored on this device only. */
+function AppearanceRow() {
+  const current = appearance.value;
+  return (
+    <div class="settings-row settings-row--setting">
+      <span class="settings-text">
+        <span>{w('settings.appearance')}</span>
+        <span class="settings-sub">{w('settings.appearance_what')}</span>
+      </span>
+      <span class="set-theme" role="radiogroup" aria-label={w('settings.appearance')}>
+        {APPEARANCES.map(([choice, key]) => (
+          <button
+            key={choice}
+            type="button"
+            role="radio"
+            aria-checked={current === choice}
+            class="set-theme-opt"
+            onClick={() => setAppearance(choice)}
+          >
+            {w(key)}
+          </button>
+        ))}
+      </span>
+    </div>
+  );
+}
+
 /** General: the machine's name, Start Weft at login, Notify me and how long
  * finished sessions stay. */
 function General({ machine }: { machine: api.Machine }) {
@@ -390,6 +424,7 @@ function Shown({ section, login, machine }: { section: Section; login: string; m
   const off = m.link.value !== 'connected';
   return (
     <>
+      {section === 'general' && <AppearanceRow />}
       {off && <p class="set-save set-save--no set-offline" role="alert"><span aria-hidden="true">■</span><span>{fill('settings.offline', { machine: machineName(s, machine.name) })}</span></p>}
       <fieldset class="set-fields" disabled={off}>
         {section === 'apps' ? <AppsSection /> : !s ? !off && <Coming /> : section === 'general' ? <General machine={machine} /> : <EvalSection />}

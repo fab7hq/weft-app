@@ -236,3 +236,12 @@ button.set-app { cursor: pointer; }
 .set-kv { cursor: default; }
 .set-kv .set-said { font-size: 15px; }
 .set-up { align-self: flex-start; margin: 0 0 6px; padding: 0; border: 0; background: none; color: var(--fab7-accent); font: 14px var(--font-sans); cursor: pointer; }
+
+/* Appearance: System, Light or Dark, one of three side by side. */
+.set-theme { flex: none; display: inline-flex; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); overflow: hidden; }
+.set-theme-opt { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 12px; border: 0; border-left: 1px solid var(--fab7-line); background: transparent; color: var(--fab7-muted); font: 400 13.5px var(--font-sans); cursor: pointer; user-select: none; }
+.set-theme-opt:first-child { border-left: 0; }
+.set-theme-opt[aria-checked="true"] { background: var(--fab7-selected); color: var(--fab7-accent); font-weight: 600; }
+@container (min-width: 768px) {
+  .set-theme-opt { height: 34px; padding: 0 13px; font-size: 13px; }
+}

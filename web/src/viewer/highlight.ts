@@ -144,9 +144,13 @@ export async function tokenizer(lang: string | null): Promise<Tokenizer | null> 
   };
 }
 
+/** The theme's colours as the sheet's tokens, so code reads on either sheet. */
+const TOKEN: Record<string, string> = { '#58a6ff': 'var(--fab7-accent)', '#39c5bb': 'var(--fab7-teal)', '#edbb5b': 'var(--fab7-amber-text)', '#6e7b8f': 'var(--fab7-faint)' };
+
 function toToken(t: { content: string; color?: string; fontStyle?: number }): Token {
   const out: Token = { text: t.content };
-  if (t.color && t.color.toLowerCase() !== FG) out.color = t.color;
+  const color = t.color?.toLowerCase();
+  if (color && color !== FG) out.color = TOKEN[color] ?? t.color;
   if (t.fontStyle && t.fontStyle & 2) out.bold = true;
   if (t.fontStyle && t.fontStyle & 1) out.italic = true;
   return out;

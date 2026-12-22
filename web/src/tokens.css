@@ -6,6 +6,7 @@
 
   /* Canvas & Surface Hierarchy (getfab7.com) */
   --weft-board: #0e1524;
+  --fab7-paper: #ffffff;         /* A document's own page: white on either sheet */
   --fab7-void: #05080f;          /* Terminal & Conversation deep well */
   --fab7-canvas: #090d16;        /* Primary app & window canvas */
   --fab7-panel: #0b111d;         /* Chrome bars, headers, docked sheets */
@@ -44,6 +45,48 @@
   --weft-radius-panel: 6px;      /* Menus, popovers, sheets */
   --weft-step-ease: 100ms steps(2, end);
 }
+
+/* The light sheet: the same tokens, on white. */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --weft-board: #e8eef5;
+  --fab7-void: #ffffff;
+  --fab7-canvas: #f5f7fa;
+  --fab7-panel: #edf1f7;
+  --fab7-surface: #ffffff;
+  --fab7-selected: #e2eaf5;
+  --fab7-titlebar: #e8eef5;
+
+  --fab7-line: #d5dde9;
+  --fab7-line-hover: #b8c5d9;
+  --fab7-grid-hairline: rgba(15, 23, 42, 0.06);
+
+  --fab7-text: #0f172a;
+  --fab7-muted: #475569;
+  --fab7-faint: #64748b;
+
+  --fab7-accent: #1d5fd6;
+  --fab7-button: #1d5fd6;
+  --fab7-on-button: #ffffff;
+  --fab7-selection: #1d5fd6;
+  --fab7-teal: #0d857e;
+  --fab7-teal-bg: #e6f4f3;
+  --fab7-amber: #b37409;
+  --fab7-amber-text: #9a6106;
+  --fab7-amber-bg: #fdf5e6;
+  --fab7-orange: #c2590a;
+  --fab7-danger: #c82829;
+  --fab7-danger-bg: #fceaea;
+}
+
+:root[data-theme="light"] .set-chip--ok { border-color: #9ed8d3; }
+:root[data-theme="light"] .set-chip--warn { border-color: #e6c687; }
+:root[data-theme="light"] .switch-knob { background: #ffffff; }
+:root[data-theme="light"] .notices-dim,
+:root[data-theme="light"] .sheet-backdrop,
+:root[data-theme="light"] .sure-backdrop { background: rgba(15, 23, 42, 0.24); }
+:root[data-theme="light"] .drop-zone { background: rgba(226, 234, 245, 0.92); }
 
 * {
   box-sizing: border-box;

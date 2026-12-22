@@ -267,15 +267,15 @@ describe('highlighting', () => {
     expect(langNamed(undefined)).toBeNull();
   });
 
-  it('colours code as the cards do, going on from where the block before ended', async () => {
+  it('colours code as the cards do, in the sheet\'s own colours, going on from where the block before ended', async () => {
     const tk = (await tokenizer('python'))!;
     const first = tk.tokenize('def margin(r):\n    x = """Doc\nstill doc');
-    expect(first.lines[0].find((t) => t.text === 'def')?.color?.toLowerCase()).toBe('#58a6ff');
+    expect(first.lines[0].find((t) => t.text === 'def')?.color).toBe('var(--fab7-accent)');
     expect(first.lines[0].find((t) => t.text === 'margin')?.bold).toBe(true);
     // The next block starts inside the string the first one opened.
     const next = tk.tokenize('more"""\nx = 3', first.state);
-    expect(next.lines[0][0].color?.toLowerCase()).toBe('#39c5bb');
-    expect(next.lines[1].find((t) => t.text === '3')?.color?.toLowerCase()).toBe('#edbb5b');
+    expect(next.lines[0][0].color).toBe('var(--fab7-teal)');
+    expect(next.lines[1].find((t) => t.text === '3')?.color).toBe('var(--fab7-amber-text)');
     await expect(tokenizer(null)).resolves.toBeNull();
   });
 });

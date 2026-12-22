@@ -14,6 +14,8 @@ import '../css/wait.css';
 import '../css/viewer.css';
 
 const { file, agent, project } = openingOf(location.hash);
+// The desktop's sheet, told in the address and again when it changes.
+document.documentElement.dataset.theme = new URLSearchParams(location.hash.slice(1)).get('theme') === 'light' ? 'light' : 'dark';
 document.title = [nameOf(file.path), project].filter(Boolean).join(' — ');
 const host = desktopHost();
 

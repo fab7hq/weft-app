@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { App } from './app';
+import { initTheme } from './theme';
 import { load } from './words';
 import './tokens.css';
 import './fab7.css';
@@ -38,6 +39,8 @@ const fit = () => {
 window.visualViewport?.addEventListener('resize', fit);
 window.visualViewport?.addEventListener('scroll', fit);
 fit();
+
+initTheme();
 
 // The shared words come first: no screen is drawn without them.
 void load().then(() => render(<App />, document.getElementById('app')!));

@@ -7,6 +7,7 @@ dist/
 test-results/
 playwright-report/
 gallery/
+gallery-light/
 *.pem
 *.key
 !e2e/fixtures/fake-machine.key

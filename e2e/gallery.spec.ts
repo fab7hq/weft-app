@@ -1,5 +1,5 @@
 // `npm run gallery`: every screen at its card's frame, named as its card is,
-// to be looked at beside it. Not a check: nothing here says how one looks.
+// to be looked at beside it; `SHEET=light npm run gallery` on the light sheet. Not a check: nothing here says how one looks.
 import { mkdirSync } from 'node:fs';
 import { type At, agent, base, button, claudeIs, codex, codexIs, evalPage, expect, field, inbox, item, needs, open, permission, row, team, test, works } from './app';
 import { project, sessionOf, step } from './fake-machine';
@@ -10,7 +10,7 @@ import * as files from './viewer-files';
 import { AGY, ASK, CLAUDE, CLAUDE_UNIT, CODEX, CHECKS, FIRST, MORE, NOW, TOOLS, WEFT, at, sample, tab, told, type Sample } from './sample';
 import { coaching, resting, smallGame, waitingView, withTeams } from './teams';
 
-const OUT = 'gallery';
+const OUT = process.env.SHEET === 'light' ? 'gallery-light' : 'gallery';
 mkdirSync(OUT, { recursive: true });
 
 interface Screen {

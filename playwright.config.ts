@@ -16,8 +16,8 @@ export default defineConfig({
   testDir: 'e2e',
   fullyParallel: false,
   workers: 1,
-  // The dark sheet, as the cards draw it, unless a test asks for the light.
-  use: { baseURL: `https://localhost:${PORT}`, serviceWorkers: 'allow', ignoreHTTPSErrors: true, colorScheme: 'dark' },
+  // The dark sheet, as the cards draw it, unless a test asks for the light; `SHEET=light` draws every screen so.
+  use: { baseURL: `https://localhost:${PORT}`, serviceWorkers: 'allow', ignoreHTTPSErrors: true, colorScheme: process.env.SHEET === 'light' ? 'light' : 'dark' },
   projects: [
     { name: 'iphone', use: as('iPhone 15'), testIgnore: /(desktop-push|layout|gallery)\.spec/ },
     { name: 'ipad', use: as('iPad Pro 11'), testMatch: /(shell|layout)\.spec/ },

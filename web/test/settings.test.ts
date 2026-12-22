@@ -63,17 +63,19 @@ describe("Eval's judges", () => {
     expect(judgesIn({})).toBeUndefined();
   });
 
-  it('look Balanced with nothing set, Quick or Thorough when both say so, else Custom', () => {
+  it('look Balanced with nothing set or both at medium, Quick or Thorough when both say so, else Custom', () => {
     expect(howHard({})).toBe('balanced');
+    expect(howHard(efforts('medium', 'medium'))).toBe('balanced');
     expect(howHard(efforts('low', 'low'))).toBe('quick');
     expect(howHard(efforts('high', 'high'))).toBe('thorough');
     expect(howHard(efforts('high', undefined))).toBe('custom');
-    expect(HOW_HARD).toEqual({ quick: 'low', balanced: null, thorough: 'high' });
+    expect(HOW_HARD).toEqual({ quick: 'low', balanced: 'medium', thorough: 'high' });
   });
 
-  it('offer the efforts the harness takes, and the common ones without a file', () => {
-    expect(effortChoices({ judge: claude })).toEqual({ all: byId(claude.efforts) });
-    expect(effortChoices({})).toEqual({ all: byId(['low', 'medium', 'high', 'xhigh']) });
+  it('offer the efforts the harness takes, and the common ones without a file, Balanced\'s with none set', () => {
+    const medium = byId(['medium'])[0];
+    expect(effortChoices({ judge: claude })).toEqual({ starts: medium, all: byId(claude.efforts) });
+    expect(effortChoices({})).toEqual({ starts: medium, all: byId(['low', 'medium', 'high', 'xhigh']) });
   });
 
   it('offer the models the harness takes, a typed one where it takes any, and none where a judge runs on the session', () => {

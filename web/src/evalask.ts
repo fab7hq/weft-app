@@ -2,7 +2,7 @@
 // against what, what can't be checked, and who reads it on which model.
 import { shortTime } from './bar';
 import type { AgentSession, Named } from './session';
-import { type Offers, at, judgesIn } from './settings';
+import { BALANCED, type Offers, at, judgesIn } from './settings';
 import type { Finding } from './skip';
 import { fill, w } from './words';
 
@@ -87,7 +87,9 @@ export function readerOf(settings: Record<string, unknown> | undefined, own: str
   const model = picked.model ?? (set ? (ofApp ?? app?.model) : starts?.model) ?? null;
   const efforts = models.find((x) => x.id === model)?.efforts ?? [];
   // Another model may not take the effort of the one before.
-  const before = set ? role('effort') : starts?.effort;
+  // With no effort set it reads at Balanced's, where its model has it.
+  const balanced = efforts.some((x) => x.id === BALANCED) ? BALANCED : undefined;
+  const before = (set ? role('effort') : undefined) ?? balanced ?? (set ? undefined : starts?.effort);
   const takes = (set && !picked.model) || efforts.some((x) => x.id === before);
   const effort = picked.effort ?? (takes ? before : null) ?? null;
   return { harness, model: named(model, models), effort: named(effort, efforts), models, efforts, set: set && !picked.model && !picked.effort };

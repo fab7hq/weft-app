@@ -129,14 +129,17 @@ export function judgesIn(s: Record<string, unknown> | null | undefined): string 
 
 export type HowHard = 'quick' | 'balanced' | 'thorough' | 'custom';
 
-/** What each choice of How hard writes into all three judges' efforts. */
-export const HOW_HARD: Record<Exclude<HowHard, 'custom'>, string | null> = { quick: 'low', balanced: null, thorough: 'high' };
+/** The effort a reader reads at with none set: Balanced's. */
+export const BALANCED = 'medium';
+
+/** What each choice of How hard writes into every judge's effort. */
+export const HOW_HARD: Record<Exclude<HowHard, 'custom'>, string> = { quick: 'low', balanced: BALANCED, thorough: 'high' };
 
 /** How hard the judges look: the choice their three efforts make, or Custom. */
 export function howHard(s: Record<string, unknown> | null | undefined): HowHard {
   const set = ROLES.map(([role]) => at(s, ['eval', 'debate', role, 'effort']) ?? null);
   const all = (v: string | null) => set.every((x) => x === v);
-  return all(null) ? 'balanced' : all('low') ? 'quick' : all('high') ? 'thorough' : 'custom';
+  return all(null) || all(BALANCED) ? 'balanced' : all('low') ? 'quick' : all('high') ? 'thorough' : 'custom';
 }
 
 /** What a judge can run on: what its app said it offers, else what its harness file says. */
@@ -147,11 +150,14 @@ const byId = (ids: string[]): Named[] => ids.map((id) => ({ id, name: id }));
 /** What a judge can be set to; `starts`, what it runs on with nothing set, where its app said it. */
 export interface Choices { starts?: Named; all: Named[] }
 
-/** A judge's efforts on `model`, else on the one its app starts on. */
+/** A judge's efforts on `model`, else on the one its app starts on; with
+ * none set it reads at Balanced's, unless its app said the model has none such. */
 export function effortChoices({ judge, offers }: RunsOn, model?: string): Choices {
   const on = model ?? offers?.model;
-  const all = offers?.models.find((x) => x.id === on)?.efforts;
-  if (!all) return { all: byId(judge?.efforts ?? EFFORTS) };
+  const said = offers?.models.find((x) => x.id === on)?.efforts;
+  const all = said ?? byId(judge?.efforts ?? EFFORTS);
+  const balanced = said ? said.find((x) => x.id === BALANCED) : { id: BALANCED, name: BALANCED };
+  if (balanced) return { starts: balanced, all };
   return { starts: on === offers?.model ? all.find((x) => x.id === offers?.effort) : undefined, all };
 }
 

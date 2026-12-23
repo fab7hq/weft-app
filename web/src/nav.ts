@@ -21,6 +21,8 @@ export type View =
   | { name: 'seal'; machine: string; project: string; seal: string }
   /** An Eval's page, at one of its items. */
   | { name: 'eval'; machine: string; project: string; eval: string; at?: string }
+  /** An Eval of `unit` opening: its page until it has an id. */
+  | { name: 'eval_opening'; machine: string; project: string; unit: string; from: string }
   | { name: 'start'; machine: string; from: string; harness?: string; project: string }
   /** Settings: the open machine's sections and this device's; a phone's list when no section is named. */
   | { name: 'settings'; machine?: string; section?: Section }

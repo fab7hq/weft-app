@@ -6,7 +6,7 @@ import { Fragment } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { type Picked, type Reader, type Reviewed, openMessage, readerOf, rowsOf, scopeOf } from '../evalask';
 import * as m from '../machine';
-import { go } from '../nav';
+import { go, leave, stack, swap } from '../nav';
 import { type Read, failed, readOf } from '../waits';
 import { w } from '../words';
 import type { Supported } from '../apps';
@@ -23,6 +23,8 @@ interface Asked {
   read: Read<Reviewed>;
   picked: Picked;
   menu: 'reader' | 'model' | 'effort' | null;
+  /** The page it was asked on, which its Eval's page goes back to. */
+  from: string;
 }
 
 const asked = signal<Asked | null>(null);
@@ -31,9 +33,9 @@ const standing = signal<Supported[]>([]);
 const change = (to: Partial<Asked>) => asked.value && (asked.value = { ...asked.value, ...to });
 
 /** Open the dialog on a unit: nothing starts until Proceed. */
-export function askEval(project: string, unit: string, own: string | null = null): void {
+export function askEval(project: string, unit: string, own: string | null, from: string): void {
   failed.value = null;
-  asked.value = { project, unit, own, request: crypto.randomUUID(), read: { got: null, failed: null }, picked: { harness: null, model: null, effort: null }, menu: null };
+  asked.value = { project, unit, own, from, request: crypto.randomUUID(), read: { got: null, failed: null }, picked: { harness: null, model: null, effort: null }, menu: null };
   void m.askSettings();
   void m.readSettings('harnesses').then((r) => Array.isArray(r) && (standing.value = r as Supported[]));
   void readAgain();
@@ -106,10 +108,18 @@ export function EvalAsk({ wide }: { wide: boolean }) {
   const proceed = async () => {
     const asks = m.request(openMessage(a.project, a.unit, a.request, r));
     shut();
+    // Its page opens at once, its steps under way, until it has an id.
+    const machine = m.current.value?.id ?? '';
+    if (asks) go({ name: 'eval_opening', machine, project: a.project, unit: a.unit, from: a.from });
     const said = await asks;
-    // What stops with projects' own settings is read there first.
-    if (said?.code === 'settings_review') return go({ name: 'settings', machine: m.current.value?.id, section: 'eval' });
+    const top = stack.value.at(-1);
+    const shown = top?.name === 'eval_opening' && top.unit === a.unit;
     const answer = m.answered(said);
+    const eval_ = 'answer' in answer ? answer.answer.eval : undefined;
+    if (shown && typeof eval_ === 'string') return swap({ name: 'eval', machine, project: a.project, eval: eval_ });
+    // What stops with projects' own settings is read there first, in its place.
+    if (said?.code === 'settings_review') return (shown ? swap : go)({ name: 'settings', machine: m.current.value?.id, section: 'eval' });
+    if (shown) leave(['eval_opening']);
     if ('why' in answer) failed.value = answer.why;
   };
   return (

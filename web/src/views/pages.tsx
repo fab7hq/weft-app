@@ -3,7 +3,7 @@ import type { Machine } from '../api';
 import type { View } from '../nav';
 import { CoachScreen } from './Coach';
 import { CoachChange, CoachWrong } from './CoachDetail';
-import { EvalView } from './EvalView';
+import { EvalOpening, EvalView } from './EvalView';
 import { PastAsk, PastSeal, PastSession, PastWork } from './History';
 import { NewTeamScreen } from './NewTeam';
 import { StartPage } from './Start';
@@ -15,6 +15,7 @@ import { TeamScreen, TeamSettings } from './Weave';
 export function pageOf(view: View, machine: Machine, wide: boolean) {
   const at = { machine, wide };
   switch (view.name) {
+    case 'eval_opening': return <EvalOpening key={view.unit} wide={wide} project={view.project} unit={view.unit} from={view.from} />;
     case 'eval': return <EvalView key={view.eval} {...at} project={view.project} eval={view.eval} at={view.at} />;
     case 'past_session': return <PastSession key={view.session} {...at} project={view.project} session={view.session} />;
     case 'work': return <PastWork key={view.unit} {...at} project={view.project} unit={view.unit} />;

@@ -335,6 +335,16 @@ test('the list hides beside a team’s page too', async ({ begin }) => {
   await expect(a.page.locator('.tree-side')).toBeVisible();
 });
 
+test('a double click is one click', async ({ begin }) => {
+  const a = await begin(base((s) => void (s.weaves.weft = [resting(waitingView())])), NOON);
+  test.skip(!a.wide, 'a phone has no list beside a page');
+  await team(a);
+  // The same button both times: hidden, and not shown again by the second click.
+  await a.page.getByRole('button', { name: 'Hide the list' }).dblclick();
+  await expect(a.page.getByRole('button', { name: 'Show the list' })).toBeVisible();
+  await expect(a.page.locator('.tree-side')).toHaveCount(0);
+});
+
 test("a step's ended session opens with its team named at its foot, and no Resume", async ({ begin }) => {
   const view = waitingView();
   view.items.ask_g2.steps[0] = { ...view.items.ask_g2.steps[0], pane: null, session: { harness: 'codex', session: 'c-9' } };

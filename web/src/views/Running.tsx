@@ -14,7 +14,7 @@ import { act, acting } from './Asked';
 import { Steps, useNow } from './Wait';
 
 /** The ring: 150 px, or 110 px beside the steps once the list has come. */
-function Ring({ progress, small }: { progress: Progress; small: boolean }) {
+export function Ring({ progress, small }: { progress: Progress; small: boolean }) {
   const size = small ? 110 : RING.box;
   const c = RING.box / 2;
   return (

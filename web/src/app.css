@@ -30,10 +30,13 @@ a { color: var(--fab7-accent); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 /* A button that waits for Weft's answer, from half a second on: a bar under its word; still, across it, with less motion.
    Why its last press failed, beside it. */
+[data-acting] { pointer-events: none; }
+[data-acting="shown"] { position: relative; overflow: hidden; opacity: .8; cursor: default; }
+[data-acting="shown"]::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 40%; background: currentColor; animation: busy-slide 1.2s linear -.6s infinite; }
 .is-busy { position: relative; overflow: hidden; opacity: .8; cursor: default; }
 .is-busy::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 40%; background: currentColor; animation: busy-slide 1.2s linear -.6s infinite; }
 @keyframes busy-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-@media (prefers-reduced-motion: reduce) { .is-busy::after { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .is-busy::after, [data-acting="shown"]::after { width: 100%; } }
 /* One line, cut with an ellipsis where it does not fit. */
 .busy-why { display: inline-block; vertical-align: middle; max-width: 100%; min-width: 0; margin-left: 12px; overflow-wrap: anywhere; font: 400 11px/1.4 var(--font-mono); color: var(--fab7-danger); }
 .sheet-backdrop { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(9, 13, 22, 0.7); padding-bottom: env(safe-area-inset-bottom, 0px); }

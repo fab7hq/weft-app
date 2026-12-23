@@ -10,6 +10,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import { type Head, type Item, MARK, type Payload, aside, chosen, pageOf, place, quoteInto, ruleOf, sections, tint, toItem, toLines, windowsOf } from '../evalview';
+import { byOn, evalLines, stepLine } from '../jobs';
 import { RuleBlock } from './Rule';
 import * as m from '../machine';
 import { back, go, leave, swap } from '../nav';
@@ -21,11 +22,11 @@ import { readOf } from '../waits';
 import { Foot } from './Foot';
 import { Sign } from './Icon';
 import { Facts } from './Page';
-import { Reading, Running, StopEval } from './Running';
+import { Reading, Ring, Running, StopEval } from './Running';
 import { sealing } from './Seal';
 import { undo } from './Undo';
 import { NotReadSection } from './Skip';
-import { Coming, ReadFailed } from './Wait';
+import { Coming, ReadFailed, Steps, useNow } from './Wait';
 
 /** The item last opened on a phone, by Eval: its line stays chosen in the list. */
 const opened = signal<Record<string, string>>({});
@@ -286,6 +287,56 @@ export function EvalView({ machine, project, eval: id, at, wide = false }: { mac
         <div class={running && !v?.waiting ? 'ev ev--running' : 'ev'}>{body}</div>
       </div>
       {page.name !== 'lines' && foot}
+    </div>
+  );
+}
+
+/** Nothing found yet: the list as it stands before the first read. */
+const NOTHING: Payload = { eval_id: '', title: '', closed: false, headline: '', waiting: true, items: [], lines: {}, progress: null };
+
+/** An Eval opening: the page it will be, with nothing found yet and the steps the machine says, until it has an id. */
+export function EvalOpening({ project, unit, from, wide }: { project: string; unit: string; from: string; wide: boolean }) {
+  const now = useNow(true);
+  const job = byOn(project, { work: unit }, ['eval_open']);
+  const label = w('eval_view.opening');
+  const lines = job ? job.steps.map((s) => stepLine(s, job.heard, now)) : evalLines([{ name: w('wait.opening_eval_line'), light: 'now' }], null, now);
+  const top = (
+    <div class="ev-title">
+      <b>{from}</b>
+      <Facts rows={[['eval.eval', <span class="good">{`● ${label}`}</span>], ['eval.seal', w('eval.no_seal')]]} />
+    </div>
+  );
+  const crumb = <button class="back ev-back" type="button" onClick={() => leave(['eval_opening', 'eval'])}>{`‹ ${from}`}</button>;
+  const list = <List v={NOTHING} notRead={[]} on={null} chevrons={false} open={() => {}} />;
+  const run = (
+    <div class={wide ? 'ev-run ev-run--wide' : 'ev-run'}>
+      <Ring progress={{ arcs: ['now', 'next', 'next'], label, note: '', steps: [], tests: [] }} small={false} />
+      <div class="ev-steps"><Steps lines={lines} /></div>
+    </div>
+  );
+  // The session's own line and field, as on the Eval's page.
+  const agent = Object.entries(m.sessions.value).find(([, t]) => t.session.unit === unit)?.[0];
+  const foot = agent && <Foot key={agent} agent={agent} wide={wide} />;
+  if (wide) {
+    return (
+      <>
+        <div class="detail-pane ev ev--wide" role="region" aria-label={w('act.eval_view')}>
+          {top}
+          <div class="ev-body">
+            <div class="ev-side"><div class="ev-crumb">{crumb}</div>{list}</div>
+            <div class="ev-pane">{run}</div>
+          </div>
+        </div>
+        {foot}
+      </>
+    );
+  }
+  return (
+    <div class="app">
+      <div class="appbar ev-bar">{crumb}</div>
+      {top}
+      <div class="page ev-page" role="region" aria-label={w('act.eval_view')}><div class="ev">{run}<div class="ev-under">{list}</div></div></div>
+      {foot}
     </div>
   );
 }

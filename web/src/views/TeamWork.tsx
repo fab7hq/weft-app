@@ -78,5 +78,5 @@ function Acts({ team, work, project, waits }: { team: Team; work: Work; project:
   if (opening(project, work) || work.now?.found === null) return <button class="tree-act good" type="button" disabled aria-busy="true">{`● ${w('act.eval')}`}</button>;
   // One Eval for each result, and Eval reads changed files: with an Eval of this result, or no file, it has nothing to do.
   const settled = work.now !== null || work.files === 0;
-  return <button class={settled ? 'tree-act' : 'tree-act tree-act--go'} type="button" disabled={settled} onClick={() => askEval(project, unitOf(work.item))}>{w('act.eval')}</button>;
+  return <button class={settled ? 'tree-act' : 'tree-act tree-act--go'} type="button" disabled={settled} onClick={() => askEval(project, unitOf(work.item), null, work.title)}>{w('act.eval')}</button>;
 }

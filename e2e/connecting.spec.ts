@@ -123,6 +123,29 @@ test('a project reopened after a restart says so, its agents ended; Dismiss clos
   await machine.close();
 });
 
+test('a button waits for its own act: unchanged for a moment, then its bar, no second press, free once answered', async ({ page, context }) => {
+  const machine = await FakeMachine.start();
+  const ended = { ...sessionOf(tab(CLAUDE, 'weft', 'claude', 'ended', false), 'fix login'), agent: null };
+  machine.tree = [{ ...project('weft', [ended]), reopened: Date.UTC(2026, 9, 11, 7, 58) }];
+  // Weft answers when the test says.
+  machine.onAct = () => [];
+  await opened(page, context, machine);
+  const dismiss = page.getByRole('note').getByRole('button', { name: 'Dismiss', exact: true });
+  await dismiss.click();
+  await expect.poll(() => machine.of('act')).toHaveLength(1);
+  await expect(dismiss).toHaveAttribute('aria-busy', 'true');
+  await expect(dismiss).toHaveAttribute('data-acting', '');
+  await expect(dismiss).toHaveAttribute('data-acting', 'shown');
+  await dismiss.dispatchEvent('click');
+  await page.waitForTimeout(100);
+  expect(machine.of('act')).toHaveLength(1);
+  machine.send({ type: 'error', req: machine.of('act')[0].req, code: 'not_running', message: 'no' });
+  await expect(dismiss).not.toHaveAttribute('data-acting');
+  await dismiss.click();
+  await expect.poll(() => machine.of('act')).toHaveLength(2);
+  await machine.close();
+});
+
 test('an update waiting on the machine is said, with how many agents still run', async ({ page, context }) => {
   const machine = await FakeMachine.start();
   machine.agents = [tab(CLAUDE, 'weft', 'claude', 'working'), tab(CODEX, 'weft', 'codex')];

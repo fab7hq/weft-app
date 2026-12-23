@@ -23,6 +23,25 @@ test('Eval says what it would read first; Close starts nothing, Proceed starts o
   await expect.poll(() => a.machine.of('eval')).toEqual([expect.objectContaining({ project: 'weft', unit: CLAUDE_UNIT, request: expect.any(String) })]);
 });
 
+test('Proceed opens the Eval’s page at once: it opens there, becomes that Eval, and goes back to where it was asked', async ({ begin }) => {
+  const a = await begin();
+  // Weft answers when the test says.
+  a.machine.onEval = () => [];
+  await agent(a);
+  await start(a).click();
+  await dialog(a).getByRole('button', { name: 'Proceed' }).click();
+  await expect(a.page.locator('.ev-ring-label')).toHaveText('opening');
+  await expect(a.page.locator('.ev-steps')).toContainText('Reading the change and what you asked');
+  await expect(a.page.locator('.ev-back')).toHaveText('‹ fix login');
+  // Its session goes on under it, as under any Eval's page.
+  await expect(field(a)).toBeVisible();
+  a.machine.send({ type: 'ok', req: a.machine.of('eval')[0].req, answer: { eval: 'evl_new' } });
+  await expect(a.page.locator('.ev-ring-label')).toHaveCount(0);
+  await expect.poll(() => a.machine.of('read').some((m) => m.what === 'eval_view' && m.eval === 'evl_new')).toBe(true);
+  await a.page.locator('.ev-back').click();
+  await expect(start(a)).toBeVisible();
+});
+
 test('who reads it is picked in the dialog, for this Eval only', async ({ begin }) => {
   const a = await begin();
   await agent(a);

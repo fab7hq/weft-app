@@ -11,6 +11,7 @@ import { signal } from '@preact/signals';
 import * as api from './api';
 import { apart } from './judges';
 import { refused } from './refused';
+import { noted } from './acting';
 import { jobs, notToldAgain, welcomed as welcomedAgain } from './jobs';
 import * as store from './store';
 import { TOLD_WITHIN, heardJobs, heardProgress, save } from './waits';
@@ -480,7 +481,9 @@ export type Asked = Promise<Record<string, unknown>> & { req: number };
 export function request(message: Record<string, unknown>): Asked | null {
   const req = nextReq++;
   if (!send({ ...message, req })) return null;
-  return Object.assign(new Promise<Record<string, unknown>>((done) => waiting.set(req, done)), { req });
+  const answered = Object.assign(new Promise<Record<string, unknown>>((done) => waiting.set(req, done)), { req });
+  noted(message.type, req, answered);
+  return answered;
 }
 
 /** The machine's settings, asked of it. */

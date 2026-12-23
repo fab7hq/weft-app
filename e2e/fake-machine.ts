@@ -286,7 +286,7 @@ export class FakeMachine {
             ws.send(JSON.stringify({ type: 'weaves', project, weaves: this.weaves[project] ?? [], templates: this.templates[project] ?? [] }));
           }
         }
-        if (m.type === 'act' && m.act === 'dismiss') {
+        if (m.type === 'act' && m.act === 'dismiss' && !this.onAct) {
           // A reopened project dismissed: it closes on the machine.
           this.tree = (this.tree ?? treeOf(this.agents)).filter((p) => p.project !== m.project);
           ws.send(JSON.stringify({ type: 'ok', req: m.req }));

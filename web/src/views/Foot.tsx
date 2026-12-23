@@ -14,6 +14,7 @@ import { does, edit, say } from '../speak';
 import { setDraft, talkOf } from '../talks';
 import { own } from '../textkeys';
 import { titleOf } from '../weave';
+import { paneName } from './Agents';
 import { fill, w } from '../words';
 import { act } from './Asked';
 import { askEval } from './EvalAsk';
@@ -87,7 +88,8 @@ export function EvalLineRow({ agent, s, wide, on }: { agent: string; s: AgentSes
   const connected = m.link.value === 'connected';
   const line = connected ? s.eval : null;
   const now = useNow(line?.is === 'reading');
-  const project = m.agents.value.find((a) => a.agent === agent)?.project ?? '';
+  const of = m.agents.value.find((a) => a.agent === agent);
+  const project = of?.project ?? '';
   // Asked for, here or anywhere, until it reads.
   const starts = s.unit !== null && byOn(project, { work: s.unit }, ['eval_open']) !== null;
   const said = <><b>{w('evline.eval')}</b><span>{starts ? w('wait.opening_eval') : lineSaid(line, s.harness, now, -new Date(now).getTimezoneOffset() * 60_000, on)}</span></>;
@@ -104,7 +106,7 @@ export function EvalLineRow({ agent, s, wide, on }: { agent: string; s: AgentSes
       {line?.is === 'reading' ? (
         <Running label={w('evline.stop')} stop={() => void act({ act: 'stop', project, eval: line.eval })} />
       ) : (
-        <Sign class="send-key send-key--quiet" icon="play" label={w('evline.eval')} disabled={starts || !ready(line) || !s.unit} onClick={() => s.unit && askEval(project, s.unit, s.harness)} />
+        <Sign class="send-key send-key--quiet" icon="play" label={w('evline.eval')} disabled={starts || !ready(line) || !s.unit} onClick={() => s.unit && askEval(project, s.unit, s.harness, of ? paneName(of) : s.harness)} />
       )}
     </div>
   );

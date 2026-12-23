@@ -148,7 +148,8 @@ export function Wide({ login, machine, view }: { login: string; machine: Machine
   const inFront = agent && front(agent);
   const beside = agent !== null || !['tree', 'history', 'settings'].includes(view.name);
   // On an Eval's page, the agent whose work it read.
-  const of = view.name === 'eval' ? Object.entries(m.sessions.value).find(([, t]) => evalOf(t.session.eval) === view.eval || t.evals.some((e) => e.id === view.eval))?.[0] : undefined;
+  const of = view.name === 'eval' ? Object.entries(m.sessions.value).find(([, t]) => evalOf(t.session.eval) === view.eval || t.evals.some((e) => e.id === view.eval))?.[0]
+    : view.name === 'eval_opening' ? Object.entries(m.sessions.value).find(([, t]) => t.session.unit === view.unit)?.[0] : undefined;
   const past = historyOf();
   // Back on the list with the tabs this browser kept, as after a reload: the tab in front opens again.
   const kept = view.name === 'tree' && keptBefore.value && m.welcomed.value ? L.showing(L.active(layout.value)) : null;

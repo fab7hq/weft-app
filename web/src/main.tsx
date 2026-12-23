@@ -1,4 +1,5 @@
 import { render } from 'preact';
+import { bindActs } from './acting';
 import { App } from './app';
 import { initTheme } from './theme';
 import { load } from './words';
@@ -20,6 +21,7 @@ import './css/team.css';
 import './css/notices.css';
 import './css/session.css';
 
+bindActs();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }

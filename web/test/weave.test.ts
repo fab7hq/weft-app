@@ -645,13 +645,14 @@ describe('making or changing a team', () => {
   });
 
   it('shows the panel of the pane a view names, its files team.md first, Test and Save once the team reads', () => {
-    const view = { ...delivery(), making: { pane: 5, kind: 'new', files: { 'agents/lead.md': 'new', 'team.md': 'new', 'agents/checker.md': 'gone' }, ready: false } };
+    const view = { ...delivery(), making: { pane: 5, kind: 'new', files: { 'agents/lead.md': 'new', 'team.md': 'new', 'agents/checker.md': 'gone' }, folder: '.fab7/weaves/delivery', ready: false } };
     const p = makingOf([view], [], 'studio', 5)!;
     expect([p.kind, p.ready, p.testing, p.name]).toEqual(['new', false, false, 'delivery']);
-    expect(p.files.map((f) => [f.file, f.word, f.tone])).toEqual([
-      ['team.md', '✓', 'teal'],
-      ['agents/lead.md', '✓', 'teal'],
-      ['agents/checker.md', 'removed', 'muted'],
+    // Each opens where it is in the project; one taken out opens nothing.
+    expect(p.files.map((f) => [f.file, f.word, f.tone, f.path])).toEqual([
+      ['team.md', '✓', 'teal', '.fab7/weaves/delivery/team.md'],
+      ['agents/lead.md', '✓', 'teal', '.fab7/weaves/delivery/agents/lead.md'],
+      ['agents/checker.md', 'removed', 'muted', null],
     ]);
     view.making.ready = true;
     expect(makingOf([view], [], 'studio', 5)!.ready).toBe(true);

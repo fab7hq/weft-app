@@ -2,12 +2,14 @@
 // changes it, with the person; it opens in its own pane with the weave skill,
 // as Start an agent opens one. Beside that pane (a desktop) or under it (a
 // phone): the team's rows as its folder now reads, or its test round live,
-// the files changed, and Test and Save once the team reads.
+// the files changed, each opened in the viewer, and Test and Save once the
+// team reads.
 import { effect, signal, untracked } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import * as m from '../machine';
-import { here, swap } from '../nav';
+import { go, here, swap } from '../nav';
+import type { Ref } from '../viewer/kinds';
 import { type Made, type Making, agentOfPane, makeVerb, makingOf, paneOfAgent, roundOf, summaryOf, teamOf, titleOf } from '../weave';
 import { fill, w } from '../words';
 import { during, working } from '../waits';
@@ -97,9 +99,11 @@ function MakingActs({ machine, project, making, phone = false }: { machine: stri
   );
 }
 
-/** TEAM, its rows as its folder now reads, and FILES, what the pane changed. A row with a pane opens it. */
+/** TEAM, its rows as its folder now reads, and FILES, what the pane changed. A row with a pane opens it; a file opens in
+ * the viewer, as a file the pane's agent named. */
 function MakingTeam({ machine, project, making, wide }: { machine: string; project: string; making: Making; wide: boolean }) {
   const team = making.view ? teamOf(making.view, () => null, Date.now()) : null;
+  const agent = agentOfPane(m.agents.value, project, making.pane);
   return (
     <>
       <div class="team-sec">{w(team?.trial ? 'team.test_round_label' : 'team.team_label')}</div>
@@ -108,12 +112,17 @@ function MakingTeam({ machine, project, making, wide }: { machine: string; proje
       <div class="team-sec making-files-label">{w('team.files_label')}</div>
       {making.files.length > 0 && (
         <div class="making-files">
-          {making.files.map((f) => (
-            <div key={f.file} class="making-file">
-              <span>{f.file}</span>
-              <span class={`making-file-said ${toneClass(f.tone)}`}>{f.word}</span>
-            </div>
-          ))}
+          {making.files.map((f) => {
+            const said = <span class={`making-file-said ${toneClass(f.tone)}`}>{f.word}</span>;
+            if (!f.path || !agent) return <div key={f.file} class="making-file"><span>{f.file}</span>{said}</div>;
+            const ref: Ref = { path: f.path, kind: f.path.endsWith('.md') ? 'markdown' : 'other', size: 0, modified: 0 };
+            return (
+              <button key={f.file} type="button" class="making-file" onClick={() => go({ name: 'file', machine, agent, ref })}>
+                <span>{f.file}</span>
+                {said}
+              </button>
+            );
+          })}
         </div>
       )}
     </>

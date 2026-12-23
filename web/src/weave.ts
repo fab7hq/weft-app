@@ -879,6 +879,8 @@ export interface FileRow {
   file: string;
   word: string;
   tone: Tone;
+  /** Where it is in the project, opened in the viewer; none once taken out. */
+  path: string | null;
 }
 
 /** The side panel beside a pane making or changing a team. */
@@ -909,9 +911,11 @@ export function makingOf(views: View[], made: Made[], project: string, pane: num
   const order = [...list(view?.rows?.rows).map((r) => s(r.agent)), ...inOrder(view ?? {}).map((a) => s(a.name))].filter(Boolean);
   const rank = (f: string) => (f === 'team.md' ? -1 : ((k) => (k < 0 ? order.length : k))(order.indexOf(f.replace(/^agents\//, '').replace(/\.md$/, ''))));
   const names = Object.keys(m.files ?? {}).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  const folder = s(m.folder);
   const files = names.map((file) => {
     const [word, tone] = FILE[s(m.files[file])] ?? FILE.changed;
-    return { file, word: w(word), tone };
+    const path = folder && m.files[file] !== 'gone' ? `${folder}/${file}` : null;
+    return { file, word: w(word), tone, path };
   });
   const name = view ? s(view.weave) : (mine?.name ?? null);
   return { pane, kind, view, name, files, ready: m.ready === true, testing: m.testing === true };

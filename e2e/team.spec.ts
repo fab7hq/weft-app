@@ -88,7 +88,7 @@ test('its coach: the person writes to it, tests and saves what it proposes, and 
   await expect.poll(() => weaveActs(a).slice(before).map((x) => x.act)).toEqual(['weave.test_proposal', 'weave.accept', 'weave.undo']);
 });
 
-test('+ New team starts the agent that makes it; Test and Save wait until the team reads', async ({ begin }) => {
+test('+ New team starts the agent that makes it; Test and Save wait until the team reads', async ({ begin, isMobile }) => {
   const pane = 29;
   const id = `${WEFT}-${pane}`;
   const a = await begin(base((s) => void (s.weaves.weft = [])));
@@ -109,8 +109,17 @@ test('+ New team starts the agent that makes it; Test and Save wait until the te
   await save.click();
   await a.page.waitForTimeout(200);
   expect(verbs(a)).toHaveLength(1);
-  a.machine.weaveChanged('weft', { ...draftView(), making: { pane, kind: 'new', files: { 'team.md': 'new' }, ready: true, testing: false } });
+  const md = Buffer.from('# game research\n\nLooks at rival games.\n');
+  a.machine.files['.fab7/weaves/game-research/team.md'] = { kind: 'markdown', size: md.length, modified: NOON, type: 'text/markdown', bytes: md };
+  a.machine.weaveChanged('weft', { ...draftView(), making: { pane, kind: 'new', files: { 'team.md': 'new' }, folder: '.fab7/weaves/game-research', ready: true, testing: false } });
   await expect(test_).not.toHaveClass(/team-btn--off/);
+  // Each of its files opens in the viewer, as a file its agent named; on a phone, under the team's line.
+  if (isMobile) await a.page.locator('.making-row').click();
+  await a.page.locator('button.making-file', { hasText: 'team.md' }).click();
+  const viewer = a.page.getByRole('dialog', { name: 'team.md' });
+  await expect(viewer).toContainText('Looks at rival games.');
+  await viewer.getByRole('button', { name: 'Close' }).click();
+  await expect(viewer).toHaveCount(0);
   await test_.click();
   await expect.poll(() => verbs(a).at(-1)).toEqual({ verb: 'test', name: 'game-research' });
   a.machine.weaveChanged('weft', roundView(pane));

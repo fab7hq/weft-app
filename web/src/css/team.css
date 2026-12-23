@@ -161,6 +161,7 @@
 .making-files { border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); }
 .making-file { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 12px; border-bottom: 1px solid var(--fab7-line); font: 12px var(--font-mono); }
 .making-file:last-child { border-bottom: 0; }
+button.making-file { width: 100%; border-width: 0 0 1px; background: none; color: inherit; text-align: left; cursor: pointer; }
 .making-file-said { margin-left: auto; }
 /* Test and Save stay in sight when the team is taller than the panel. */
 .making-acts { position: sticky; bottom: 0; margin-top: auto; display: flex; justify-content: flex-end; gap: 10px; padding-top: 8px; background: var(--fab7-canvas); }

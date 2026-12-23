@@ -12,7 +12,7 @@ import { fill, w } from './words';
 export type View = Record<string, any>;
 
 /** How a team stands: `held` once a step failed, until Resume; `stopping` once Stop was pressed, until its last turns end. */
-export type Standing = 'working' | 'waits' | 'held' | 'stopping' | 'stopped';
+export type Standing = 'working' | 'ready' | 'waits' | 'held' | 'stopping' | 'stopped';
 export type Tone = 'plain' | 'muted' | 'faint' | 'teal' | 'amber' | 'accent' | 'orange' | 'red';
 
 /** The one button of a NEEDS YOU row. */
@@ -447,6 +447,12 @@ function stageOf(groups: View[][], next: View | null, wake: string, last: string
 
 /** The team its view says, a work of an older team named by `title`, at `now` (milliseconds); `asks`, what the agent
  * in a pane asks of the person: `asks to run git push`. */
+/** Whether anything of a running team is at work: work open or worked on, an agent of it in a turn, its test round or its coach's round. */
+export function atWork(view: View): boolean {
+  const open = Object.values(view.items ?? {}).some((i: any) => i?.state === 'open' || i?.state === 'working');
+  return open || view.making?.testing === true || view.coach?.round === true || list(view.agents).some((a) => a?.state === 'working');
+}
+
 export function teamOf(view: View, title: (item: string) => string | null, now: number,
   offset: number = -new Date(now).getTimezoneOffset() * 60_000, asksFor: (pane: number) => string | null = () => null): Team {
   const name = s(view.weave);
@@ -456,7 +462,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
   const cards = list(view.cards);
   const leadGone = cards.some((c) => c.kind === 'lead_gone');
   const held = view.held === true;
-  const standing: Standing = !running ? 'stopped' : view.stopping === true ? 'stopping' : leadGone ? 'waits' : held ? 'held' : 'working';
+  const standing: Standing = !running ? 'stopped' : view.stopping === true ? 'stopping' : leadGone ? 'waits' : held ? 'held' : atWork(view) ? 'working' : 'ready';
   const items: [string, View][] = Object.entries(view.items ?? {});
   const titleOfItem = (item: string) => s(view.items?.[item]?.title) || (title(item) ?? item);
   const steps = items.flatMap(([, i]) => list(i.steps));
@@ -857,14 +863,14 @@ export function teamRow(view: View, lost = false): { shape: string; tone: Tone; 
   const t = teamOf(view, () => null, 0);
   // Nothing is known of a running team while its machine is away.
   if (lost && t.standing !== 'stopped') return { shape: '?', tone: 'muted', said: w('session.unknown'), saidTone: 'muted' };
-  const [shape, tone]: [string, Tone] = t.standing === 'working' ? ['●', 'teal'] : t.standing === 'waits' || t.standing === 'held' ? ['■', 'amber'] : t.standing === 'stopping' ? ['◌', 'muted'] : ['□', 'muted'];
+  const [shape, tone]: [string, Tone] = t.standing === 'working' ? ['●', 'teal'] : t.standing === 'ready' ? ['○', 'teal'] : t.standing === 'waits' || t.standing === 'held' ? ['■', 'amber'] : t.standing === 'stopping' ? ['◌', 'muted'] : ['□', 'muted'];
   // What needs you, and each agent of its that asks.
   const waits = t.needs + list(view.cards).filter((c) => c?.kind === 'asks_you' && c.read !== true).length;
   if (waits > 0) return { shape, tone, said: `■ ${waits}`, saidTone: 'amber' };
   if (t.standing === 'stopping') return { shape, tone, said: w('team.stopping'), saidTone: 'muted' };
   if (view.coach?.round === true) return { shape, tone, said: w('team.coaching'), saidTone: 'muted' };
   if (view.making?.kind === 'change') return { shape, tone, said: w('team.changing'), saidTone: 'muted' };
-  return { shape, tone, said: w(t.running ? 'team.working' : 'team.stopped'), saidTone: 'muted' };
+  return { shape, tone, said: w(t.standing === 'ready' ? 'team.ready' : t.running ? 'team.working' : 'team.stopped'), saidTone: 'muted' };
 }
 
 /** The agent a pane of a project is: its id is the project's key and the pane. */

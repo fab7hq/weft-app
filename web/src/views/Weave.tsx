@@ -363,6 +363,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   // What it waits for is in the bell and in WORK, not in its head.
   const standing = team && (draft ? ['○ ', 'team.draft', 'team-standing--draft']
     : team.standing === 'working' ? ['● ', 'team.working', 'good']
+    : team.standing === 'ready' ? ['○ ', 'team.ready', 'good']
     : team.standing === 'held' ? ['■ ', 'team.held', 'needs']
     : team.standing === 'stopping' ? ['◌ ', 'team.stopping', 'dim']
     : team.standing === 'waits' ? null : ['○ ', 'team.stopped', 'dim']);

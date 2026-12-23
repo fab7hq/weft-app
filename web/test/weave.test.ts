@@ -89,6 +89,17 @@ describe('a team', () => {
     expect(under(team)).toEqual(['work Missing PROD stop', 'work Missing PROD stop']);
   });
 
+  it('says a running team with nothing at work is ready, not working', () => {
+    const view: any = { weave: 'plant-watering', running: true, team: { does: 'Says whether to water' }, items: {}, staged: [], cards: [],
+      agents: [{ name: 'gardener', state: 'idle', panes: [] }] };
+    expect(teamRow(view)).toEqual({ shape: '○', tone: 'teal', said: 'ready', saidTone: 'muted' });
+    view.items = { i1: { state: 'working', steps: [] } };
+    expect(teamRow(view)).toMatchObject({ shape: '●', said: 'working' });
+    view.items = { i1: { state: 'done', steps: [] } };
+    view.agents[0].state = 'working';
+    expect(teamRow(view)).toMatchObject({ shape: '●', said: 'working' });
+  });
+
   it('counts a proposal nowhere the person is asked', () => {
     const view = delivery();
     expect(needsYou(view)).toBe(2);

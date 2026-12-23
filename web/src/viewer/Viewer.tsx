@@ -1,6 +1,6 @@
 // A file an agent pointed at, filling its window: its name and where it is,
 // Rendered | Source where it has both, Reveal where the host can show it in
-// the system's file manager, and Close; under them the file drawn as its kind
+// the system's file manager, Refresh and Close; under them the file drawn as its kind
 // is. Loading, it says how far it has come, then that it prepares; a file
 // that cannot be drawn here is said so. The same on a phone, where it is a
 // sheet over the conversation, and in the desktop's window.
@@ -210,6 +210,7 @@ export function Viewer({ file, named, who, layout, host, gone = false, failed = 
         <span class="spacer" />
         {switches}
         {host.reveal && !isGone && <button type="button" class="viewer-btn" onClick={host.reveal}>{w('file.reveal')}</button>}
+        <button type="button" class="viewer-btn viewer-x" aria-label={w('file.refresh')} title={w('file.refresh')} onClick={host.refresh}>↻</button>
         {desktop ? (
           <button type="button" class="viewer-btn viewer-x" aria-label={w('file.close')} title={w('file.close')} onClick={host.close}>✕</button>
         ) : (

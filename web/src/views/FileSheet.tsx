@@ -1,6 +1,7 @@
 // A file an agent pointed at, over its conversation on every size: the
 // viewer, its file served by the machine at a private link made when it is
-// opened. Close goes back to the conversation; nothing of the file is kept.
+// opened. Close goes back to the conversation and Refresh opens it again as it
+// is now; nothing of the file is kept.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import * as m from '../machine';
 import { back } from '../nav';
@@ -32,7 +33,8 @@ export function FileSheet({ agent, fileRef }: { agent: string; fileRef: Ref }) {
   }, [agent, fileRef.path, connected, tries]);
 
   const again = () => setTries((n) => n + 1);
-  const host = useMemo(() => ({ close: back }), []);
+  // Refresh asks for the file again: its link, size and time as they are now, and a new read.
+  const host = useMemo(() => ({ close: back, refresh: again }), []);
   const file = opened && 'file' in opened ? opened.file : null;
   const refused = opened && 'refused' in opened ? opened.refused : null;
   const failed = opened && ('failed' in opened || (refused === 'lost' && connected)) ? again : null;

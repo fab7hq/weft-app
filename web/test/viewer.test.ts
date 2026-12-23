@@ -188,8 +188,9 @@ describe('the desktop’s window', () => {
     const said: string[] = [];
     const host = desktopHost({ ipc: { postMessage: (m) => said.push(m) }, close: () => said.push('closed') });
     host.reveal?.();
+    host.refresh();
     host.close();
-    expect(said.map((m) => JSON.parse(m))).toEqual([{ act: 'reveal' }, { act: 'close' }]);
+    expect(said.map((m) => JSON.parse(m))).toEqual([{ act: 'reveal' }, { act: 'refresh' }, { act: 'close' }]);
   });
 
   it('opened without the desktop, closes itself and has no Reveal', () => {

@@ -30,6 +30,23 @@ test('a page, a sheet, code and a notebook are drawn; closing comes back to the 
   await expect(a.page.getByText('Add a chart of revenue by region, and a page I can send to the team')).toBeVisible();
 });
 
+test('Refresh shows the file as it is now', async ({ begin }) => {
+  const a = await begin(files.reporting);
+  const viewer = await opened(a, files.SCRIPT);
+  await drawn(viewer);
+  // An edit that keeps its size, then one that does not.
+  const was = a.machine.files[files.SCRIPT.path];
+  const same = Buffer.from(was.bytes.toString().replace(/^./, '#'));
+  a.machine.files[files.SCRIPT.path] = { ...was, bytes: same };
+  await viewer.getByRole('button', { name: 'Refresh' }).click();
+  await expect(viewer.locator('.viewer-body')).toContainText(same.toString().split('\n')[0]);
+  const now = Buffer.from('print("the newest version")\n');
+  a.machine.files[files.SCRIPT.path] = { ...was, bytes: now, size: now.length };
+  await viewer.getByRole('button', { name: 'Refresh' }).click();
+  await expect(viewer).toContainText('the newest version');
+  await expect(viewer).toContainText(`${now.length} B`);
+});
+
 test('a PDF says its pages', async ({ begin }) => {
   const a = await begin(files.reporting);
   const viewer = await opened(a, files.BOARD);

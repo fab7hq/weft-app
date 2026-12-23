@@ -25,6 +25,8 @@ export interface Need {
   kind: 'staged' | 'card';
   title: string;
   about: string;
+  /** A staged step whose earlier step gave no report: `about` names it, on a phone too. */
+  lost?: boolean;
   /** A staged step's first line: a phone names it under a shorter title. */
   step: string;
   /** When it was issued, as the screens say it; empty when the view has no time. */
@@ -506,9 +508,10 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const text = s(st.text);
     const item = typeof st.item === 'string' ? st.item : null;
     const step = (text.split('\n')[0] ?? '').trim();
+    const lost = list(st.lost).map(s).join(', ');
     asks.push({
       id: s(st.id), kind: 'staged', at: num(st.at) ?? 0, when: time(st.at),
-      title: fill('team.staged_title', { step }), about: w('team.staged_about'), step,
+      title: fill('team.staged_title', { step }), about: lost ? fill('team.staged_without', { agents: lost }) : w('team.staged_about'), lost: lost !== '', step,
       item, pane: null, text, act: 'send', dismiss: false, read: st.read === true, type: 'staged', who: null, agent: null, bell: w('team.staged_title_short'), under: null, owner: { agent: s(st.agent) },
     });
   }

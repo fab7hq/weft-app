@@ -378,7 +378,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
         <div class="team-it-first" onClick={() => click(n)}>
           <div class="team-lab">
             <b>{`${n.kind === 'staged' && !wide ? w('team.staged_title_short') : n.title}${leads(n) ? ' ›' : ''}`}</b>
-            <span>{wide && n.when && <span class="team-when">{n.when}</span>}{n.kind === 'staged' && !wide ? fill('team.staged_about_phone', { step: n.step }) : n.about}</span>
+            <span>{wide && n.when && <span class="team-when">{n.when}</span>}{n.kind === 'staged' && !wide && !n.lost ? fill('team.staged_about_phone', { step: n.step }) : n.about}</span>
           </div>
           {!wide && <span class="team-when">{n.when}</span>}
           {n.dismiss ? <Sign icon="close" class="team-btn is-icon" label={w('act.close')} aria-busy={busy === `${n.id} dismiss` || undefined} onClick={(e) => (e.stopPropagation(), void card(n, 'dismiss'))} /> : <span />}

@@ -87,6 +87,10 @@ describe('a team', () => {
     ]);
     // Each is a leaf of the work it is about.
     expect(under(team)).toEqual(['work Missing PROD stop', 'work Missing PROD stop']);
+    // A step that would go without a lost one names it.
+    const lost = delivery();
+    (lost.staged as Record<string, unknown>[])[0].lost = ['analyst.2'];
+    expect(teamAt(lost).asks[0].about).toBe('analyst.2 gave no report. Proceed goes on without it');
   });
 
   it('says a running team with nothing at work is ready, not working', () => {

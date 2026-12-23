@@ -82,7 +82,7 @@ test('files it may not need are each skipped with their own line; it is counted 
   await expect(dialog(a).locator('.reader > button').first()).toContainText('Antigravity');
   // One the machine would not write says why, and stays.
   await button(a, 'Add to .gitattributes').click();
-  await expect(dialog(a).getByRole('alert')).toHaveText('the file is not yours to write');
+  await expect(dialog(a).getByRole('alert')).toHaveText('RingFrame said no');
   await expect(rows).toHaveCount(1);
 });
 

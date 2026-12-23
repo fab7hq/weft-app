@@ -168,11 +168,11 @@ describe('the machine’s answer to opening a file', () => {
     expect(r).toEqual({ file: { path: 'out/a.md', kind: 'markdown', size: 5, modified: 7, url: 'https://studio.example.com/f/tok/a.md' } });
   });
 
-  it('says no_file as a refusal, a lost connection as lost, and anything else in the machine’s words', () => {
+  it('says no_file as a refusal, a lost connection as lost, and anything else in a few words', () => {
     expect(linkOfAnswer({ type: 'error', code: 'no_file', message: 'gone' }, 'https://m')).toEqual({ refused: 'no_file' });
     expect(linkOfAnswer({ type: 'error', code: 'unknown', lost: true }, 'https://m')).toEqual({ refused: 'lost' });
     expect(linkOfAnswer(null, 'https://m')).toEqual({ refused: 'lost' });
-    expect(linkOfAnswer({ type: 'error', code: 'io', message: 'Permission denied' }, 'https://m')).toEqual({ failed: 'Permission denied' });
+    expect(linkOfAnswer({ type: 'error', code: 'io', message: 'Permission denied' }, 'https://m')).toEqual({ failed: 'Not done' });
     expect(linkOfAnswer({ type: 'ok', file: { path: 'a' } }, 'https://m')).toEqual({ failed: 'unknown' });
   });
 });

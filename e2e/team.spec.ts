@@ -107,12 +107,12 @@ test('Run now looks as before for half a second, then shows it waits and takes n
   await expect(a.page.locator('.busy-why')).toHaveCount(0);
 });
 
-test('a refusal with no word for its code says Weft said no', async ({ begin }) => {
+test('a refusal with no word for its code says Not done', async ({ begin }) => {
   const a = await begin(base((s) => void (s.weaves.weft = [ready()])), NOON);
-  a.machine.onWeave = (m) => [{ type: 'error', req: m.req, code: 'held', message: 'Not started: Weft did not answer' }];
+  a.machine.onWeave = (m) => [{ type: 'error', req: m.req, code: 'a_code_of_tomorrow', message: 'Not started: Weft did not answer' }];
   await team(a);
   await button(a, 'Run now').click();
-  await expect(a.page.locator('.busy-why')).toHaveText('✗ Weft said no');
+  await expect(a.page.locator('.busy-why')).toHaveText('✗ Not done');
 });
 
 test('Delete of a saved team asks first: Cancel keeps it, Delete ends it and takes it out', async ({ begin }) => {

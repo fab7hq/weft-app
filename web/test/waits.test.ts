@@ -66,7 +66,7 @@ describe('an act after a yes', () => {
       await W.during({ words: 'Undoing…', about: '' }, () => Promise.resolve({ type: 'error', code: 'refused', message: 'git exited 128' }));
       expect(W.working.value).toBeNull();
       vi.advanceTimersByTime(60_000);
-      expect(W.failed.value).toBe('git exited 128');
+      expect(W.failed.value).toBe('RingFrame said no');
       W.acted();
       expect(W.failed.value).toBeNull();
     } finally {
@@ -93,7 +93,7 @@ describe('a setting saved', () => {
     expect(W.failed.value).toBeNull();
     m.give({ type: 'error', code: 'refused', message: 'RingFrame overrides it' });
     await going;
-    expect(W.failed.value).toBe('RingFrame overrides it');
+    expect(W.failed.value).toBe('RingFrame said no');
   });
 });
 
@@ -105,7 +105,7 @@ describe('a read', () => {
 
   it('gives what it read, or why it failed', () => {
     expect(W.readOf({ type: 'ok', work: { unit: 'u1' } }, 'work')).toEqual({ got: { unit: 'u1' }, failed: null });
-    expect(W.readOf({ type: 'error', code: 'refused', message: "seals/seal_01.json is missing" }, 'seal')).toEqual({ got: null, failed: 'seals/seal_01.json is missing' });
+    expect(W.readOf({ type: 'error', code: 'refused', message: "seals/seal_01.json is missing" }, 'seal')).toEqual({ got: null, failed: 'RingFrame said no' });
   });
 });
 

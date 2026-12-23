@@ -1,6 +1,7 @@
 // What this device asked the machine to do, and the confirmation in the
 // bar's place while the machine waits for the person's yes: answered on the
 // machine first, it says so and goes. And a session started again by its id.
+import { refused } from '../refused';
 import { batch, signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import { why, yesOf } from '../bar';
@@ -40,7 +41,7 @@ export async function act(message: Record<string, unknown>, shows?: Omit<Working
   const answer = shows ? await during(shows, ask, () => true) : await ask();
   batch(() => {
     acting.value = null;
-    if (answer?.type !== 'ok') return void (failed.value = answer ? String(answer.message ?? answer.code) : w('web.why.not_connected'));
+    if (answer?.type !== 'ok') return void (failed.value = refused(answer));
     if (answer.pending) shown.value = String(answer.pending);
     done?.(answer);
   });

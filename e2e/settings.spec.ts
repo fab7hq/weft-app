@@ -391,7 +391,7 @@ test('nothing is added to what Eval never does while its own list is not known',
   const machine = await opened(page, context);
   machine.never = null;
   await settings(page, info, /^Eval/);
-  await expect(page.getByText('RingFrame could not read its rules')).toBeVisible();
+  await expect(page.getByText('RingFrame said no')).toBeVisible();
   await expect(page.getByRole('button', { name: '+ Add' })).toHaveCount(0);
   await machine.close();
 });

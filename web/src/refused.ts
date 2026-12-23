@@ -17,7 +17,7 @@ function problemsOf(message: unknown): string | null {
 }
 
 /** What a machine's answer that is not `ok` says: the problems that keep a team's files from reading, the word for its
- * code, or Weft said no for a code with no word. Null, or an answer lost with the connection, could not reach Weft. */
+ * code, or Not done for a code with no word. Null, or an answer lost with the connection, could not reach Weft. */
 export function refused(r: Record<string, unknown> | null | undefined): string {
   if (!r || r.lost) return w('refused.unreached');
   const problems = problemsOf(r.message);

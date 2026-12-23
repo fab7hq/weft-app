@@ -1,5 +1,5 @@
 // What a refusal says beside a button: a word by its code, a team's problems
-// as file:line why, Weft said no for a code with no word.
+// as file:line why, Not done for a code with no word.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { refused } from '../src/refused';
@@ -12,9 +12,9 @@ test('a refusal says the word for its code, not its message', () => {
   expect(refused({ type: 'error', code: 'unknown_weave', message: 'no .fab7/weaves/x/team.md in /a or above' })).toBe('No such team');
 });
 
-test('a code with no word says Weft said no', () => {
-  expect(refused({ type: 'error', code: 'held', message: 'Not started: Weft did not answer' })).toBe('Weft said no');
-  expect(refused({ type: 'error', message: 'no code' })).toBe('Weft said no');
+test('a code with no word says Not done', () => {
+  expect(refused({ type: 'error', code: 'a_code_of_tomorrow', message: 'Not started: Weft did not answer' })).toBe('Not done');
+  expect(refused({ type: 'error', message: 'no code' })).toBe('Not done');
 });
 
 test('a Save refused for its problems says each as file:line why, never its fix', () => {

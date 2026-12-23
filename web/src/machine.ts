@@ -407,7 +407,7 @@ export async function onSession(agent: string, verb: Record<string, unknown>): P
 /** A machine's answer: what it gave, or why not. */
 export function answered(r: Record<string, unknown> | null): { answer: Record<string, any> } | { why: string } {
   if (!r) return { why: w('web.why.not_connected') };
-  if (r.type !== 'ok') return { why: String(r.message ?? r.code ?? '') };
+  if (r.type !== 'ok') return { why: refused(r) };
   return { answer: (r.answer as Record<string, any>) ?? {} };
 }
 
@@ -500,7 +500,7 @@ export const unsaved = signal<{ key: string; asked: unknown } | null>(null);
  * its reason. */
 export async function readSettings(what: 'rules' | 'harnesses'): Promise<unknown> {
   const r = await request({ type: 'settings', what });
-  if (r?.type === 'error') return { refused: String(r.message ?? r.code) };
+  if (r?.type === 'error') return { refused: refused(r) };
   return r?.type === 'ok' ? (r.settings as Record<string, unknown>) : null;
 }
 
@@ -517,7 +517,7 @@ export async function setSetting(key: string[], value: unknown): Promise<string 
   if (r?.code === 'unknown') unsaved.value = { key: key.join('.'), asked: value };
   // Every control says again what the machine last confirmed.
   settings.value = settings.value && { ...settings.value };
-  return r ? String(r.message ?? r.code) : null;
+  return r ? refused(r) : null;
 }
 
 /** What stops with projects' own settings was read: the machine takes them out. */
@@ -530,7 +530,7 @@ export async function retireProjects(): Promise<void> {
 export async function addSkip(project: string, fix: Fix): Promise<string | null> {
   const r = await request({ type: 'skip_add', project, file: fix.file, line: fix.line });
   if (r?.type === 'ok') return null;
-  return r ? String(r.message ?? r.code) : w('web.why.not_connected');
+  return refused(r);
 }
 
 /** A team's verb, as the person's (start, stop, check, test, new, save, fix): the machine's answer, or why not, short. */

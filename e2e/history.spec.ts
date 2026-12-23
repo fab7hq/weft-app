@@ -96,7 +96,7 @@ test('a read that fails says so and can be tried again', async ({ begin }) => {
   a.machine.onRead = (m) => (m.what === 'past' && fail ? { type: 'error', req: m.req, code: 'unreadable', message: 'the folder is not there' } : null);
   await open(a);
   await row(a, 'History').click();
-  await expect(a.page.getByText(/the folder is not there/)).toBeVisible();
+  await expect(a.page.getByText(/Unreadable/)).toBeVisible();
   fail = false;
   await button(a, 'Try again').click();
   await expect(row(a, 'login redirect · claude')).toBeVisible();

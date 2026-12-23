@@ -1,6 +1,7 @@
 // What this device asked the machine for and still waits on, said at once
 // where the person acted; and why one failed, said there until the person
 // acts again. Nothing still working shows as empty, as none or as failed.
+import { refused } from './refused';
 import { signal } from '@preact/signals';
 import * as J from './jobs';
 import { w } from './words';
@@ -58,8 +59,8 @@ export async function save(ask: () => Promise<Answer> | null): Promise<Answer | 
   return answer;
 }
 
-/** What a refusal says: the machine's sentence, else its code. */
-export const why = (a: Answer) => String(a.message ?? a.code ?? '');
+/** What a refusal says: a few words, by its code. */
+export const why = (a: Answer) => refused(a as Record<string, unknown>);
 
 /**
  * Show `shown` working in the bar while the machine answers what `ask` sent;

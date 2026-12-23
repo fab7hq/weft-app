@@ -5,6 +5,7 @@
 // place: the decision (accepted unless another is picked) and, for the
 // others, an optional reason. Picking sends nothing; Seal records it all at
 // once, and nothing is sent to an agent.
+import { refused } from '../refused';
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -90,7 +91,7 @@ export function SealDialog({ wide }: { wide: boolean }) {
     void read.then((answer) => {
       if (gone || sealing.value !== on) return;
       // A read that failed says why, and is never taken for no questions.
-      if (answer?.type === 'error' && answer.lost !== true) return setQuestions({ failed: fill('wait.could_not_read', { why: String(answer.message ?? answer.code) }) });
+      if (answer?.type === 'error' && answer.lost !== true) return setQuestions({ failed: fill('wait.could_not_read', { why: refused(answer) }) });
       const said = answer?.type === 'ok' ? answer.questions : undefined;
       setNote(noteOn(said));
       const read = (said as { questions?: A.Question[] } | undefined)?.questions;

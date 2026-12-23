@@ -1,5 +1,6 @@
 // The machine's answer to opening a file: a private link on its address that
 // serves that one file for a few minutes, or why there is none.
+import { refused } from '../refused';
 import { kindOf, type Ref } from './kinds';
 
 /** A file opened: where it is served, and what the machine says of it now. */
@@ -16,7 +17,7 @@ export function linkOfAnswer(answer: Record<string, unknown> | null | undefined,
   if (!answer || answer.lost === true) return { refused: 'lost' };
   if (answer.type === 'error') {
     const code = String(answer.code ?? '');
-    return code === 'no_file' ? { refused: 'no_file' } : { failed: String(answer.message ?? code) };
+    return code === 'no_file' ? { refused: 'no_file' } : { failed: refused(answer) };
   }
   const f = answer.file as Record<string, unknown> | undefined;
   if (answer.type !== 'ok' || !f || typeof f.url !== 'string' || !address) return { failed: 'unknown' };

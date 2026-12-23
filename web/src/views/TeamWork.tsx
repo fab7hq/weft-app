@@ -4,6 +4,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import * as m from '../machine';
+import { byOn } from '../jobs';
 import { go } from '../nav';
 import { type Said, type Team, type Work, stepsDone, titleOf, unitOf } from '../weave';
 import { fill, w } from '../words';
@@ -22,6 +23,7 @@ export function TeamWork({ machine, project, weave, item, wide }: { machine: Mac
   const waits = team.standing === 'held' && !work.over;
   const facts: [string, ComponentChildren][] = [['team.team_label', stepsDone(work)]];
   if (now) facts.push(['eval.eval', now.found === null ? <span class="good">{`● ${w('eval.reading')}`}</span> : <button class="ev-link" type="button" onClick={openEval(now.eval)}>{`${now.found} ›`}</button>]);
+  else if (work.done && opening(project, work)) facts.push(['eval.eval', <span class="good">{`● ${w('wait.opening_eval')}`}</span>]);
   else if (work.done) facts.push(['eval.eval', w(work.files === 0 ? 'eval.no_file' : 'eval.no_seal')]);
   if (now?.seal) facts.push(['eval.seal', now.seal]);
   return (
@@ -57,6 +59,9 @@ export function TeamWork({ machine, project, weave, item, wide }: { machine: Mac
   );
 }
 
+/** Whether an Eval of this work opens, asked here or anywhere. */
+const opening = (project: string, work: Work) => work.now === null && byOn(project, { work: unitOf(work.item) }, ['eval_open']) !== null;
+
 /** Who said it, and when. */
 export const saidBy = (x: Said) => [x.by, x.when].filter(Boolean).join(' · ');
 
@@ -69,7 +74,9 @@ function Acts({ team, work, project, waits }: { team: Team; work: Work; project:
     setBusy(false);
   };
   if (waits) return <button class="tree-act tree-act--go" type="button" aria-busy={busy || undefined} onClick={() => void resume()}>{w('team.resume')}</button>;
-  // Eval reads changed files: with none, it has nothing to read.
-  const settled = work.now !== null ? work.now.found === null || work.now.seal !== null : work.files === 0;
+  // While its Eval opens or reads, the running sign, which takes no click.
+  if (opening(project, work) || work.now?.found === null) return <button class="tree-act good" type="button" disabled aria-busy="true">{`● ${w('act.eval')}`}</button>;
+  // One Eval for each result, and Eval reads changed files: with an Eval of this result, or no file, it has nothing to do.
+  const settled = work.now !== null || work.files === 0;
   return <button class={settled ? 'tree-act' : 'tree-act tree-act--go'} type="button" disabled={settled} onClick={() => askEval(project, unitOf(work.item))}>{w('act.eval')}</button>;
 }

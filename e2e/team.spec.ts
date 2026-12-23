@@ -324,6 +324,17 @@ test('work done that changed no file has nothing for an Eval: it says so, and Ev
   await expect(button(a, 'Eval')).toBeDisabled();
 });
 
+test('the list hides beside a team’s page too', async ({ begin }) => {
+  const a = await begin(base((s) => void (s.weaves.weft = [resting(waitingView())])), NOON);
+  test.skip(!a.wide, 'a phone has no list beside a page');
+  await team(a);
+  await a.page.getByRole('button', { name: 'Hide the list' }).click();
+  await expect(a.page.locator('.tree-side')).toHaveCount(0);
+  await expect(a.page.getByRole('heading', { name: 'game research' })).toBeVisible();
+  await a.page.getByRole('button', { name: 'Show the list' }).click();
+  await expect(a.page.locator('.tree-side')).toBeVisible();
+});
+
 test("a step's ended session opens with its team named at its foot, and no Resume", async ({ begin }) => {
   const view = waitingView();
   view.items.ask_g2.steps[0] = { ...view.items.ask_g2.steps[0], pane: null, session: { harness: 'codex', session: 'c-9' } };

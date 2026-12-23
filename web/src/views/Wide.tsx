@@ -146,6 +146,7 @@ function front(open: string): string {
 export function Wide({ login, machine, view }: { login: string; machine: Machine; view: View }) {
   const agent = view.name === 'agent' || view.name === 'inbox' ? view.agent : null;
   const inFront = agent && front(agent);
+  const beside = agent !== null || !['tree', 'history', 'settings'].includes(view.name);
   // On an Eval's page, the agent whose work it read.
   const of = view.name === 'eval' ? Object.entries(m.sessions.value).find(([, t]) => evalOf(t.session.eval) === view.eval || t.evals.some((e) => e.id === view.eval))?.[0] : undefined;
   const past = historyOf();
@@ -158,8 +159,8 @@ export function Wide({ login, machine, view }: { login: string; machine: Machine
   return (
     <div class="app">
       <div class="appbar">
-        {/* The list hides only beside an agent; with none open it is the page. */}
-        {agent !== null && <ListToggle />}
+        {/* The list hides only beside an agent or a page; with neither it is the page. */}
+        {beside && <ListToggle />}
         <Mark />
         <span class="spacer" />
         <HeaderPills machine={machine} both />
@@ -167,7 +168,7 @@ export function Wide({ login, machine, view }: { login: string; machine: Machine
       </div>
       <Strips machine={machine} />
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
-        {(listShown.value || agent === null) && !(m.welcomed.value && m.tree.value.length === 0) && (
+        {(listShown.value || !beside) && !(m.welcomed.value && m.tree.value.length === 0) && (
           <nav aria-label={w(past ? 'past.title' : 'web.agents')} class="tree-side">
             {past ? <HistoryList machine={machine} project={past} wide /> : <TreeList machine={machine} wide front={inFront ?? of ?? (view.name === 'start' ? behind() : null)} onAgent={(a) => show(machine.id, a)} />}
           </nav>

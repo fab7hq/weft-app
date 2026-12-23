@@ -129,6 +129,48 @@ test('+ New team starts the agent that makes it; Test and Save wait until the te
   await expect(a.page.locator('.team-rows')).toBeVisible();
 });
 
+const FILES = [{ file: 'team.md', hash: 'a', text: '' }, { file: 'agents/lead.md', hash: 'b', text: '' }];
+const fileReads = (a: At) => a.machine.of('read').filter((m) => m.what === 'file');
+
+test('a draft’s page: its files open in the viewer, and Continue goes on making it in a pane', async ({ begin }) => {
+  const pane = 31;
+  const id = `${WEFT}-${pane}`;
+  const a = await begin(base((s) => void (s.weaves.weft = [{ ...draftView(), files: FILES }])));
+  const md = Buffer.from('# game research\n\nLooks at rival games.\n');
+  a.machine.files['.fab7/weaves/game-research/team.md'] = { kind: 'markdown', size: md.length, modified: NOON, type: 'text/markdown', bytes: md };
+  a.machine.onWeave = (m) => {
+    a.machine.agents = [...a.machine.agents, tab(id, 'weft', 'claude')];
+    a.machine.sessions[id] = told(id, 'claude', { eval: null, unit: null });
+    a.machine.conversations[id] = [];
+    return [{ type: 'ok', req: m.req, answer: { pane, change: 'game-research' } }, { type: 'agents', agents: a.machine.agents }, { type: 'session', agent: id, ...a.machine.sessions[id] }];
+  };
+  await team(a);
+  await expect(a.page.locator('.team-standing')).toHaveText('○ draft');
+  await expect(button(a, 'Change')).toHaveCount(0);
+  await expect(button(a, 'Edit')).toHaveCount(0);
+  const files = a.page.locator('.team-files button.making-file');
+  await expect(files).toHaveText(['team.md›', 'agents/lead.md›']);
+  // A team's file is read with no agent.
+  await files.filter({ hasText: 'team.md' }).first().click();
+  const viewer = a.page.getByRole('dialog', { name: 'team.md' });
+  await expect(viewer).toContainText('Looks at rival games.');
+  expect(fileReads(a).at(-1)).toMatchObject({ path: '.fab7/weaves/game-research/team.md' });
+  expect(fileReads(a).at(-1)).not.toHaveProperty('agent');
+  await viewer.getByRole('button', { name: 'Close' }).click();
+  await expect(viewer).toHaveCount(0);
+  await button(a, 'Continue').click();
+  await expect.poll(() => verbs(a)).toEqual([{ verb: 'make', harness: 'claude', name: 'game-research' }]);
+  await expect.poll(() => a.machine.of('follow').at(-1)?.agent).toBe(id);
+});
+
+test('a saved team’s page lists its files after its rows', async ({ begin }) => {
+  const a = await begin(base((s) => void (s.weaves.weft = [resting({ ...gameView(), files: FILES })])), NOON);
+  await team(a);
+  await expect(button(a, 'Change')).toBeVisible();
+  await expect(button(a, 'Continue')).toHaveCount(0);
+  await expect(a.page.locator('.team-files button.making-file')).toHaveText(['team.md›', 'agents/lead.md›']);
+});
+
 test('a team’s agent in a pane opens from its row, with its team’s name', async ({ begin }) => {
   const a = await begin(() => withTeams(sample(), [gameView()]), NOON);
   await team(a);

@@ -661,6 +661,31 @@ describe('making or changing a team', () => {
     expect(makingOf([view], [], 'studio', 6)).toBeNull();
   });
 
+  it('lists every file of the team: one the pane left the same has no mark and still opens', () => {
+    const view = { ...delivery(), making: { pane: 5, kind: 'change', files: { 'team.md': 'same', 'agents/lead.md': 'changed', 'agents/builder.md': 'same' }, folder: '.fab7/weaves/delivery', ready: true } };
+    const p = makingOf([view], [], 'studio', 5)!;
+    expect(p.files.map((f) => [f.file, f.word, f.tone, f.path])).toEqual([
+      ['team.md', '', 'plain', '.fab7/weaves/delivery/team.md'],
+      ['agents/lead.md', 'changed', 'accent', '.fab7/weaves/delivery/agents/lead.md'],
+      ['agents/builder.md', '', 'plain', '.fab7/weaves/delivery/agents/builder.md'],
+    ]);
+  });
+
+  it('counts a file the pane left the same as unchanged', () => {
+    const change = (state: string) => teamAt({ ...delivery(), making: { pane: 5, kind: 'change', files: { 'team.md': state }, folder: '.fab7/weaves/delivery', ready: true } });
+    expect(change('same').starts.map((x) => x.changed)).toEqual([false, false]);
+    expect(change('changed').starts.map((x) => x.changed)).toEqual([true, true]);
+  });
+
+  it("lists a team's files for its page, team.md first, each where it is in the project", () => {
+    const view = { ...delivery(), folder: '.fab7/weaves/delivery', files: [{ file: 'team.md', hash: 'a', text: '' }, { file: 'agents/lead.md', hash: 'b', text: '' }] };
+    expect(teamAt(view).files).toEqual([
+      { file: 'team.md', path: '.fab7/weaves/delivery/team.md' },
+      { file: 'agents/lead.md', path: '.fab7/weaves/delivery/agents/lead.md' },
+    ]);
+    expect(teamAt({ ...view, folder: undefined }).files).toEqual([]);
+  });
+
   it('shows an empty panel beside the pane this device made until a view names it', () => {
     const made = [{ project: 'studio', pane: 8, kind: 'change' as const, name: 'delivery' }];
     expect(makingOf([delivery()], made, 'studio', 8)).toEqual({ pane: 8, kind: 'change', view: null, name: 'delivery', files: [], ready: false, testing: false });

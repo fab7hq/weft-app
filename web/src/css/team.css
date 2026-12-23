@@ -163,6 +163,9 @@
 .making-file:last-child { border-bottom: 0; }
 button.making-file { width: 100%; border-width: 0 0 1px; background: none; color: inherit; text-align: left; cursor: pointer; }
 .making-file-said { margin-left: auto; }
+/* A team's FILES on its page; on a phone inset as its rows, each a finger high. */
+.team-page:not(.team-page--wide) .team-files { margin: 0 16px; }
+.team-page:not(.team-page--wide) .team-files .making-file { height: 44px; }
 /* Test and Save stay in sight when the team is taller than the panel. */
 .making-acts { position: sticky; bottom: 0; margin-top: auto; display: flex; justify-content: flex-end; gap: 10px; padding-top: 8px; background: var(--fab7-canvas); }
 .making-side .team-said { margin: 0; }

@@ -201,6 +201,8 @@ export interface Team {
   decided: string | null;
   /** Its settings, as `team.md` says them. */
   settings: { auto_eval: boolean; auto_coach: boolean };
+  /** Every file of it, `team.md` first. */
+  files: TeamFile[];
 }
 
 const s = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -379,7 +381,20 @@ function nextTime(next: number, now: number, offset: number): string {
 function changedFiles(view: View): Set<string> {
   const making = view.making;
   if (!making || making.kind !== 'change') return new Set();
-  return new Set(Object.keys(making.files ?? {}));
+  return new Set(Object.entries(making.files ?? {}).filter(([, state]) => state !== 'same').map(([file]) => file));
+}
+
+/** One of a team's files, as its page lists it: where it is in the project, opened in the viewer. */
+export interface TeamFile {
+  file: string;
+  path: string;
+}
+
+/** Every file of a team, `team.md` first, as the machine lists them; none while its folder is not known. */
+export function filesOf(view: View): TeamFile[] {
+  const folder = s(view.folder);
+  if (!folder) return [];
+  return list(view.files).map((f) => s(f?.file)).filter(Boolean).map((file) => ({ file, path: `${folder}/${file}` }));
 }
 
 /** A row's state, as its right column says it, by its mark; `word` is a needing agent's own state. */
@@ -685,6 +700,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     work,
     decided,
     settings,
+    files: filesOf(view),
   };
 }
 
@@ -874,7 +890,7 @@ export interface Made {
   name: string | null;
 }
 
-/** A file the pane wrote: what it is now against when the pane opened. */
+/** A file of the team the pane makes: what it is now against when the pane opened; no word when it is the same. */
 export interface FileRow {
   file: string;
   word: string;
@@ -913,9 +929,10 @@ export function makingOf(views: View[], made: Made[], project: string, pane: num
   const names = Object.keys(m.files ?? {}).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   const folder = s(m.folder);
   const files = names.map((file) => {
-    const [word, tone] = FILE[s(m.files[file])] ?? FILE.changed;
-    const path = folder && m.files[file] !== 'gone' ? `${folder}/${file}` : null;
-    return { file, word: w(word), tone, path };
+    const state = s(m.files[file]);
+    const [word, tone]: [string | null, Tone] = state === 'same' ? [null, 'plain'] : FILE[state] ?? FILE.changed;
+    const path = folder && state !== 'gone' ? `${folder}/${file}` : null;
+    return { file, word: word ? w(word) : '', tone, path };
   });
   const name = view ? s(view.weave) : (mine?.name ?? null);
   return { pane, kind, view, name, files, ready: m.ready === true, testing: m.testing === true };

@@ -6,7 +6,8 @@ import { linkOfAnswer, type Opened } from './link';
 
 export type { Opened } from './link';
 
-export async function openLink(agent: string, path: string): Promise<Opened> {
-  const asked = m.request({ type: 'read', what: 'file', agent, path });
+/** A file an agent named, or one of a team's files, read with no agent. */
+export async function openLink(agent: string | null, path: string): Promise<Opened> {
+  const asked = m.request({ type: 'read', what: 'file', ...(agent ? { agent } : {}), path });
   return linkOfAnswer(asked ? await asked : null, m.reachedAt());
 }

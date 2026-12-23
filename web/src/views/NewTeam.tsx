@@ -2,25 +2,25 @@
 // changes it, with the person; it opens in its own pane with the weave skill,
 // as Start an agent opens one. Beside that pane (a desktop) or under it (a
 // phone): the team's rows as its folder now reads, or its test round live,
-// the files changed, each opened in the viewer, and Test and Save once the
-// team reads.
+// its files and what the pane did to each, each opened in the viewer, and
+// Test and Save once the team reads.
 import { effect, signal, untracked } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import * as m from '../machine';
 import { go, here, swap } from '../nav';
-import type { Ref } from '../viewer/kinds';
 import { type Made, type Making, agentOfPane, makeVerb, makingOf, paneOfAgent, roundOf, summaryOf, teamOf, titleOf } from '../weave';
 import { fill, w } from '../words';
 import { during, working } from '../waits';
 import { PickApp, StartFrame, usePick } from './Start';
-import { TeamRows, openerOf, toneClass, viewOf } from './Weave';
+import { TeamRows, openFile, openerOf, toneClass, viewOf } from './Weave';
 
 /** The panes this device made to make or change a team: each shows its panel before a view names it. */
 export const made = signal<Made[]>([]);
 
-/** Once the machine lists the new pane's agent, open it as Start an agent does; not when the person went elsewhere. */
-function openWhenListed(machine: string, project: string, pane: number): void {
+/** Once the machine lists the new pane's agent, open it as Start an agent does, in place of the view shown or over
+ * it (`over`); not when the person went elsewhere. */
+function openWhenListed(machine: string, project: string, pane: number, over = false): void {
   const from = here();
   let stop: (() => void) | null = null;
   let done = false;
@@ -28,10 +28,21 @@ function openWhenListed(machine: string, project: string, pane: number): void {
     const agent = agentOfPane(m.agents.value, project, pane);
     if (!agent || done) return;
     done = true;
-    untracked(() => here() === from && swap({ name: 'agent', machine, agent }));
+    untracked(() => here() === from && (over ? go : swap)({ name: 'agent', machine, agent }));
     queueMicrotask(() => stop?.());
   });
   if (done) stop();
+}
+
+/** Start the agent that makes a new team, or changes `weave` (a draft goes on in the session that made it, where the
+ * machine can), then open its pane: in place of the view shown, or over it (`over`). */
+export async function startMaking(machine: string, project: string, harness: string, weave?: string, over = false): Promise<void> {
+  if (working.value) return;
+  const answer = await during({ words: fill('wait.starting', { harness }), about: project }, () => m.request({ type: 'weave', project, verb: makeVerb(harness, weave) }));
+  const pane = (answer?.answer as Record<string, unknown> | undefined)?.pane;
+  if (answer?.type !== 'ok' || typeof pane !== 'number') return;
+  made.value = [...made.value.filter((x) => !(x.project === project && x.pane === pane)), { project, pane, kind: weave ? 'change' : 'new', name: weave ?? null }];
+  openWhenListed(machine, project, pane, over);
 }
 
 /** Pick the agent: New team in a project, or Change a team (`weave`). */
@@ -41,17 +52,9 @@ export function NewTeamScreen({ machine, project, weave, wide }: { machine: Mach
   const lead = (view?.agents ?? []).find((a: Record<string, any>) => a.role === 'lead') ?? view?.agents?.[0];
   const of = usePick(project, lead?.execution?.harness);
   const title = weave ? fill('team.change_in', { team: titleOf(weave) }) : fill('team.new_in', { project });
-  const start = async () => {
-    const s = of.pick;
-    if (!s || working.value) return;
-    const answer = await during({ words: fill('wait.starting', { harness: s.harness }), about: project }, () => m.request({ type: 'weave', project, verb: makeVerb(s.harness, weave) }));
-    const pane = (answer?.answer as Record<string, unknown> | undefined)?.pane;
-    if (answer?.type !== 'ok' || typeof pane !== 'number') return;
-    made.value = [...made.value.filter((x) => !(x.project === project && x.pane === pane)), { project, pane, kind: weave ? 'change' : 'new', name: weave ?? null }];
-    openWhenListed(machine.id, project, pane);
-  };
+  const start = () => of.pick && void startMaking(machine.id, project, of.pick.harness, weave);
   return (
-    <StartFrame title={title} from={project} phone={!wide} can={!!of.pick} start={() => void start()}>
+    <StartFrame title={title} from={project} phone={!wide} can={!!of.pick} start={start}>
       <p class="start-lede">{w(weave ? 'team.pick_agent_change' : 'team.pick_agent')}</p>
       <PickApp machine={machine} phone={!wide} label={title} of={of} />
     </StartFrame>
@@ -99,8 +102,8 @@ function MakingActs({ machine, project, making, phone = false }: { machine: stri
   );
 }
 
-/** TEAM, its rows as its folder now reads, and FILES, what the pane changed. A row with a pane opens it; a file opens in
- * the viewer, as a file the pane's agent named. */
+/** TEAM, its rows as its folder now reads, and FILES, each file of it with what the pane did to it. A row with a pane
+ * opens it; a file opens in the viewer, as a file the pane's agent named. */
 function MakingTeam({ machine, project, making, wide }: { machine: string; project: string; making: Making; wide: boolean }) {
   const team = making.view ? teamOf(making.view, () => null, Date.now()) : null;
   const agent = agentOfPane(m.agents.value, project, making.pane);
@@ -114,10 +117,10 @@ function MakingTeam({ machine, project, making, wide }: { machine: string; proje
         <div class="making-files">
           {making.files.map((f) => {
             const said = <span class={`making-file-said ${toneClass(f.tone)}`}>{f.word}</span>;
-            if (!f.path || !agent) return <div key={f.file} class="making-file"><span>{f.file}</span>{said}</div>;
-            const ref: Ref = { path: f.path, kind: f.path.endsWith('.md') ? 'markdown' : 'other', size: 0, modified: 0 };
+            const path = f.path;
+            if (!path) return <div key={f.file} class="making-file"><span>{f.file}</span>{said}</div>;
             return (
-              <button key={f.file} type="button" class="making-file" onClick={() => go({ name: 'file', machine, agent, ref })}>
+              <button key={f.file} type="button" class="making-file" onClick={() => openFile(machine, agent, path)}>
                 <span>{f.file}</span>
                 {said}
               </button>

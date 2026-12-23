@@ -1,7 +1,7 @@
-// A file an agent pointed at, over its conversation on every size: the
-// viewer, its file served by the machine at a private link made when it is
-// opened. Close goes back to the conversation and Refresh opens it again as it
-// is now; nothing of the file is kept.
+// A file an agent pointed at, or one of a team's files, over the view it was
+// opened from on every size: the viewer, its file served by the machine at a
+// private link made when it is opened. Close goes back to that view and
+// Refresh opens it again as it is now; nothing of the file is kept.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import * as m from '../machine';
 import { back } from '../nav';
@@ -12,7 +12,7 @@ import { openLink, type Opened } from '../viewer/remote';
 /** A link lapses after ten minutes; one older than this is asked for again before the file is said to be gone. */
 const FRESH = 9 * 60_000;
 
-export function FileSheet({ agent, fileRef }: { agent: string; fileRef: Ref }) {
+export function FileSheet({ agent, fileRef }: { agent: string | null; fileRef: Ref }) {
   const harness = m.agents.value.find((x) => x.agent === agent)?.harness ?? '';
   const connected = m.link.value === 'connected';
   // Null while it is asked for; one cut off by the connection is asked again once connected.

@@ -42,8 +42,8 @@ export type View =
   | { name: 'team_agent'; machine: string; project: string; weave: string; agent: string }
   /** New team in a project, or Change a draft: the agent that makes it with the person. */
   | { name: 'new_team'; machine: string; project: string; weave?: string }
-  /** A file an agent pointed at, over the view it was opened from. */
-  | { name: 'file'; machine: string; agent: string; ref: Ref };
+  /** A file an agent pointed at, or one of a team's files (no agent), over the view it was opened from. */
+  | { name: 'file'; machine: string; agent: string | null; ref: Ref };
 
 /** Settings' sections, by what the person wants to do. */
 export type Section = 'general' | 'eval' | 'apps' | 'you' | 'detail';

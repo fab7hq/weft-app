@@ -1,6 +1,7 @@
-// A team: its head with Change, Coach, Settings and Stop, its rows and its
-// work, what needs the person a leaf of its work; a draft: its head with
-// Delete and Change, and its rows alone; its Settings; and TEAMS in the tree.
+// A team: its head with Change, Coach, Settings and Stop, its rows, its files
+// and its work, what needs the person a leaf of its work; a draft: its head
+// with Delete and Continue, its rows and its files; its Settings; and TEAMS in
+// the tree.
 // The rows are one component, on every team screen: one line each on a
 // desktop's page, two beside a pane and on a phone. Every act is the
 // machine's: the row's own button is the one confirmation.
@@ -9,9 +10,12 @@ import type { Machine } from '../api';
 import * as m from '../machine';
 import { back, go, here, teamShown } from '../nav';
 import { show } from '../panes';
-import { type Geometry, type Need, PAGE, PANEL, PHONE, type Seg, type Team, type Tone, type View, type Work, agentOfPane, earlierOf, endedOf, linesOf, teamOf, teamRow, titleOf } from '../weave';
+import type { Ref } from '../viewer/kinds';
+import { type Geometry, type Need, PAGE, PANEL, PHONE, type Seg, type Team, type TeamFile, type Tone, type View, type Work, agentOfPane, earlierOf, endedOf, linesOf, teamOf, teamRow, titleOf } from '../weave';
 import { fill, w } from '../words';
 import { Sign } from './Icon';
+import { startMaking } from './NewTeam';
+import { usePick } from './Start';
 
 /** A team's view, as the machine last said it. */
 export const viewOf = (project: string, weave: string): View | undefined => m.weaves.value[project]?.find((x) => x.weave === weave);
@@ -37,6 +41,26 @@ function openAgent(machine: string, project: string, pane: number | null, wide: 
   if (!agent) return;
   if (wide) show(machine, agent);
   else go({ name: 'agent', machine, agent });
+}
+
+/** Open a file of a team in the viewer, over the view shown: as a file the pane's agent named, or with no agent. */
+export function openFile(machine: string, agent: string | null, path: string): void {
+  const ref: Ref = { path, kind: path.endsWith('.md') ? 'markdown' : 'other', size: 0, modified: 0 };
+  go({ name: 'file', machine, agent, ref });
+}
+
+/** FILES of a team's page: each of its files, each opened in the viewer. */
+function TeamFiles({ machine, files }: { machine: string; files: TeamFile[] }) {
+  return (
+    <div class="making-files team-files">
+      {files.map((f) => (
+        <button key={f.file} type="button" class="making-file" onClick={() => openFile(machine, null, f.path)}>
+          <span>{f.file}</span>
+          <span class="making-file-said dim" aria-hidden="true">›</span>
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /** What opens a team agent's pane, while an agent runs in it; none otherwise. */
@@ -253,6 +277,12 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   const [earlier, setEarlier] = useState(false);
   const folded = team && !earlier ? earlierOf(team) : new Set<string>();
   const change = () => go({ name: 'new_team', machine: machine.id, project, weave });
+  // Continue goes on with a draft in the session that made it, where the machine can; else a new one in the app its
+  // lead runs. With no app that can start, the person picks one, as Change.
+  const view = viewOf(project, weave);
+  const lead = (view?.agents ?? []).find((a: View) => a.role === 'lead') ?? view?.agents?.[0];
+  const of = usePick(project, lead?.execution?.harness);
+  const goOn = () => (of.pick ? void startMaking(machine.id, project, of.pick.harness, weave, true) : change());
   const coach = () => go({ name: 'coach', machine: machine.id, project, weave });
   const settings = () => go({ name: 'team_settings', machine: machine.id, project, weave });
   const doing = async (key: string, run: () => Promise<string | null>) => {
@@ -345,11 +375,18 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   const coachBtn = !draft && team?.rows.some((r) => r.kind === 'coach') && <Btn label={w('team.coach')} busy={busy === 'coach'} onClick={() => void coachRound()} />;
   const settingsBtn = <Sign icon="set" label={w('team.settings')} onClick={settings} />;
   const deleteBtn = <Sign icon="bin" label={w('team.delete')} aria-busy={busy === 'delete' || undefined} onClick={() => void remove()} />;
+  const continueBtn = <Btn label={w('team.continue')} go onClick={goOn} />;
   const body = team && (
     <>
       {said && <p class="team-said" role="alert">{said}</p>}
       <Sec label={w('team.team_label')} />
       <TeamRows team={team} layout={wide ? 'page' : 'phone'} opener={openerOf(machine.id, project, wide)} onAgent={(agent) => go({ name: 'team_agent', machine: machine.id, project, weave, agent })} />
+      {team.files.length > 0 && (
+        <>
+          <Sec label={w('team.files_label')} />
+          <TeamFiles machine={machine.id} files={team.files} />
+        </>
+      )}
       {!draft && (team.work.length > 0 || team.asks.some((n) => n.under === null)) && (
         <>
           <Sec label={w('team.work_label')} />
@@ -392,8 +429,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
               <span class="team-sub">{team.does}</span>
             </div>
             {standingSaid}
-            {draft ? deleteBtn : null}
-            {changeBtn}
+            {draft ? <>{deleteBtn}{continueBtn}</> : changeBtn}
             {coachBtn}
             {!draft && settingsBtn}
             {!draft && stopStart}
@@ -408,7 +444,6 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
       <div class="appbar">
         <button class="back" type="button" onClick={back}>{`‹ ${project}`}</button>
         <h1 class="team-title">{team?.title ?? titleOf(weave)}</h1>
-        {draft && changeBtn}
       </div>
       <div class="team-page">
         {team && (
@@ -416,7 +451,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
             <p class="team-sub team-sub--phone">{team.does}</p>
             <div class="team-top">
               {standingSaid ?? <span class="team-standing" />}
-              {draft ? deleteBtn : <>{changeBtn}{coachBtn}{settingsBtn}{stopStart}</>}
+              {draft ? <>{deleteBtn}{continueBtn}</> : <>{changeBtn}{coachBtn}{settingsBtn}{stopStart}</>}
             </div>
           </>
         )}

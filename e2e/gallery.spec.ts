@@ -218,6 +218,11 @@ const SCREENS: Record<string, Screen> = {
   }), run: async (at) => {
     await team(at);
   } },
+  'team-delete': { now: at(12, 41), sample: base((s) => void (s.weaves.weft = [resting(waitingView())])), run: async (at) => {
+    await team(at);
+    await button(at, 'Delete').click();
+    await expect(at.page.getByRole('dialog')).toBeVisible();
+  } },
   'team-settings': { run: async (at) => {
     await team(at);
     await button(at, 'Settings').click();

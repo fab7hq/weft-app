@@ -158,7 +158,7 @@ test('trust is asked on the machine: Proceed reads its answer again, and nothing
   await expect.poll(() => verbs(a)).toEqual([{ verb: 'resume' }]);
 });
 
-test('the inbox: a message is sent again only when the person says so, edited into the field, or deleted', async ({ begin }) => {
+test('the inbox: a message is sent again only when the person says so, edited into the field, or deleted once confirmed', async ({ begin }) => {
   const a = await begin(claudeIs({ ...works, inbox: structuredClone(inbox) }));
   a.machine.onSession = (m) => ok(m, (m.verb as { act?: string }).act === 'edit' ? { text: 'Now run the login tests' } : {});
   await agent(a);
@@ -169,7 +169,14 @@ test('the inbox: a message is sent again only when the person says so, edited in
   const mail = (text: string) => a.page.locator('.mail', { hasText: text });
   await expect(mail('Linux steps')).toContainText('Unconfirmed');
   await mail('Linux steps').getByRole('button', { name: 'Send again' }).click();
+  // Delete asks first: Cancel keeps it, Delete takes it out.
   await mail('3 rivals').getByRole('button', { name: 'Delete' }).click();
+  const sure = a.page.getByRole('dialog', { name: 'Delete this message?' });
+  await sure.getByRole('button', { name: 'Cancel' }).click();
+  await expect(sure).toHaveCount(0);
+  await mail('3 rivals').getByRole('button', { name: 'Delete' }).click();
+  await sure.getByRole('button', { name: 'Delete' }).click();
+  await expect(sure).toHaveCount(0);
   await mail('login tests').getByRole('button', { name: 'Back to the message field' }).click();
   await expect.poll(() => verbs(a)).toEqual([{ verb: 'inbox', id: 'm2', act: 'send' }, { verb: 'inbox', id: 'm3', act: 'delete' }, { verb: 'inbox', id: 'm1', act: 'edit' }]);
   if (!a.wide) await a.page.getByRole('button', { name: '‹ fix login' }).click();

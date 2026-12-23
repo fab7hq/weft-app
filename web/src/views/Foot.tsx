@@ -17,6 +17,7 @@ import { titleOf } from '../weave';
 import { fill, w } from '../words';
 import { act } from './Asked';
 import { askEval } from './EvalAsk';
+import { Confirm } from './Confirm';
 import { Icon, Running, Sign } from './Icon';
 import { makingOfAgent } from './NewTeam';
 import { FailedLine, useNow } from './Wait';
@@ -30,18 +31,21 @@ function useShut(on: boolean, inside: string) {
   useLayoutEffect(() => {
     if (!on) return;
     const press = (e: Event) => !(e.target as Element).closest?.(inside) && (open.value = null);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && (open.value = null);
+    // Esc closes the confirmation over it first.
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.sure-backdrop') && (open.value = null);
     addEventListener('pointerdown', press);
     addEventListener('keydown', esc);
     return () => (removeEventListener('pointerdown', press), removeEventListener('keydown', esc));
   }, [on, inside]);
 }
 
-/** The message as its inbox lists it: its state, why, and what to do with it. Weft never sends one twice by itself. */
+/** The message as its inbox lists it: its state, why, and what to do with it. Weft never sends one twice by itself.
+ * Delete asks first; why it failed is said under the conversation, as for Send. */
 export function Letter({ agent, s, mail }: { agent: string; s: AgentSession; mail: Mail }) {
   const unsure = mail.state === 'unconfirmed';
   const connected = m.link.value === 'connected';
-  const does_ = (what: 'send' | 'delete') => void does(agent, { verb: 'inbox', id: mail.id, act: what });
+  const [sure, setSure] = useState(false);
+  const does_ = (what: 'send' | 'delete') => does(agent, { verb: 'inbox', id: mail.id, act: what });
   return (
     <div class="mail">
       <span class="mail-mark needs" aria-hidden="true">{unsure ? '?' : '■'}</span>
@@ -51,10 +55,11 @@ export function Letter({ agent, s, mail }: { agent: string; s: AgentSession; mai
       </div>
       <span class="mail-when">{clockHere(mail.at)}</span>
       <span class="mail-acts">
-        <Sign icon="play" label={w(unsure ? 'inbox.send_again' : 'inbox.send_now')} disabled={!connected || s.runs !== 'headless'} onClick={() => does_('send')} />
+        <Sign icon="play" label={w(unsure ? 'inbox.send_again' : 'inbox.send_now')} disabled={!connected || s.runs !== 'headless'} onClick={() => void does_('send')} />
         <Sign icon="edit" label={w('inbox.edit')} disabled={!connected} onClick={() => void edit(agent, mail.id)} />
-        <Sign icon="bin" label={w('inbox.delete')} disabled={!connected} onClick={() => does_('delete')} />
+        <Sign icon="bin" label={w('inbox.delete')} disabled={!connected} onClick={() => setSure(true)} />
       </span>
+      {sure && <Confirm question={w('confirm.delete_message')} what={w('confirm.delete_message_what')} cost="danger" act={w('act.delete')} onProceed={async () => void (await does_('delete'), setSure(false))} onClose={() => setSure(false)} />}
     </div>
   );
 }
@@ -279,7 +284,8 @@ export function Foot({ agent, wide, on, coachOf }: { agent: string; wide: boolea
   const a = [...m.agents.value, ...m.judges.value].find((x) => x.agent === agent);
   const s = m.sessions.value[agent]?.session ?? null;
   const inbox = open.value?.agent === agent && open.value.menu === 'inbox' && s !== null;
-  useShut(inbox, '.mails-at, .inbox');
+  // A press in the confirmation a message's Delete opens leaves the inbox open.
+  useShut(inbox, '.mails-at, .inbox, .sure-backdrop');
   const body = () => {
     // A judge is read, never written to.
     if (!a || a.judge || s?.judge) return null;

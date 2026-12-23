@@ -29,6 +29,8 @@ describe('words.json', () => {
         jsx: m[4] !== undefined,
       }));
       for (const { span, jsx } of spans) {
+        // No connection, at start, may have no words fetched: it spells its own title.
+        if (file.endsWith('app.tsx') && span === 'No connection') continue;
         for (const [key, word] of Object.entries(words)) {
           // A sentence is found inside a longer string, a short word only as a
           // string of its own; a lower-case word in code is a name, not a word shown.

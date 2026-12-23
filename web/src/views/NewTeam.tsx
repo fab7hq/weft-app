@@ -9,6 +9,7 @@ import { useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import * as m from '../machine';
 import { go, here, swap } from '../nav';
+import { refused } from '../refused';
 import { type Made, type Making, agentOfPane, makeVerb, makingOf, paneOfAgent, roundOf, summaryOf, teamOf, titleOf } from '../weave';
 import { fill, w } from '../words';
 import { during, working } from '../waits';
@@ -35,15 +36,18 @@ function openWhenListed(machine: string, project: string, pane: number, over = f
   if (done) stop();
 }
 
+/** Why an answer that is `ok` did not do it, short: its `refused` code, or its `why`; null when it says neither. */
+const refusedIn = (a: Record<string, any>) => (a.why ?? a.refused ? refused({ code: a.refused, message: a.why }) : null);
+
 /** Start the agent that makes a new team, or changes `weave` (a draft goes on in the session that made it, where the
  * machine can), then open its pane: in place of the view shown, or over it (`over`). */
 export async function startMaking(machine: string, project: string, harness: string, weave?: string, over = false): Promise<string | null> {
   if (working.value) return null;
   const answer = await during({ words: fill('wait.starting', { harness }), about: project }, () => m.request({ type: 'weave', project, verb: makeVerb(harness, weave) }));
   const said = m.answered(answer ?? null);
-  if ('why' in said) return said.why;
+  if ('why' in said) return refused(answer);
   const pane = said.answer.pane;
-  if (typeof pane !== 'number') return String(said.answer.why ?? said.answer.refused ?? '') || null;
+  if (typeof pane !== 'number') return refusedIn(said.answer);
   made.value = [...made.value.filter((x) => !(x.project === project && x.pane === pane)), { project, pane, kind: weave ? 'change' : 'new', name: weave ?? null }];
   openWhenListed(machine, project, pane, over);
   return null;
@@ -85,7 +89,7 @@ function MakingActs({ machine, project, making, phone = false }: { machine: stri
     const r = await m.weaveVerb(project, verb === 'test' ? { verb, name } : { verb, making: making.pane });
     if ('why' in r) return r.why;
     const done = verb === 'test' ? r.answer.test : r.answer.applied;
-    if (done !== true) return String(r.answer.why ?? r.answer.refused ?? '') || null;
+    if (done !== true) return refusedIn(r.answer);
     if (verb === 'test') return null;
     // Saved: the making ends, the pane stays the person's.
     made.value = made.value.filter((x) => !(x.project === project && x.pane === making.pane));

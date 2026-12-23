@@ -9,6 +9,7 @@ import { type Edit, coachOf, titleOf } from '../weave';
 import { fill, w } from '../words';
 import { CoachScreen } from './Coach';
 import { useBusy } from './Busy';
+import { Confirm } from './Confirm';
 import { Sign } from './Icon';
 import { Page, Row } from './Page';
 import { saidBy } from './TeamWork';
@@ -82,12 +83,22 @@ function Lines({ edit }: { edit: Edit }) {
   );
 }
 
-/** What the person may do with a change that waits: let it go, try it in a test round, keep it. `said` is told why one
- * failed; `answered`, that it was let go or kept. */
+/** What the person may do with a change that waits: let it go, once they confirm it, try it in a test round, keep it.
+ * `said` is told why one failed; `answered`, that it was let go or kept. */
 export function ProposalActs({ project, proposal, said, answered }: { project: string; proposal: { id: string; testing: boolean }; said: (why: string | null) => void; answered?: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   // Save waits for Weft's answer, and says why it failed beside it.
   const b = useBusy();
+  const [sure, setSure] = useState(false);
+  // Its Proceed waits, and says why it was refused.
+  const drop = async () => {
+    const why = await m.weaveAct(project, 'drop_proposal', proposal.id);
+    if (why) return why;
+    setSure(false);
+    said(null);
+    answered?.();
+    return null;
+  };
   const run = async (act: string) => {
     setBusy(act);
     const why = await m.weaveAct(project, act, proposal.id);
@@ -102,10 +113,11 @@ export function ProposalActs({ project, proposal, said, answered }: { project: s
   const off = proposal.testing;
   return (
     <>
-      <Sign icon="bin" class="team-btn is-icon" label={w('team.drop')} aria-busy={busy === 'drop_proposal' || undefined} onClick={() => void run('drop_proposal')} />
+      <Sign icon="bin" class="team-btn is-icon" label={w('team.drop')} onClick={() => setSure(true)} />
       <button type="button" class={off ? 'team-btn team-btn--off' : 'team-btn'} aria-busy={busy === 'test_proposal' || undefined} onClick={() => !off && void run('test_proposal')}>{w(off ? 'team.testing_button' : 'team.test')}</button>
       <button type="button" {...b.on('accept', 'team-btn team-btn--go')} onClick={() => void save()}>{w('team.save')}</button>
       {b.why('accept')}
+      {sure && <Confirm question={w('confirm.drop_change')} what={w('confirm.drop_change_what')} cost="danger" act={w('act.drop')} onProceed={drop} onClose={() => setSure(false)} />}
     </>
   );
 }

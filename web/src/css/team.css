@@ -235,5 +235,5 @@ button.coach-ln, .coach-box [role="button"], .coach-change { cursor: pointer; }
 .coach--wide .team-btn { height: 26px; padding: 0 10px; font-size: 12px; }
 
 /* Why a press failed: beside its button in the head; under its row in WORK; its own line on a phone's head. */
-.team-top .busy-why { flex: 1 0 100%; margin-left: 0; }
+.team-top .busy-why { flex: 1 1 100%; margin-left: 0; }
 .team-it > .busy-why { display: block; margin: 6px 0 0; }

@@ -98,12 +98,69 @@ test('Run now looks as before for half a second, then shows it waits and takes n
   await a.page.waitForTimeout(100);
   expect(verbs(a)).toHaveLength(1);
   const req = a.machine.of('weave')[0].req;
-  a.machine.send({ type: 'error', req, code: 'held', message: 'Not started: Weft did not answer' });
+  a.machine.send({ type: 'error', req, code: 'not_running', message: 'Not started: Weft did not answer' });
   await expect(run).not.toHaveClass(/is-busy/);
-  await expect(a.page.locator('.busy-why')).toHaveText('✗ Not started: Weft did not answer');
+  // A word by its code, never the message.
+  await expect(a.page.locator('.busy-why')).toHaveText('✗ Not running');
   // Until the next press.
   await run.click();
   await expect(a.page.locator('.busy-why')).toHaveCount(0);
+});
+
+test('a refusal with no word for its code says Weft said no', async ({ begin }) => {
+  const a = await begin(base((s) => void (s.weaves.weft = [ready()])), NOON);
+  a.machine.onWeave = (m) => [{ type: 'error', req: m.req, code: 'held', message: 'Not started: Weft did not answer' }];
+  await team(a);
+  await button(a, 'Run now').click();
+  await expect(a.page.locator('.busy-why')).toHaveText('✗ Weft said no');
+});
+
+test('Delete of a saved team asks first: Cancel keeps it, Delete ends it and takes it out', async ({ begin }) => {
+  const a = await begin(base(), NOON);
+  await team(a);
+  await button(a, 'Delete').click();
+  const sure = a.page.getByRole('dialog', { name: 'Delete game research?' });
+  await expect(sure).toContainText('It stops, and its files in .fab7/weaves/game-research and its work are taken out.');
+  await expect(sure.getByRole('button')).toHaveText(['Cancel', 'Delete']);
+  await sure.getByRole('button', { name: 'Cancel' }).click();
+  await expect(sure).toHaveCount(0);
+  await a.page.waitForTimeout(200);
+  expect(verbs(a)).toEqual([]);
+  await expect(a.page.locator('.team-rows')).toBeVisible();
+  await button(a, 'Delete').click();
+  await sure.getByRole('button', { name: 'Delete' }).click();
+  await expect.poll(() => verbs(a)).toEqual([{ verb: 'delete', name: 'game-research' }]);
+  await expect(sure).toHaveCount(0);
+  await expect(a.page.locator('.team-rows')).toHaveCount(0);
+});
+
+test('a refused Delete stays asked, and says why beside it', async ({ begin }) => {
+  const a = await begin(base(), NOON);
+  a.machine.onWeave = (m) => [{ type: 'error', req: m.req, code: 'not_written', message: 'game-research: Permission denied (os error 13)' }];
+  await team(a);
+  await button(a, 'Delete').click();
+  const sure = a.page.getByRole('dialog', { name: 'Delete game research?' });
+  await sure.getByRole('button', { name: 'Delete' }).click();
+  await expect(sure.locator('.busy-why')).toHaveText('✗ Files not written');
+  await expect(a.page.locator('.team-rows')).toBeVisible();
+});
+
+test('Drop of a staged step asks first; Cancel changes nothing', async ({ begin }) => {
+  const a = await begin(base((s) => void (s.weaves.weft = [healingView()])), NOON);
+  await team(a, 'delivery');
+  const step = waits(a, /Retention job/);
+  await step.locator('.team-it-first').click();
+  await step.getByRole('button', { name: 'Drop' }).click();
+  const sure = a.page.getByRole('dialog', { name: 'Drop this step?' });
+  await expect(sure.getByRole('button')).toHaveText(['Cancel', 'Drop']);
+  await a.page.keyboard.press('Escape');
+  await expect(sure).toHaveCount(0);
+  await a.page.waitForTimeout(200);
+  expect(weaveActs(a)).toEqual([]);
+  await step.getByRole('button', { name: 'Drop' }).click();
+  await sure.getByRole('button', { name: 'Drop' }).click();
+  await expect.poll(() => weaveActs(a)).toEqual([{ act: 'weave.drop', id: 'delivery/st-1' }]);
+  await expect(sure).toHaveCount(0);
 });
 
 test('its settings: each switch is one setting, both off until the person turns them on', async ({ begin }) => {
@@ -203,6 +260,12 @@ test('a draft’s page: its files open in the viewer, and Continue goes on makin
   expect(fileReads(a).at(-1)).not.toHaveProperty('agent');
   await viewer.getByRole('button', { name: 'Close' }).click();
   await expect(viewer).toHaveCount(0);
+  // Delete asks first, as a draft; Cancel keeps it.
+  await button(a, 'Delete').click();
+  const sure = a.page.getByRole('dialog', { name: 'Delete the draft game research?' });
+  await expect(sure).toContainText('Its files in .fab7/weaves/game-research are taken out.');
+  await sure.getByRole('button', { name: 'Cancel' }).click();
+  await expect(sure).toHaveCount(0);
   await button(a, 'Continue').click();
   await expect.poll(() => verbs(a)).toEqual([{ verb: 'make', harness: 'claude', name: 'game-research' }]);
   await expect.poll(() => a.machine.of('follow').at(-1)?.agent).toBe(id);
@@ -265,4 +328,20 @@ test('what the coach lists opens: each time it went wrong, and what its change d
   await a.page.locator('.detail-acts').getByRole('button', { name: 'Save' }).click();
   await expect.poll(() => weaveActs(a).slice(before).map((x) => x.act)).toEqual(['weave.accept']);
   await expect(a.page.locator('.coach')).toBeVisible();
+});
+
+test('Drop of what the coach proposes asks first, and lets it go', async ({ begin }) => {
+  const a = await begin(() => coaching(sample()), at(12, 55));
+  await team(a);
+  await button(a, /^Coach/).click();
+  await expect(a.page.locator('.coach')).toBeVisible();
+  const before = weaveActs(a).length;
+  await a.page.locator('.coach-acts').getByRole('button', { name: 'Drop' }).click();
+  const sure = a.page.getByRole('dialog', { name: 'Drop this change?' });
+  await sure.getByRole('button', { name: 'Cancel' }).click();
+  await expect(sure).toHaveCount(0);
+  expect(weaveActs(a).slice(before)).toEqual([]);
+  await a.page.locator('.coach-acts').getByRole('button', { name: 'Drop' }).click();
+  await sure.getByRole('button', { name: 'Drop' }).click();
+  await expect.poll(() => weaveActs(a).slice(before).map((x) => x.act)).toEqual(['weave.drop_proposal']);
 });

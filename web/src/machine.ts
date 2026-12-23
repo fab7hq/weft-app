@@ -10,6 +10,7 @@ import { w } from './words';
 import { signal } from '@preact/signals';
 import * as api from './api';
 import { apart } from './judges';
+import { refused } from './refused';
 import { jobs, notToldAgain, welcomed as welcomedAgain } from './jobs';
 import * as store from './store';
 import { TOLD_WITHIN, heardJobs, heardProgress, save } from './waits';
@@ -532,16 +533,16 @@ export async function addSkip(project: string, fix: Fix): Promise<string | null>
   return r ? String(r.message ?? r.code) : w('web.why.not_connected');
 }
 
-/** A team's verb, as the person's (start, stop, check, test, new, save, fix): the machine's answer, or why not. */
+/** A team's verb, as the person's (start, stop, check, test, new, save, fix): the machine's answer, or why not, short. */
 export async function weaveVerb(project: string, verb: Record<string, unknown>): Promise<{ answer: Record<string, any> } | { why: string }> {
-  return answered(await request({ type: 'weave', project, verb }));
+  const r = await request({ type: 'weave', project, verb });
+  return r?.type === 'ok' ? { answer: (r.answer as Record<string, any>) ?? {} } : { why: refused(r) };
 }
 
-/** The person's answer to a team's card or staged step: null once taken, else why not. */
+/** The person's answer to a team's card or staged step: null once taken, else why not, short. */
 export async function weaveAct(project: string, act: string, id: string, text?: string): Promise<string | null> {
   const r = await request({ type: 'act', act: `weave.${act}`, project, id, ...(text !== undefined ? { text } : {}) });
-  if (!r) return w('web.why.not_connected');
-  return r.type === 'ok' ? null : String(r.message ?? r.code ?? '');
+  return r?.type === 'ok' ? null : refused(r);
 }
 
 /** Who hears what a followed agent's conversation adds. */

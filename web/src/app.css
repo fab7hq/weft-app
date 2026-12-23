@@ -34,7 +34,8 @@ a { color: var(--fab7-accent); }
 .is-busy::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 40%; background: currentColor; animation: busy-slide 1.2s linear -.6s infinite; }
 @keyframes busy-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @media (prefers-reduced-motion: reduce) { .is-busy::after { width: 100%; } }
-.busy-why { margin-left: 12px; font: 400 12px/1.4 var(--font-mono); color: var(--fab7-danger); }
+/* One line, cut with an ellipsis where it does not fit. */
+.busy-why { display: inline-block; vertical-align: middle; max-width: 100%; min-width: 0; margin-left: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 400 12px/1.4 var(--font-mono); color: var(--fab7-danger); }
 .sheet-backdrop { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(9, 13, 22, 0.7); padding-bottom: env(safe-area-inset-bottom, 0px); }
 .sheet-backdrop .fab7-sheet { max-width: 640px; width: 100%; margin: 0 auto; box-sizing: border-box; }
 /* 16 px, not the cards' 15: iOS zooms the page into a smaller field on focus. */

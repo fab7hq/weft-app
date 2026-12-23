@@ -841,7 +841,7 @@ export function teamRow(view: View, lost = false): { shape: string; tone: Tone; 
   const t = teamOf(view, () => null, 0);
   // Nothing is known of a running team while its machine is away.
   if (lost && t.standing !== 'stopped') return { shape: '?', tone: 'muted', said: w('session.unknown'), saidTone: 'muted' };
-  const [shape, tone]: [string, Tone] = t.standing === 'working' ? ['●', 'teal'] : t.standing === 'waits' || t.standing === 'held' ? ['■', 'amber'] : t.standing === 'stopping' ? ['◌', 'muted'] : ['○', 'muted'];
+  const [shape, tone]: [string, Tone] = t.standing === 'working' ? ['●', 'teal'] : t.standing === 'waits' || t.standing === 'held' ? ['■', 'amber'] : t.standing === 'stopping' ? ['◌', 'muted'] : ['□', 'muted'];
   // What needs you, and each agent of its that asks.
   const waits = t.needs + list(view.cards).filter((c) => c?.kind === 'asks_you' && c.read !== true).length;
   if (waits > 0) return { shape, tone, said: `■ ${waits}`, saidTone: 'amber' };

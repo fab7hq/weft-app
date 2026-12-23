@@ -403,7 +403,7 @@ describe('a team', () => {
     expect(teamRow(delivery(), true)).toEqual({ shape: '?', tone: 'muted', said: 'unknown', saidTone: 'muted' });
     expect(teamRow({ ...delivery(), staged: [], cards: [], work: [], coach: { round: true } }).said).toBe('coaching');
     expect(teamRow({ ...delivery(), staged: [], cards: [], work: [], making: { pane: 9, kind: 'change', files: {}, ready: false } }).said).toBe('changing');
-    expect(teamRow({ weave: 'r', running: false })).toEqual({ shape: '○', tone: 'muted', said: 'stopped', saidTone: 'muted' });
+    expect(teamRow({ weave: 'r', running: false })).toEqual({ shape: '□', tone: 'muted', said: 'stopped', saidTone: 'muted' });
   });
 
   it('says in the tree that a team never saved is a draft, and that a test round runs it', () => {

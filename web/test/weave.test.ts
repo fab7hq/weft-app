@@ -106,9 +106,11 @@ describe('a team', () => {
     expect(headOf(teamAt(view), NOW, 0)).toEqual({ said: '○ ready · next Today 13:00', tone: 'teal', act: 'run' });
     // Its time in the tree, the soonest of its triggers'.
     expect(teamRow(view, false, NOW, 0)).toEqual({ shape: '○', tone: 'teal', said: '13:00', saidTone: 'muted' });
-    // Next on another day: its date.
+    // Next tomorrow, or on a later day: its date.
     view.team.on = [{ at: '07:00', next: Date.UTC(2026, 11, 1, 7) }];
-    expect(headOf(teamAt(view), NOW, 0).said).toBe('○ ready · next Dec 1 07:00');
+    expect(headOf(teamAt(view), NOW, 0).said).toBe('○ ready · next Tomorrow 07:00');
+    view.team.on = [{ at: '07:00', next: Date.UTC(2026, 11, 2, 7) }];
+    expect(headOf(teamAt(view), NOW, 0).said).toBe('○ ready · next Dec 2 07:00');
     // No schedule: ready, and nothing in the tree.
     view.team.on = [];
     expect(headOf(teamAt(view), NOW, 0)).toEqual({ said: '○ ready', tone: 'teal', act: 'run' });

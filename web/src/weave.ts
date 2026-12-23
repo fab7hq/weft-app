@@ -896,8 +896,9 @@ export function teamRow(view: View, lost = false, now: number = Date.now(), offs
 /** When a ready team runs next, as an agent's row says a time: `Today 07:00`; on another day, its date. */
 export function nextSaid(next: number, now: number, offset: number = -new Date(now).getTimezoneOffset() * 60_000): string {
   const DAY = 24 * 60 * 60 * 1000;
-  const today = Math.floor((now + offset) / DAY) === Math.floor((next + offset) / DAY);
-  return dayTime(next, today ? now : next + 2 * DAY, offset);
+  const days = Math.floor((next + offset) / DAY) - Math.floor((now + offset) / DAY);
+  if (days === 1) return `${w('time.day_tomorrow')} ${clock(next + offset)}`;
+  return dayTime(next, days === 0 ? now : next + 2 * DAY, offset);
 }
 
 /** A team's head: how it stands, and its one act on its runs. Stop while a run of it is at work, or stopping; Run now

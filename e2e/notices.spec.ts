@@ -3,7 +3,7 @@ import { base, button, expect, needs, open, permission, test, type At } from './
 import { CLAUDE, CODEX, at, told } from './sample';
 import { waitingView } from './teams';
 
-const asking = () => told(CLAUDE, 'claude', { asks: [permission] }, { ...needs('needs you'), asks_for: 'asks to run cargo publish --dry-run' });
+const asking = () => told(CLAUDE, 'claude', { asks: [permission] }, { ...needs('asks permission'), asks_for: 'asks to run cargo publish --dry-run' });
 const bell = (a: At) => a.page.locator('.bell:not(.inbox)');
 const list = (a: At) => a.page.locator('.notices-list .notice');
 
@@ -11,7 +11,7 @@ test('grey with nothing waiting, amber with how many; it follows the machine', a
   const a = await begin();
   await open(a);
   await expect(bell(a)).toHaveAccessibleName('Notifications');
-  a.machine.told(CLAUDE, { asks: [permission] }, { ...needs('needs you'), asks_for: 'asks to run cargo publish --dry-run' });
+  a.machine.told(CLAUDE, { asks: [permission] }, { ...needs('asks permission'), asks_for: 'asks to run cargo publish --dry-run' });
   await expect(bell(a)).toHaveAccessibleName('Notifications 1');
   a.machine.told(CLAUDE, { asks: [] }, { stands: { mark: 'idle', said: 'ready' }, asks_for: null });
   await expect(bell(a)).toHaveAccessibleName('Notifications');

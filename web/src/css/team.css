@@ -61,7 +61,7 @@
 .team-box { border-top: 1px solid var(--fab7-line); }
 .team-page--wide .team-box { border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-surface); }
 
-/* What needs you, a leaf of the work it is about (or at the top of WORK): an amber edge while not read, its label
+/* What asks the person, a leaf of the work it is about (or at the top of WORK): an amber edge while not read, its label
  * indented, what it is over when and about, then its main action and ✕, each in its own place so every row's buttons
  * line up. On a phone its time sits at the left of its buttons. A staged step or a proposal opens under it. */
 .team-under { display: flex; border-bottom: 1px solid var(--fab7-line); }
@@ -233,3 +233,7 @@ button.coach-ln, .coach-box [role="button"], .coach-change { cursor: pointer; }
 .coach--wide .coach-acts { justify-content: flex-end; }
 .coach--wide .coach-acts .team-btn { flex: none; }
 .coach--wide .team-btn { height: 26px; padding: 0 10px; font-size: 12px; }
+
+/* Why a press failed: beside its button in the head; under its row in WORK; its own line on a phone's head. */
+.team-top .busy-why { flex: 1 0 100%; margin-left: 0; }
+.team-it > .busy-why { display: block; margin: 6px 0 0; }

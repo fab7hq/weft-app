@@ -104,7 +104,7 @@ test('the file chosen stays chosen, and a list put away stays away, when the mac
 });
 
 test('a permission: choosing sends nothing, Proceed answers it once, as it was chosen', async ({ begin }) => {
-  const a = await begin(claudeIs({ asks: [permission] }, needs('needs you')));
+  const a = await begin(claudeIs({ asks: [permission] }, needs('asks permission')));
   a.machine.onSession = (m) => ok(m);
   await agent(a);
   await expect(request(a)).toHaveAccessibleName('claude asks to run this in weft');
@@ -118,7 +118,7 @@ test('a permission: choosing sends nothing, Proceed answers it once, as it was c
 });
 
 test('Close answers nothing: the agent still waits, and the bell brings it back', async ({ begin }) => {
-  const a = await begin(claudeIs({ asks: [permission] }, { ...needs('needs you'), asks_for: 'asks to run cargo publish' }));
+  const a = await begin(claudeIs({ asks: [permission] }, { ...needs('asks permission'), asks_for: 'asks to run cargo publish' }));
   await agent(a);
   await request(a).getByRole('button', { name: 'Close' }).click();
   await expect(request(a)).toHaveCount(0);
@@ -130,7 +130,7 @@ test('Close answers nothing: the agent still waits, and the bell brings it back'
 });
 
 test('what to do instead is a no with the words after it', async ({ begin }) => {
-  const a = await begin(claudeIs({ asks: [permission] }, needs('needs you')));
+  const a = await begin(claudeIs({ asks: [permission] }, needs('asks permission')));
   a.machine.onSession = (m) => ok(m);
   await agent(a);
   await request(a).getByRole('textbox').fill('Run the tests first');
@@ -141,7 +141,7 @@ test('what to do instead is a no with the words after it', async ({ begin }) => 
 
 test('a question answered on the machine first is gone here too', async ({ begin }) => {
   const ask = { id: 4, child: null, questions: [{ text: 'what should a failed refresh do?', many: false, options: [{ label: 'Try once more', about: '' }, { label: 'Sign out at once', about: '' }] }] };
-  const a = await begin(claudeIs({ asks: [ask] }, needs('needs you')));
+  const a = await begin(claudeIs({ asks: [ask] }, needs('asks permission')));
   await agent(a);
   await request(a).getByRole('radio', { name: 'Try once more' }).click();
   a.machine.told(CLAUDE, { asks: [], turn: true }, { stands: { mark: 'works', said: 'running' } });
@@ -150,7 +150,7 @@ test('a question answered on the machine first is gone here too', async ({ begin
 });
 
 test('trust is asked on the machine: Proceed reads its answer again, and nothing here grants it', async ({ begin }) => {
-  const a = await begin(claudeIs({ runs: 'untrusted', turn: null }, needs('needs you')));
+  const a = await begin(claudeIs({ runs: 'untrusted', turn: null }, needs('asks to trust the folder')));
   await agent(a);
   await expect(request(a)).toContainText('in its terminal on your machine');
   await expect(request(a).getByRole('radio')).toHaveCount(0);
@@ -245,4 +245,22 @@ test('its conversation follows what its app adds, while the agent’s own steps 
   await expect(a.page.locator('.convo-step')).toContainText('running');
   a.machine.grow(CODEX, [{ id: '1.0.o', kind: 'outcome', at: at(11, 22), call: '1.0', failed: true }]);
   await expect(a.page.locator('.convo-step')).toHaveAttribute('data-state', 'failed');
+});
+
+test('one line under its messages says what its turn does, and a request names what it would run', async ({ begin }) => {
+  const a = await begin(claudeIs({ ...works, doing: { kind: 'tool', tool: 'Bash', arg: 'cargo test -p login', since: at(11, 24) } }, { stands: { mark: 'works', said: 'running Bash' } }));
+  await agent(a);
+  const now = a.page.locator('.convo-now');
+  await expect(now).toHaveText(/^●Running Bashcargo test -p login\d+ s$/);
+  a.machine.told(CLAUDE, { ...works, doing: { kind: 'thinking', since: at(11, 24) } });
+  await expect(now).toContainText('Thinking');
+  a.machine.told(CLAUDE, { ...works, doing: { kind: 'writing', since: at(11, 24) } });
+  await expect(now).toHaveText('●Writing');
+  a.machine.told(CLAUDE, { ...works, doing: null });
+  await expect(now).toHaveText('●Working');
+  a.machine.told(CLAUDE, { ...works, asks: [permission] }, needs('asks permission'));
+  await expect(now).toHaveText('■Asks to run Bashcargo publish --dry-run');
+  await expect(request(a)).toBeVisible();
+  a.machine.told(CLAUDE, { turn: false, asks: [], doing: null }, { stands: { mark: 'idle', said: 'ready' } });
+  await expect(now).toHaveCount(0);
 });

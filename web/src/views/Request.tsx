@@ -7,7 +7,9 @@ import * as m from '../machine';
 import { type AgentSession, type Answering, type Ask, answerOf, chooses, inputSaid } from '../session';
 import { proceed } from '../speak';
 import { close, pick, talkOf, write } from '../talks';
+import { failed } from '../waits';
 import { fill, w } from '../words';
+import { useBusy } from './Busy';
 
 /** What a request says over its body, and what it is about. */
 function said(s: AgentSession, a: Answering, project: string, ask: Ask | undefined): { title: string; body: ComponentChildren } {
@@ -40,6 +42,8 @@ const Label = ({ label, command }: { label: string; command: string | null | und
 };
 
 export function Request({ agent }: { agent: string }) {
+  // Proceed waits for Weft's answer, and says why it failed beside it.
+  const b = useBusy();
   const s = m.sessions.value[agent]?.session;
   const a = talkOf(agent).answering;
   if (!s || !a || a.closed) return null;
@@ -79,7 +83,13 @@ export function Request({ agent }: { agent: string }) {
         <div class="pending-acts">
           <span class="spacer" />
           <button class="tree-act" type="button" onClick={() => close(agent)}>{w('act.close')}</button>
-          <button class="tree-act tree-act--go" type="button" disabled={!ready} onClick={() => void proceed(agent)}>{w('request.proceed')}</button>
+          {b.why('proceed')}
+          <button {...b.on('proceed', 'tree-act tree-act--go')} type="button" disabled={!ready} onClick={() => void b.press('proceed', async () => {
+            const why = await proceed(agent);
+            // Said beside Proceed, not again under the field.
+            if (why) failed.value = null;
+            return why;
+          })}>{w('request.proceed')}</button>
         </div>
       </div>
     </section>

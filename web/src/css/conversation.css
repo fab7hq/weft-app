@@ -22,6 +22,13 @@
 .convo-time { font: 400 11px var(--font-mono); color: var(--fab7-faint); }
 .convo-code { font: 400 12px var(--font-mono); white-space: nowrap; padding: 1px 5px; background: var(--fab7-surface); border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); }
 
+/* What its turn does now, one line under its last message; amber while a request waits under it. */
+.convo-now { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding-left: 8px; font-size: 13px; color: var(--fab7-muted); }
+.convo-now b { font-weight: 500; color: var(--fab7-text); }
+.convo-now .good { color: var(--fab7-teal); }
+.convo-now.needs, .convo-now.needs b { color: var(--fab7-amber-text); }
+.convo-now .convo-code { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
 /* The steps between two messages: one line, opened in place. */
 .convo-steps { align-self: stretch; min-width: 0; display: block; padding: 7px 12px 7px 14px; border: 1px solid var(--fab7-line); background: var(--fab7-panel); box-shadow: inset 2px 0 0 var(--fab7-teal); color: var(--fab7-muted); font: 400 12px/18px var(--font-mono); text-align: left; cursor: pointer; border-radius: var(--weft-radius-control); }
 .convo-steps-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

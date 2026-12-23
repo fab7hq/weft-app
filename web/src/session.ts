@@ -25,6 +25,12 @@ export interface Ask {
   for_session?: boolean;
 }
 export interface Message { id: string; text: string; at: number; state: 'waiting' | 'handed' | 'not_sent' | 'unconfirmed'; team: boolean }
+/** What its turn does, by its app's own events: none while the app says nothing more. `since`, in milliseconds. */
+export type Doing =
+  | { kind: 'thinking'; since: number }
+  | { kind: 'writing'; since: number }
+  /** A tool runs: its name, and the first line of what it was given. */
+  | { kind: 'tool'; tool: string; arg: string; since: number };
 
 export interface AgentSession {
   pane: number;
@@ -34,6 +40,8 @@ export interface AgentSession {
   runs: 'untrusted' | 'starting' | 'headless' | 'opening' | 'terminal' | 'ended' | 'closed';
   /** A turn runs; null where that is not known. */
   turn: boolean | null;
+  /** Its subagents at work: they may go on after the turn that started them. */
+  children?: number;
   asks: Ask[];
   /** The model in effect: an id of `models`, or a name not among them. */
   model: string;
@@ -54,6 +62,8 @@ export interface AgentSession {
   sending: Message[];
   /** Back with the person: not sent, or with no sign that it arrived. */
   inbox: Message[];
+  /** What its turn does now. */
+  doing?: Doing | null;
 }
 
 /** A session, how a list says it stands, and what it asks of the person, as the machine says them. */
@@ -67,6 +77,71 @@ export interface Told {
 
 /** Whether it runs, or stands at its app's question about the folder. */
 export const isHere = (s: AgentSession) => s.runs !== 'ended' && s.runs !== 'closed';
+
+/** What its app asks about in its own terminal, as a list says it. Its session goes on without an answer, so a turn
+ * that runs comes first. */
+function reviews(s: AgentSession): string | null {
+  if (s.turn === true) return null;
+  if (s.hooks_to_review > 0) return 'session.hooks';
+  return s.servers_to_review > 0 ? 'session.servers' : null;
+}
+
+/** Whether only the person can help it on. */
+export function needsYou(s: AgentSession): boolean {
+  const asks = s.signed_out || reviews(s) !== null || s.asks.length > 0;
+  return s.runs === 'untrusted' || (isHere(s) && asks);
+}
+
+const firstLine = (text: string) => text.split('\n')[0] ?? '';
+
+/** What only the person can help it on with, as a list says it after its name: `asks to run cargo publish`. */
+export function asksFor(s: AgentSession): string | null {
+  if (!needsYou(s)) return null;
+  if (s.runs === 'untrusted') return w('session.asks_folder');
+  if (s.signed_out) return w('session.signed_out');
+  const ask = s.asks[0];
+  if (!ask) return w(reviews(s) ?? 'session.asks_question');
+  if (ask.questions) return ask.questions[0] ? fill('session.asks_this', { question: ask.questions[0].text }) : w('session.asks_question');
+  return ask.command ? fill('session.asks_run', { command: firstLine(ask.command) }) : fill('session.asks_use', { tool: ask.tool ?? '' });
+}
+
+/** The line under its last message while it starts, works or asks: its mark, its words, what a tool was given (shown
+ * as code), and since when, for the seconds beside it. `tool` is the name in its words, drawn apart. */
+export interface Now { mark: 'works' | 'needs'; said: string; tool: string | null; code: string | null; since: number | null }
+
+/** Its line now; none while it neither starts, works nor asks. `name` is what the person calls its app. */
+export function nowOf(s: AgentSession, name: string): Now | null {
+  const line = (mark: Now['mark'], said: string, more: Partial<Now> = {}): Now => ({ mark, said, tool: null, code: null, since: null, ...more });
+  if (s.runs === 'starting') return line('works', fill('session.now_starting', { app: name }));
+  const ask = s.asks[0];
+  if (ask && !ask.questions && ask.command && needsYou(s)) {
+    const tool = ask.tool ?? '';
+    return line('needs', fill('session.now_asks_run', { tool }), { tool, code: firstLine(ask.command) });
+  }
+  if (needsYou(s)) {
+    const said = asksFor(s);
+    return said === null ? null : line('needs', said.charAt(0).toUpperCase() + said.slice(1));
+  }
+  if (s.runs !== 'headless' || (s.turn !== true && (s.children ?? 0) === 0)) return null;
+  const d = s.doing ?? null;
+  switch (d?.kind) {
+    case 'thinking':
+      return line('works', w('session.now_thinking'), { since: d.since });
+    case 'writing':
+      return line('works', w('session.now_writing'));
+    case 'tool':
+      return line('works', fill('session.now_running', { tool: d.tool }), { tool: d.tool, code: d.arg || null, since: d.since });
+    default:
+      return line('works', w('session.now_working'));
+  }
+}
+
+/** How long it has been at it, as its line says it: whole seconds, from 3 s on; nothing before. */
+export function lasted(since: number | null, now: number): string | null {
+  if (since === null) return null;
+  const n = Math.floor((now - since) / 1000);
+  return n >= 3 ? `${n} s` : null;
+}
 
 /** Whether it takes messages: its foot has its Eval line and its message field. */
 export const takes = (s: AgentSession) => (s.runs === 'starting' || s.runs === 'headless') && !s.signed_out;

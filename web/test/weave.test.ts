@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  PAGE, PANEL, type Team, type View, agentOfPane, byTeam, coachOf, earlierOf, endedOf, linesOf, makeVerb, makingOf, memberOf, needsYou, paneOfAgent, roundOf, stepsDone, summaryOf, teamOf, teamOfAgent, teamOfPane, teamPaneName,
+  PAGE, PANEL, type Team, headOf, type View, agentOfPane, byTeam, coachOf, earlierOf, endedOf, linesOf, makeVerb, makingOf, memberOf, needsYou, paneOfAgent, roundOf, stepsDone, summaryOf, teamOf, teamOfAgent, teamOfPane, teamPaneName,
   teamRow, withWeave,
 } from '../src/weave';
 import { use } from '../src/words';
@@ -92,12 +92,45 @@ describe('a team', () => {
   it('says a running team with nothing at work is ready, not working', () => {
     const view: any = { weave: 'plant-watering', running: true, team: { does: 'Says whether to water' }, items: {}, staged: [], cards: [],
       agents: [{ name: 'gardener', state: 'idle', panes: [] }] };
-    expect(teamRow(view)).toEqual({ shape: '○', tone: 'teal', said: 'ready', saidTone: 'muted' });
+    expect(teamRow(view)).toEqual({ shape: '○', tone: 'teal', said: '', saidTone: 'muted' });
     view.items = { i1: { state: 'working', steps: [] } };
     expect(teamRow(view)).toMatchObject({ shape: '●', said: 'working' });
     view.items = { i1: { state: 'done', steps: [] } };
     view.agents[0].state = 'working';
     expect(teamRow(view)).toMatchObject({ shape: '●', said: 'working' });
+  });
+
+  it('says when a ready team runs next, offers Run now while nothing is at work, and Stop only while a run is', () => {
+    const view: any = { weave: 'release-notes', running: true, team: { does: 'Writes the notes', on: [{ at: '07:00', next: at(30, 13) }, { every: '1d', next: at(30, 18) }] }, items: {}, staged: [], cards: [],
+      agents: [{ name: 'lead', role: 'lead', state: 'idle', panes: [] }] };
+    expect(headOf(teamAt(view), NOW, 0)).toEqual({ said: '○ ready · next Today 13:00', tone: 'teal', act: 'run' });
+    // Its time in the tree, the soonest of its triggers'.
+    expect(teamRow(view, false, NOW, 0)).toEqual({ shape: '○', tone: 'teal', said: '13:00', saidTone: 'muted' });
+    // Next on another day: its date.
+    view.team.on = [{ at: '07:00', next: Date.UTC(2026, 11, 1, 7) }];
+    expect(headOf(teamAt(view), NOW, 0).said).toBe('○ ready · next Dec 1 07:00');
+    // No schedule: ready, and nothing in the tree.
+    view.team.on = [];
+    expect(headOf(teamAt(view), NOW, 0)).toEqual({ said: '○ ready', tone: 'teal', act: 'run' });
+    expect(teamRow(view, false, NOW, 0).said).toBe('');
+    // A run at work: Stop.
+    view.items = { i1: { state: 'working', steps: [] } };
+    expect(headOf(teamAt(view), NOW, 0)).toEqual({ said: '● working', tone: 'teal', act: 'stop' });
+    expect(headOf(teamAt({ ...view, stopping: true }), NOW, 0).act).toBe('stop');
+    // Off: Run now switches it on and starts a run.
+    expect(headOf(teamAt({ ...view, items: {}, running: false }), NOW, 0)).toEqual({ said: '○ stopped', tone: 'muted', act: 'run' });
+    // A draft has neither.
+    expect(headOf(teamAt({ ...view, items: {}, running: false, draft: true }), NOW, 0)).toEqual({ said: '○ draft', tone: 'muted', act: null });
+  });
+
+  it('ends what starts a team with Run now once saved, and a draft with its first run once saved', () => {
+    const view = (on: unknown[], draft = false): any => ({ weave: 'r', running: !draft, draft, team: { on }, items: {}, staged: [], cards: [], agents: [] });
+    expect(teamAt(view([{ at: '06:30', zone: 'Asia/Ho_Chi_Minh' }])).then).toBe('or Run now');
+    expect(teamAt(view([{ at: '06:30Z' }], true)).then).toBe('first run at 06:30 once saved');
+    expect(teamAt(view([{ every: '2h' }], true)).then).toBe('first run in 2 h once saved');
+    expect(teamAt(view([{ watch: 'tools/board' }])).then).toBe(null);
+    expect(teamAt(view([])).then).toBe(null);
+    expect(teamAt({ ...view([{ every: '2h' }]), trial: true }).then).toBe(null);
   });
 
   it('counts a proposal nowhere the person is asked', () => {
@@ -139,7 +172,7 @@ describe('a team', () => {
     expect(team.starts[0]).toMatchObject({ failed: true, text: '■ watches tools/board: failed' });
     // A step that may not have reached its agent says so on its row, before the agent's own state.
     // A row whose agent two unread are about says how many.
-    expect(team.rows.map((r) => r.state?.said)).toEqual(['● deciding', '■ 2 need you', '○ not asked yet', '■ waits for you']);
+    expect(team.rows.map((r) => r.state?.said)).toEqual(['● deciding', '■ 2 asks', '○ not asked yet', '■ waits for you']);
     view.rows.rows[0].mark = 'needs_you';
     view.rows.rows[1].mark = 'needs_you';
     view.cards = view.cards.filter((c: View) => c.id !== 'delivery/c-6');
@@ -168,7 +201,7 @@ describe('a team', () => {
       ['Retention job', '● working', 'teal', false, 'Today 09:00'],
       ['Fill check skip', '✓ done', 'teal', true, 'Yesterday 09:00'],
       // Its staged step is a leaf not read yet.
-      ['Missing PROD stop', '■ needs you', 'amber', false, 'Nov 28 09:15'],
+      ['Missing PROD stop', '■ asks', 'amber', false, 'Nov 28 09:15'],
     ]);
     const more = delivery();
     more.work[0].at_work = 4;
@@ -218,7 +251,7 @@ describe('a team', () => {
     expect(x.stage.at(-1)).toEqual([{ text: 'reviewer: 2 prices still have no source', tone: 'muted' }]);
   });
 
-  it('folds away all but the newest three that are over, but what needs you', () => {
+  it('folds away all but the newest three that are over, but what asks the person', () => {
     const view = delivery();
     for (let n = 1; n <= 5; n++) {
       view.items[`old_${n}`] = { state: 'ready', at: at(20 - n, 9), steps: [] };
@@ -280,16 +313,16 @@ describe('a team', () => {
     expect(teamAt(view).work[2].status, 'every leaf read: it works').toBe('● working');
   });
 
-  it('says how many need you on a row of the unread only', () => {
+  it('says how many ask on a row of the unread only', () => {
     const view = delivery();
     view.staged = [];
     view.cards = [
       { id: 'delivery/c-4', kind: 'exited', item: 'ask_1', pane: 2, last: '…', at: at(30, 11, 20) },
       { id: 'delivery/c-6', kind: 'unproven', step: 'ask_3', pane: 3, at: at(30, 10, 50) },
     ];
-    expect(teamAt(view).rows[1].state?.said).toBe('■ 2 need you');
+    expect(teamAt(view).rows[1].state?.said).toBe('■ 2 asks');
     view.cards[0].read = true;
-    expect(teamAt(view).rows[1].state?.said).not.toBe('■ 2 need you');
+    expect(teamAt(view).rows[1].state?.said).not.toBe('■ 2 asks');
   });
 
   it('names whom each is about, for the bell', () => {
@@ -343,7 +376,7 @@ describe('a team', () => {
     expect(needsYou(view)).toBe(2);
     // Held: a work with leaves not read says how many; one with none says held.
     expect(team.work.map((x) => [x.title, x.status, x.tone])).toEqual([
-      ['Retention job', 'held · 1 need you', 'amber'],
+      ['Retention job', 'held · 1 ask', 'amber'],
       ['Fill check skip', '✓ done', 'teal'],
       ['Missing PROD stop', '◌ held', 'muted'],
     ]);
@@ -357,15 +390,15 @@ describe('a team', () => {
     expect([teamAt(view).rows[0].state?.said, teamAt(view).rows[0].dot]).toEqual(['○ ready', null]);
   });
 
-  it('says a work waits for a wake: pending until its soonest, unless something needs you', () => {
+  it('says a work waits for a wake: pending until its soonest, unless something asks the person', () => {
     const view = { ...delivery(), wakes: [{ item: 'ask_3', at: at(30, 15), text: 'check the store' }, { item: 'ask_3', at: at(30, 14, 30), text: 'again' }] };
     view.work[0] = { ...view.work[0], state: 'pending', wake: at(30, 14, 30), next: null };
     const team = teamAt(view);
-    expect(team.work.map((x) => [x.status, x.tone])).toEqual([['◆ pending · 14:30', 'orange'], ['✓ done', 'teal'], ['■ needs you', 'amber']]);
+    expect(team.work.map((x) => [x.status, x.tone])).toEqual([['◆ pending · 14:30', 'orange'], ['✓ done', 'teal'], ['■ asks', 'amber']]);
     // Its stage ends with what it waits for.
     expect(team.work[0].stage.at(-1)).toEqual([{ text: 'again', tone: 'muted' }]);
     view.work[2] = { ...view.work[2], state: 'pending', wake: at(30, 13) };
-    expect(teamAt(view).work[2].status, 'its staged step needs you first').toBe('■ needs you');
+    expect(teamAt(view).work[2].status, 'its staged step needs you first').toBe('■ asks');
   });
 
   it('says a team that stops, in its head and in the tree', () => {

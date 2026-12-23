@@ -4,6 +4,17 @@ import { base, button, expect, field, open, row, team, test, type At } from './a
 import { WEFT, at, sample, tab, told } from './sample';
 import { coaching, draftView, gameView, healingView, resting, roundView, waitingView, withTeams } from './teams';
 
+/** game research on, with nothing at work: its next run at 13:00. */
+const ready = () => {
+  const v = resting(gameView());
+  v.items = {};
+  v.work = [];
+  for (const x of v.agents) x.state = 'idle';
+  for (const r of v.rows.rows) (r.mark = r.mark === 'working' ? 'idle' : r.mark), (r.at_work = 0), (r.items = []);
+  v.team.on = [{ every: '1d', say: 'Do the day’s round.', next: at(13, 0) }];
+  return v;
+};
+
 const NOON = at(12, 41);
 const weaveActs = (a: At) => a.machine.of('act').filter((m) => String(m.act).startsWith('weave.')).map(({ act, id, text }) => ({ act, id, ...(text !== undefined && { text }) }));
 const verbs = (a: At) => a.machine.of('weave').map((m) => m.verb as Record<string, unknown>);
@@ -49,16 +60,50 @@ test('a held team goes on by Resume, from its work’s page', async ({ begin }) 
   await expect.poll(() => weaveActs(a)).toEqual([{ act: 'weave.resume', id: 'game-research' }]);
 });
 
-test('Stop and Start are the machine’s, and a refusal is said on the page', async ({ begin }) => {
+test('Stop ends the run at work, and a refusal is said on the page; with nothing at work, Run now starts one', async ({ begin }) => {
   const a = await begin(base(), NOON);
   a.machine.onWeave = (m) => [{ type: 'error', req: m.req, code: 'busy', message: 'the folder is locked' }];
   await team(a);
+  await expect(button(a, 'Run now')).toHaveCount(0);
   await button(a, 'Stop').click();
   await expect.poll(() => verbs(a)).toEqual([{ verb: 'stop', name: 'game-research' }]);
   await expect(a.page.getByRole('alert')).toBeVisible();
-  a.machine.weaveChanged('weft', { ...gameView(), running: false });
-  await button(a, 'Start').click();
-  await expect.poll(() => verbs(a).at(-1)).toEqual({ verb: 'start', name: 'game-research' });
+  // The run ended; the team stays on, ready, and says when it runs next.
+  a.machine.weaveChanged('weft', ready());
+  await expect(a.page.locator('.team-standing')).toHaveText('○ ready · next Today 13:00');
+  await expect(button(a, 'Stop')).toHaveCount(0);
+  a.machine.onWeave = (m) => [{ type: 'ok', req: m.req, answer: {} }];
+  await button(a, 'Run now').click();
+  await expect.poll(() => verbs(a).at(-1)).toEqual({ verb: 'run', name: 'game-research' });
+  // Off, it is switched on by Run now too.
+  a.machine.weaveChanged('weft', { ...ready(), running: false });
+  await expect(a.page.locator('.team-standing')).toHaveText('○ stopped');
+  await button(a, 'Run now').click();
+  await expect.poll(() => verbs(a).length).toBe(3);
+  expect(verbs(a).at(-1)).toEqual({ verb: 'run', name: 'game-research' });
+});
+
+test('Run now looks as before for half a second, then shows it waits and takes no second press; a failure says why beside it', async ({ begin }) => {
+  const a = await begin(base((s) => void (s.weaves.weft = [ready()])), NOON);
+  // Weft answers when the test says.
+  a.machine.onWeave = () => [];
+  await team(a);
+  const run = button(a, 'Run now');
+  await run.click();
+  await expect.poll(() => verbs(a).length).toBe(1);
+  await expect(run).not.toHaveClass(/is-busy/);
+  await expect(run).toHaveClass(/is-busy/);
+  await expect(run).toHaveAttribute('aria-busy', 'true');
+  await run.click({ force: true });
+  await a.page.waitForTimeout(100);
+  expect(verbs(a)).toHaveLength(1);
+  const req = a.machine.of('weave')[0].req;
+  a.machine.send({ type: 'error', req, code: 'held', message: 'Not started: Weft did not answer' });
+  await expect(run).not.toHaveClass(/is-busy/);
+  await expect(a.page.locator('.busy-why')).toHaveText('✗ Not started: Weft did not answer');
+  // Until the next press.
+  await run.click();
+  await expect(a.page.locator('.busy-why')).toHaveCount(0);
 });
 
 test('its settings: each switch is one setting, both off until the person turns them on', async ({ begin }) => {

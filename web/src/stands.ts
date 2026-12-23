@@ -15,6 +15,6 @@ export function standsOf(agent: string | null): { mark: Mark; said: string } {
   if (told) return told;
   const a = [...m.agents.value, ...m.judges.value].find((x) => x.agent === agent);
   if (!a?.running) return { mark: 'ended', said: w('session.ended') };
-  if (a.turn === 'waiting') return { mark: 'needs', said: w('session.needs_you') };
+  if (a.turn === 'waiting') return { mark: 'needs', said: w('turn.waiting') };
   return a.turn === 'working' ? { mark: 'works', said: w('turn.working') } : { mark: 'idle', said: w('turn.ready') };
 }

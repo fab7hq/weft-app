@@ -8,10 +8,10 @@ const dot = (a: At, name: string) => row(a, name).locator('.agent-dot');
 const said = (a: At, name: string) => row(a, name).locator('.agent-about');
 
 test('an agent’s row says what it was asked, then its app, how it stands and when; a team is one row', async ({ begin }) => {
-  const a = await begin(base((s) => void (s.sessions[CLAUDE] = told(CLAUDE, 'claude', { asks: [permission] }, needs('needs you')))));
+  const a = await begin(base((s) => void (s.sessions[CLAUDE] = told(CLAUDE, 'claude', { asks: [permission] }, needs('asks permission')))));
   await open(a);
   await expect(row(a, 'fix login · claude').locator('.agent-title')).toHaveText('fix login');
-  await expect(said(a, 'fix login · claude')).toHaveText('claude · needs you · Today 11:24');
+  await expect(said(a, 'fix login · claude')).toHaveText('claude · asks permission · Today 11:24');
   await expect(dot(a, 'fix login · claude')).toHaveText('■');
   await expect(dot(a, 'fix login · claude')).toHaveAttribute('data-needs-you', 'true');
   await expect(dot(a, 'health endpoint · codex')).toHaveText('●');
@@ -33,7 +33,7 @@ test('the list follows its machine: a turn, a new session, and one that ended', 
 });
 
 test('a folded project says how many wait in it, and this browser keeps it folded', async ({ begin }) => {
-  const a = await begin(base((s) => void (s.sessions[CLAUDE] = told(CLAUDE, 'claude', { asks: [permission] }, needs('needs you')))));
+  const a = await begin(base((s) => void (s.sessions[CLAUDE] = told(CLAUDE, 'claude', { asks: [permission] }, needs('asks permission')))));
   await open(a);
   await row(a, 'weft').click({ position: { x: 60, y: 12 } });
   await expect(row(a, 'weft')).toHaveAttribute('aria-expanded', 'false');
@@ -126,7 +126,7 @@ test.describe('a phone’s agent', () => {
   const dots = (a: At) => a.page.locator('.agent-dots .agent-dot');
 
   test('the header names it, the dots say where it is, and a swipe on either opens the next', async ({ begin }) => {
-    const a = await begin(base((s) => void (s.sessions[CLAUDE] = told(CLAUDE, 'claude', { asks: [permission] }, needs('needs you')))));
+    const a = await begin(base((s) => void (s.sessions[CLAUDE] = told(CLAUDE, 'claude', { asks: [permission] }, needs('asks permission')))));
     await codex(a);
     await expect(name(a).locator('.agent-name-text')).toHaveText('health endpoint');
     await expect(dots(a)).toHaveCount(4);

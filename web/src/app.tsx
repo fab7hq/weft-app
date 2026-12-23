@@ -138,7 +138,7 @@ function Asking({ name }: { name: string }) {
 
 /** The refusals that need the person: a title naming the
  * machine, what to do, and the way on. */
-const NEEDS_YOU: Record<string, { title: string; act: 'again' | 'reload' }> = {
+const REFUSED: Record<string, { title: string; act: 'again' | 'reload' }> = {
   'web.refused.update': { title: 'web.refused.update_title', act: 'again' },
   'web.refused.reload': { title: 'web.refused.reload_title', act: 'reload' },
   'web.refused.signed_out': { title: 'web.refused.signed_out_title', act: 'again' },
@@ -152,7 +152,7 @@ function Refused({ name }: { name: string }) {
     go({ name: 'machines' });
   };
   const key = machine.refusal.value ?? 'web.refused.other';
-  const needs = NEEDS_YOU[key];
+  const needs = REFUSED[key];
   if (needs) {
     return (
       <div class="app">

@@ -20,7 +20,7 @@ describe('an agent app on a machine', () => {
   it('counts those that need the person, and names what one needs', () => {
     expect(appsNeeding(null)).toEqual({ n: 0, said: '' });
     expect(appsNeeding([app('a', 'Ready'), app('b', 'SignedOut')])).toEqual({ n: 1, said: '1 is signed out' });
-    expect(appsNeeding([app('a', 'Behind'), app('b', 'SignedOut')])).toEqual({ n: 2, said: '2 need you' });
+    expect(appsNeeding([app('a', 'Behind'), app('b', 'SignedOut')])).toEqual({ n: 2, said: '2 asking' });
   });
 
   it('says why one cannot start an agent, and nothing where it can or nobody said', () => {

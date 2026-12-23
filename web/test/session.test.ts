@@ -2,7 +2,7 @@
 // that is answered, and its Eval line.
 import { readFileSync } from 'node:fs';
 import { beforeAll, expect, test } from 'vitest';
-import { type Answering, answerOf, answeringOf, choose, chooses, keptOf, landed, needOf, write, type AgentSession } from '../src/session';
+import { type Answering, answerOf, answeringOf, asksFor, choose, chooses, keptOf, landed, lasted, needOf, nowOf, write, type AgentSession } from '../src/session';
 import { evalOf, lineSaid, ready } from '../src/evalline';
 import { use } from '../src/words';
 
@@ -90,4 +90,41 @@ test('the Eval line says what there is to check, and opens the Eval it is about'
   expect(said(null)).toBe('not known yet');
   expect([ready({ is: 'more', eval: 'e', files: 2 }), ready({ is: 'works' }), ready(null)]).toEqual([true, false, false]);
   expect([evalOf({ is: 'more', eval: 'e', files: 2 }), evalOf({ is: 'check', files: 1 })]).toEqual(['e', null]);
+});
+
+test('the line under its messages says what its turn does, by its app\'s events, and never guesses', () => {
+  const working = session({ turn: true });
+  const said = (s: AgentSession) => nowOf(s, 'claude') && (({ mark, said, tool, code, since }) => ({ mark, said, tool, code, since }))(nowOf(s, 'claude')!);
+  expect(said(session({ runs: 'starting', turn: null }))).toEqual({ mark: 'works', said: 'Starting claude', tool: null, code: null, since: null });
+  expect(said(session({ turn: true, doing: { kind: 'thinking', since: 4 } }))).toEqual({ mark: 'works', said: 'Thinking', tool: null, code: null, since: 4 });
+  expect(said(session({ turn: true, doing: { kind: 'tool', tool: 'Bash', arg: 'cargo test -p login', since: 9 } })))
+    .toEqual({ mark: 'works', said: 'Running Bash', tool: 'Bash', code: 'cargo test -p login', since: 9 });
+  expect(said(session({ turn: true, doing: { kind: 'tool', tool: 'Read', arg: '', since: 9 } }))?.code).toBe(null);
+  expect(said(session({ turn: true, doing: { kind: 'writing', since: 2 } }))).toEqual({ mark: 'works', said: 'Writing', tool: null, code: null, since: null });
+  // The app says nothing more: Working.
+  expect(said(working)?.said).toBe('Working');
+  // A subagent at work after the turn ended.
+  expect(said(session({ children: 1 }))?.said).toBe('Working');
+  // At rest, in its own terminal, or not known: no line.
+  expect(nowOf(session(), 'claude')).toBe(null);
+  expect(nowOf(session({ runs: 'terminal', turn: true }), 'claude')).toBe(null);
+  expect(nowOf(session({ turn: null }), 'claude')).toBe(null);
+});
+
+test('the line names a request while one waits, a command\'s first line as code', () => {
+  const asking = session({ turn: true, doing: { kind: 'thinking', since: 1 }, asks: [run({ command: 'rm it\nand more' })] });
+  expect(nowOf(asking, 'claude')).toEqual({ mark: 'needs', said: 'Asks to run Bash', tool: 'Bash', code: 'rm it', since: null });
+  expect(nowOf(session({ asks: [run({ command: null, tool: 'Edit' })] }), 'claude')?.said).toBe('Asks to use Edit');
+  expect(nowOf(session({ asks: [{ id: 3, child: null, questions: [] }] }), 'claude')?.said).toBe('Asks a question');
+  expect(nowOf(session({ signed_out: true }), 'claude')).toMatchObject({ mark: 'needs', said: 'Asks to sign in' });
+  expect(asksFor(session({ hooks_to_review: 1 }))).toBe('asks about its setup');
+  // A turn that runs comes before what its app asks in its own terminal.
+  expect(nowOf(session({ turn: true, hooks_to_review: 1 }), 'claude')?.said).toBe('Working');
+});
+
+test('its seconds show from 3 s on', () => {
+  expect(lasted(null, 10_000)).toBe(null);
+  expect(lasted(10_000, 12_999)).toBe(null);
+  expect(lasted(10_000, 13_000)).toBe('3 s');
+  expect(lasted(10_000, 22_400)).toBe('12 s');
 });

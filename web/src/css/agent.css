@@ -2,7 +2,7 @@
 
 /* A pane's tabs: the one shown in the pane you are in framed blue,
    one shown in another pane framed, the rest plain; amber ● while their
-   agent needs you; one held by the mouse faded. */
+   agent asks you; one held by the mouse faded. */
 .tabs { display: flex; align-self: stretch; overflow-x: auto; flex: none; scrollbar-width: none; }
 .tab { flex: none; display: flex; border-right: 1px solid var(--fab7-line); color: var(--fab7-muted); font: 400 13px var(--font-sans); white-space: nowrap; }
 .tab button { margin: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }

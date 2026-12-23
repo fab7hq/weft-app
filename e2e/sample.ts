@@ -26,7 +26,7 @@ const MODELS: Record<string, { models: { id: string; name: string }[]; model: st
   grok: { models: named('Grok 5'), model: 'grok-5', effort: null, efforts: [] },
 };
 
-const MARKS = { works: 'working', needs: 'needs you', idle: 'ready', ended: 'ended', unknown: 'unknown' } as const;
+const MARKS = { works: 'working', needs: 'asks permission', idle: 'ready', ended: 'ended', unknown: 'unknown' } as const;
 
 /** A session as its machine tells it, at rest: its turn over, nothing asked, nothing to check. */
 export function told(agent: string, harness: string, session: Partial<Told['session']> = {}, more: Partial<Omit<Told, 'session'>> = {}): Told {

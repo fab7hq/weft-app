@@ -1,5 +1,5 @@
 // A team, as its screens show it, from the machine's view of it:
-// its head, what it puts in front of the person (NEEDS YOU), its
+// its head, what it asks of the person, its
 // rows (the lead, each step, its coach, and the lines between them, as the
 // machine lays them out), what starts it, and its work (WORK).
 // Nothing is decided again here: the states and the rows are the machine's.
@@ -15,10 +15,10 @@ export type View = Record<string, any>;
 export type Standing = 'working' | 'ready' | 'waits' | 'held' | 'stopping' | 'stopped';
 export type Tone = 'plain' | 'muted' | 'faint' | 'teal' | 'amber' | 'accent' | 'orange' | 'red';
 
-/** The one button of a NEEDS YOU row. */
+/** The one button of a row that asks the person. */
 export type NeedAct = 'send' | 'restart' | 'open' | 'resume' | 'coach';
 
-/** A NEEDS YOU row: a staged step, or a card. */
+/** A row that asks the person: a staged step, or a card. */
 export interface Need {
   /** The staged step's or the card's id: what an act names. */
   id: string;
@@ -203,6 +203,12 @@ export interface Team {
   settings: { auto_eval: boolean; auto_coach: boolean };
   /** Every file of it, `team.md` first. */
   files: TeamFile[];
+  /** When it runs next on its own, while it is on; null without a schedule. */
+  next: number | null;
+  /** The foot line after what starts it: `or Run now` once saved, a draft's first run once saved. */
+  then: string | null;
+  /** A run of it is at work: Stop stops that run. */
+  busy: boolean;
 }
 
 const s = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -567,6 +573,15 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     return { label, text, failed, changed: changed.has('team.md'), watch: typeof t.watch === 'string' ? t.watch : null };
   });
 
+  // After them: Run now, once saved with a schedule; a draft's first run once it is saved.
+  const on = list(team.on);
+  const scheduled = on.find((t) => typeof t.at === 'string' || typeof t.every === 'string');
+  const then = !scheduled ? null
+    : view.draft === true ? (typeof scheduled.at === 'string' ? fill('team.first_run_at', { time: scheduled.at.replace(/Z+$/, '') }) : fill('team.first_run_in', { when: s(scheduled.every) === '1d' ? w('team.one_day') : when(s(scheduled.every)) }))
+    : trial ? null : w('team.or_run_now');
+  const nexts = on.map((t) => num(t.next)).filter((n): n is number => n !== null);
+  const next = running && nexts.length > 0 ? Math.min(...nexts) : null;
+
   // The rows, as the machine laid them out.
   const agents = list(view.agents);
   const unproven = cards.filter((c) => c.kind === 'unproven' || c.kind === 'not_the_ask').map(agentOf);
@@ -648,7 +663,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
       : x.state === 'not_done' ? [`□ ${w('team.not_done')}`, 'red']
       // Its team stopped before it was ready: Start goes on with it.
       : x.state === 'stopped' ? [w('team.stopped'), 'faint']
-      : x.state === 'held' ? (n > 0 ? [fill('team.held_need_n', { n: String(n) }), 'amber'] : [`◌ ${w('team.held')}`, 'muted'])
+      : x.state === 'held' ? (n > 1 ? [fill('team.held_need_n', { n: String(n) }), 'amber'] : n === 1 ? [w('team.held_need_one'), 'amber'] : [`◌ ${w('team.held')}`, 'muted'])
       : n > 0 ? [`■ ${w('team.needs_you')}`, 'amber']
       : x.state === 'pending' && wake !== null ? [`◆ ${fill('team.pending_until', { time: clock(wake + offset) })}`, 'orange']
       : atWork > 1 ? [`● ${fill('team.n_at_work', { n: String(atWork) })}`, 'teal']
@@ -707,6 +722,9 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     decided,
     settings,
     files: filesOf(view),
+    next,
+    then,
+    busy: standing === 'working' || standing === 'stopping' || ((standing === 'held' || standing === 'waits') && atWork(view)),
   };
 }
 
@@ -856,21 +874,52 @@ export function withWeave(views: View[], view: View): View[] {
   return at < 0 ? [...views, view] : views.map((x, i) => (i === at ? view : x));
 }
 
-/** The tree's row of a team: its shape, and what it says at its end. A draft says so, and a test round. */
-export function teamRow(view: View, lost = false): { shape: string; tone: Tone; said: string; saidTone: Tone } {
+/** The tree's row of a team: its shape, and what it says at its end. A draft says so, and a test round; a team ready
+ * with a schedule, its next run's time, and one with none nothing. */
+export function teamRow(view: View, lost = false, now: number = Date.now(), offset: number = -new Date(now).getTimezoneOffset() * 60_000): { shape: string; tone: Tone; said: string; saidTone: Tone } {
   if (view.trial === true) return { shape: '●', tone: 'teal', said: w('team.testing'), saidTone: 'muted' };
   if (view.draft === true) return { shape: '○', tone: 'muted', said: w('team.draft'), saidTone: 'muted' };
-  const t = teamOf(view, () => null, 0);
+  const t = teamOf(view, () => null, now, offset);
   // Nothing is known of a running team while its machine is away.
   if (lost && t.standing !== 'stopped') return { shape: '?', tone: 'muted', said: w('session.unknown'), saidTone: 'muted' };
   const [shape, tone]: [string, Tone] = t.standing === 'working' ? ['●', 'teal'] : t.standing === 'ready' ? ['○', 'teal'] : t.standing === 'waits' || t.standing === 'held' ? ['■', 'amber'] : t.standing === 'stopping' ? ['◌', 'muted'] : ['□', 'muted'];
-  // What needs you, and each agent of its that asks.
+  // What it asks of the person, and each agent of its that asks.
   const waits = t.needs + list(view.cards).filter((c) => c?.kind === 'asks_you' && c.read !== true).length;
   if (waits > 0) return { shape, tone, said: `■ ${waits}`, saidTone: 'amber' };
   if (t.standing === 'stopping') return { shape, tone, said: w('team.stopping'), saidTone: 'muted' };
   if (view.coach?.round === true) return { shape, tone, said: w('team.coaching'), saidTone: 'muted' };
   if (view.making?.kind === 'change') return { shape, tone, said: w('team.changing'), saidTone: 'muted' };
-  return { shape, tone, said: w(t.standing === 'ready' ? 'team.ready' : t.running ? 'team.working' : 'team.stopped'), saidTone: 'muted' };
+  if (t.standing === 'ready') return { shape, tone, said: t.next === null ? '' : clock(t.next + offset), saidTone: 'muted' };
+  return { shape, tone, said: w(t.running ? 'team.working' : 'team.stopped'), saidTone: 'muted' };
+}
+
+/** When a ready team runs next, as an agent's row says a time: `Today 07:00`; on another day, its date. */
+export function nextSaid(next: number, now: number, offset: number = -new Date(now).getTimezoneOffset() * 60_000): string {
+  const DAY = 24 * 60 * 60 * 1000;
+  const today = Math.floor((now + offset) / DAY) === Math.floor((next + offset) / DAY);
+  return dayTime(next, today ? now : next + 2 * DAY, offset);
+}
+
+/** A team's head: how it stands, and its one act on its runs. Stop while a run of it is at work, or stopping; Run now
+ * while nothing is, on or off; neither for a draft, nor while what holds it waits. Ready, it says when it runs next on
+ * its own. */
+export function headOf(t: Team, now: number, offset: number = -new Date(now).getTimezoneOffset() * 60_000): { said: string; tone: Tone; act: 'run' | 'stop' | null } {
+  if (t.draft) return { said: `○ ${w('team.draft')}`, tone: 'muted', act: null };
+  const act = t.busy ? 'stop' : t.standing === 'ready' || t.standing === 'stopped' ? 'run' : null;
+  switch (t.standing) {
+    case 'working':
+      return { said: `● ${w('team.working')}`, tone: 'teal', act };
+    case 'ready':
+      return { said: `○ ${t.next === null ? w('team.ready') : fill('team.ready_next', { when: nextSaid(t.next, now, offset) })}`, tone: 'teal', act };
+    case 'held':
+      return { said: `■ ${w('team.held')}`, tone: 'amber', act };
+    case 'stopping':
+      return { said: `◌ ${w('team.stopping')}`, tone: 'muted', act };
+    case 'waits':
+      return { said: '', tone: 'plain', act };
+    default:
+      return { said: `○ ${w('team.stopped')}`, tone: 'muted', act };
+  }
 }
 
 /** The agent a pane of a project is: its id is the project's key and the pane. */

@@ -8,6 +8,7 @@ import { failed } from '../waits';
 import { type Edit, coachOf, titleOf } from '../weave';
 import { fill, w } from '../words';
 import { CoachScreen } from './Coach';
+import { useBusy } from './Busy';
 import { Sign } from './Icon';
 import { Page, Row } from './Page';
 import { saidBy } from './TeamWork';
@@ -85,6 +86,8 @@ function Lines({ edit }: { edit: Edit }) {
  * failed; `answered`, that it was let go or kept. */
 export function ProposalActs({ project, proposal, said, answered }: { project: string; proposal: { id: string; testing: boolean }; said: (why: string | null) => void; answered?: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
+  // Save waits for Weft's answer, and says why it failed beside it.
+  const b = useBusy();
   const run = async (act: string) => {
     setBusy(act);
     const why = await m.weaveAct(project, act, proposal.id);
@@ -92,12 +95,17 @@ export function ProposalActs({ project, proposal, said, answered }: { project: s
     said(why);
     if (!why && act !== 'test_proposal') answered?.();
   };
+  const save = async () => {
+    said(null);
+    if ((await b.press('accept', () => m.weaveAct(project, 'accept', proposal.id))) === null) answered?.();
+  };
   const off = proposal.testing;
   return (
     <>
       <Sign icon="bin" class="team-btn is-icon" label={w('team.drop')} aria-busy={busy === 'drop_proposal' || undefined} onClick={() => void run('drop_proposal')} />
       <button type="button" class={off ? 'team-btn team-btn--off' : 'team-btn'} aria-busy={busy === 'test_proposal' || undefined} onClick={() => !off && void run('test_proposal')}>{w(off ? 'team.testing_button' : 'team.test')}</button>
-      <button type="button" class="team-btn team-btn--go" aria-busy={busy === 'accept' || undefined} onClick={() => void run('accept')}>{w('team.save')}</button>
+      <button type="button" {...b.on('accept', 'team-btn team-btn--go')} onClick={() => void save()}>{w('team.save')}</button>
+      {b.why('accept')}
     </>
   );
 }

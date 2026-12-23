@@ -149,7 +149,7 @@ test('long names and words stay in place', async ({ begin }) => {
     s.tree[0].agents.rows[0].title = word;
     s.conversations[CLAUDE] = [{ id: '0.0', kind: 'person', at: at(11, 20), text: word }, { id: '1.0', kind: 'agent', at: at(11, 21), text: `${word} \`${word}\`` }, ...step('2.0', 'Bash', word, at(11, 22), false)];
     s.sessions[CLAUDE].session.asks = [{ id: 1, child: null, questions: [{ text: word, many: false, options: [{ label: word, about: word }] }] }];
-    s.sessions[CLAUDE].stands = { mark: 'needs', said: 'needs you' };
+    s.sessions[CLAUDE].stands = { mark: 'needs', said: 'asks permission' };
   }));
   await agent(a, `${word} · claude`);
   await expect(a.page.locator('.req')).toBeVisible();

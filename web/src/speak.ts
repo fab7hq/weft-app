@@ -32,20 +32,25 @@ export async function say(agent: string, text: string): Promise<void> {
   back(agent, text);
 }
 
-/** What was chosen is answered. What its app asks for itself is answered at the machine, which reads its record again. */
-export async function proceed(agent: string): Promise<void> {
+/** What was chosen is answered. What its app asks for itself is answered at the machine, which reads its record again.
+ * Null once answered, else why not. */
+export async function proceed(agent: string): Promise<string | null> {
   const s = m.sessions.value[agent]?.session;
   const a = talkOf(agent).answering;
-  if (!s || !a || a.closed) return;
-  if (a.need.is !== 'ask') return void (await does(agent, { verb: 'resume' }));
+  if (!s || !a || a.closed) return null;
+  if (a.need.is !== 'ask') return (await does(agent, { verb: 'resume' })) ? null : failed.value;
   const answer = answerOf(a, s);
-  if (!answer) return;
+  if (!answer) return null;
   close(agent);
-  if (!(await does(agent, answer.verb))) return back(agent);
+  if (!(await does(agent, answer.verb))) {
+    back(agent);
+    return failed.value;
+  }
   const now = Date.now();
   const kept = keptOf(s, answer.verb, agentTime(now).split(' ').pop()!);
   if (kept) answeredNow(agent, kept, now);
   if (answer.words) await say(agent, answer.words);
+  return null;
 }
 
 /** Take a message out of the inbox, back into the field. */

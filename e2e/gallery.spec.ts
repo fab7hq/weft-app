@@ -68,7 +68,7 @@ const SCREENS: Record<string, Screen> = {
     await at.page.getByRole('menu', { name: 'Layout' }).getByRole('menuitem', { name: /Split right/ }).click();
     await field(at).fill('Now show it on the account page');
   } },
-  projects: { only: 'phone', sample: claudeIs({ asks: [permission] }, needs('needs you'), (s) => {
+  projects: { only: 'phone', sample: claudeIs({ asks: [permission] }, needs('asks permission'), (s) => {
     s.sessions[AGY] = told(AGY, 'antigravity', { turn: null }, { stands: { mark: 'unknown', said: 'not confirmed' } });
     s.tree[0].agents.rows[0].at = at(11, 31);
     s.tree[0].agents.rows[2].at = at(11, 28);
@@ -88,7 +88,7 @@ const SCREENS: Record<string, Screen> = {
     const s = sample();
     const a = tab('f0f0f0f0f0f0-0', 'login-theme', 'claude', 'waiting');
     s.agents.unshift(a);
-    s.sessions[a.agent] = told(a.agent, 'claude', { runs: 'untrusted', folder: '~/Downloads/login-theme' }, needs('asks about the folder'));
+    s.sessions[a.agent] = told(a.agent, 'claude', { runs: 'untrusted', folder: '~/Downloads/login-theme' }, needs('asks to trust the folder'));
     s.conversations[a.agent] = [];
     s.tree.unshift(project('login-theme', [sessionOf(a, null, at(11, 31))]));
     return s;
@@ -97,13 +97,13 @@ const SCREENS: Record<string, Screen> = {
     await at.page.locator('.tree-row--agent').first().click();
     await expect(at.page.locator('.req')).toBeVisible();
   } },
-  permission: { sample: claudeIs({ asks: [permission], eval: { is: 'works' } }, { ...needs('needs you'), asks_for: 'asks to run cargo publish --dry-run' }, (s) => (s.conversations[CLAUDE] = after)), run: agent },
-  question: { sample: claudeIs({ eval: { is: 'works' }, asks: [{ id: 2, child: null, questions: [{ text: 'what should a failed refresh do?', many: false, options: [{ label: 'Try once more, then sign out', about: 'A short drop in the network goes unnoticed' }, { label: 'Sign out at once', about: 'Simplest, and nobody stays signed in by mistake' }] }] }] }, needs('needs you'), (s) => (s.conversations[CLAUDE] = [ASK, ...TOOLS.slice(0, 2)])), run: async (at) => {
+  permission: { sample: claudeIs({ asks: [permission], eval: { is: 'works' } }, { ...needs('asks permission'), asks_for: 'asks to run cargo publish --dry-run' }, (s) => (s.conversations[CLAUDE] = after)), run: agent },
+  question: { sample: claudeIs({ eval: { is: 'works' }, asks: [{ id: 2, child: null, questions: [{ text: 'what should a failed refresh do?', many: false, options: [{ label: 'Try once more, then sign out', about: 'A short drop in the network goes unnoticed' }, { label: 'Sign out at once', about: 'Simplest, and nobody stays signed in by mistake' }] }] }] }, needs('asks a question'), (s) => (s.conversations[CLAUDE] = [ASK, ...TOOLS.slice(0, 2)])), run: async (at) => {
     await agent(at);
     await at.page.locator('.pending-how-opt').first().click();
   } },
-  'signed-out': { sample: codexIs({ signed_out: true }, needs('signed out')), run: codex },
-  'agent-setup': { sample: codexIs({ hooks_to_review: 2 }, needs('hooks to review')), run: codex },
+  'signed-out': { sample: codexIs({ signed_out: true }, needs('asks to sign in')), run: codex },
+  'agent-setup': { sample: codexIs({ hooks_to_review: 2 }, needs('asks about its setup')), run: codex },
   'agent-stopped': { sample: codexIs({ runs: 'ended', stopped: at(11, 31), eval: null }, { stands: { mark: 'ended', said: 'stopped' } }), run: async (at) => {
     at.machine.conversations[CODEX] = CHECKS.slice(0, 3);
     at.machine.agents[1].running = false;
@@ -111,9 +111,9 @@ const SCREENS: Record<string, Screen> = {
     await codex(at);
   } },
   notifications: { sample: () => {
-    const s = withTeams(claudeIs({ asks: [permission], eval: { is: 'works' } }, { ...needs('needs you'), asks_for: 'asks to run cargo publish --dry-run' })(), [waitingView()]);
-    s.sessions[CODEX] = told(CODEX, 'codex', { signed_out: true }, { ...needs('signed out'), asks_for: 'signed out' });
-    s.sessions[`${WEFT}-25`] = told(`${WEFT}-25`, 'claude', { asks: [permission] }, { ...needs('needs you'), asks_for: 'asks to open store.example.com' });
+    const s = withTeams(claudeIs({ asks: [permission], eval: { is: 'works' } }, { ...needs('asks permission'), asks_for: 'asks to run cargo publish --dry-run' })(), [waitingView()]);
+    s.sessions[CODEX] = told(CODEX, 'codex', { signed_out: true }, { ...needs('asks to sign in'), asks_for: 'signed out' });
+    s.sessions[`${WEFT}-25`] = told(`${WEFT}-25`, 'claude', { asks: [permission] }, { ...needs('asks permission'), asks_for: 'asks to open store.example.com' });
     return s;
   }, run: async (at) => {
     if (at.wide) await agent(at);
@@ -193,7 +193,7 @@ const SCREENS: Record<string, Screen> = {
   } },
   team: { now: at(12, 41), tall: { wide: 1042, phone: 1560 }, sample: () => {
     const s = withTeams(sample(), [waitingView()]);
-    s.sessions[`${WEFT}-25`] = told(`${WEFT}-25`, 'claude', { asks: [permission] }, { ...needs('needs you'), asks_for: 'asks to open store.example.com' });
+    s.sessions[`${WEFT}-25`] = told(`${WEFT}-25`, 'claude', { asks: [permission] }, { ...needs('asks permission'), asks_for: 'asks to open store.example.com' });
     return s;
   }, run: team },
   'team-work': { now: at(12, 41), sample: base((s) => void (s.weaves.weft = [resting(waitingView())])), run: async (at) => {
@@ -225,7 +225,7 @@ const SCREENS: Record<string, Screen> = {
   'team-make': { sample: base((s) => {
     const a = tab(`${WEFT}-29`, 'weft', 'claude', 'waiting');
     s.agents.unshift(a);
-    s.sessions[a.agent] = told(a.agent, 'claude', { eval: null, unit: null, asks: [{ id: 3, child: null, questions: [{ text: 'where should it look each day?', many: false, options: [{ label: 'Store pages and patch notes of named rivals', about: '' }, { label: 'Store pages, patch notes and community threads', about: '' }] }] }] }, needs('needs you'));
+    s.sessions[a.agent] = told(a.agent, 'claude', { eval: null, unit: null, asks: [{ id: 3, child: null, questions: [{ text: 'where should it look each day?', many: false, options: [{ label: 'Store pages and patch notes of named rivals', about: '' }, { label: 'Store pages, patch notes and community threads', about: '' }] }] }] }, needs('asks a question'));
     s.tree[0].agents.rows.unshift(sessionOf(a, 'a daily round of research', at(10, 14)));
     s.conversations[a.agent] = [{ id: '0.0', kind: 'person', at: at(10, 12), text: 'Every day, look at what other games in our genre ship and propose features for ours' }, { id: '1.0', kind: 'agent', at: at(10, 13), text: 'A daily round of research, with proposals at the end. Sources first.' }];
     const v = smallGame();

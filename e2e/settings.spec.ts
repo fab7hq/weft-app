@@ -40,7 +40,7 @@ test('a phone\'s Settings lists the machine\'s sections, each with what it holds
   await expect(page.getByRole('combobox', { name: 'Machines' })).toHaveValue(/.+/);
   await expect(page.locator('.set-list .fab7-group')).toHaveText(['You']);
   const rows = page.locator('.set-list-row');
-  await expect(rows).toHaveText([/^General/, /^EvalBalanced›$/, /^Agent apps■ 2 need you/, /^Accountocto/]);
+  await expect(rows).toHaveText([/^General/, /^EvalBalanced›$/, /^Agent apps■ 2 asking/, /^Accountocto/]);
   // An agent starts from a project's +, not from here.
   await expect(page.getByRole('button', { name: 'Start an agent', exact: true })).toHaveCount(0);
   // A row opens its page, and Back comes back.

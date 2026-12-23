@@ -12,6 +12,7 @@ import { go, here, swap } from '../nav';
 import { type Made, type Making, agentOfPane, makeVerb, makingOf, paneOfAgent, roundOf, summaryOf, teamOf, titleOf } from '../weave';
 import { fill, w } from '../words';
 import { during, working } from '../waits';
+import { useBusy } from './Busy';
 import { PickApp, StartFrame, usePick } from './Start';
 import { TeamRows, openFile, openerOf, toneClass, viewOf } from './Weave';
 
@@ -36,13 +37,16 @@ function openWhenListed(machine: string, project: string, pane: number, over = f
 
 /** Start the agent that makes a new team, or changes `weave` (a draft goes on in the session that made it, where the
  * machine can), then open its pane: in place of the view shown, or over it (`over`). */
-export async function startMaking(machine: string, project: string, harness: string, weave?: string, over = false): Promise<void> {
-  if (working.value) return;
+export async function startMaking(machine: string, project: string, harness: string, weave?: string, over = false): Promise<string | null> {
+  if (working.value) return null;
   const answer = await during({ words: fill('wait.starting', { harness }), about: project }, () => m.request({ type: 'weave', project, verb: makeVerb(harness, weave) }));
-  const pane = (answer?.answer as Record<string, unknown> | undefined)?.pane;
-  if (answer?.type !== 'ok' || typeof pane !== 'number') return;
+  const said = m.answered(answer ?? null);
+  if ('why' in said) return said.why;
+  const pane = said.answer.pane;
+  if (typeof pane !== 'number') return String(said.answer.why ?? said.answer.refused ?? '') || null;
   made.value = [...made.value.filter((x) => !(x.project === project && x.pane === pane)), { project, pane, kind: weave ? 'change' : 'new', name: weave ?? null }];
   openWhenListed(machine, project, pane, over);
+  return null;
 }
 
 /** Pick the agent: New team in a project, or Change a team (`weave`). */
@@ -72,21 +76,28 @@ export function makingOfAgent(agent: string): { project: string; making: Making 
 
 /** Test (one round of the team) and Save (a new team or a draft starts, a change goes into the team): both off until the team reads. */
 function MakingActs({ machine, project, making, phone = false }: { machine: string; project: string; making: Making; phone?: boolean }) {
-  const [busy, setBusy] = useState<'test' | 'apply' | null>(null);
+  const [busy, setBusy] = useState<'test' | null>(null);
   const [said, setSaid] = useState<string | null>(null);
+  // Save waits for Weft's answer, and says why it failed beside it.
+  const b = useBusy();
   const name = making.name;
-  const run = async (verb: 'test' | 'apply') => {
-    setBusy(verb);
-    setSaid(null);
+  const ask = async (verb: 'test' | 'apply'): Promise<string | null> => {
     const r = await m.weaveVerb(project, verb === 'test' ? { verb, name } : { verb, making: making.pane });
-    setBusy(null);
-    if ('why' in r) return setSaid(r.why);
+    if ('why' in r) return r.why;
     const done = verb === 'test' ? r.answer.test : r.answer.applied;
-    if (done !== true) return setSaid(String(r.answer.why ?? r.answer.refused ?? ''));
-    if (verb === 'test') return;
+    if (done !== true) return String(r.answer.why ?? r.answer.refused ?? '') || null;
+    if (verb === 'test') return null;
     // Saved: the making ends, the pane stays the person's.
     made.value = made.value.filter((x) => !(x.project === project && x.pane === making.pane));
     if (name) swap({ name: 'team', machine, project, weave: name });
+    return null;
+  };
+  const test = async () => {
+    setBusy('test');
+    setSaid(null);
+    const why = await ask('test');
+    setBusy(null);
+    setSaid(why);
   };
   const btn = (go: boolean) => `team-btn${go ? ' team-btn--go' : ''}${phone ? ' team-btn--foot' : ''}`;
   // Drawn off until the team reads, and Test while its round is at work, as the cards draw them; a press then does nothing.
@@ -95,8 +106,9 @@ function MakingActs({ machine, project, making, phone = false }: { machine: stri
     <>
       {said && <p class="team-said" role="alert">{said}</p>}
       <div class={phone ? 'team-foot making-foot' : 'making-acts'}>
-        <button type="button" class={`${btn(false)}${canTest ? '' : ' team-btn--off'}`} aria-busy={busy === 'test' || undefined} onClick={() => canTest && void run('test')}>{w(making.testing ? 'team.testing_button' : 'team.test')}</button>
-        <button type="button" class={`${btn(true)}${making.ready ? '' : ' team-btn--off'}`} aria-busy={busy === 'apply' || undefined} onClick={() => making.ready && void run('apply')}>{w('team.save')}</button>
+        <button type="button" class={`${btn(false)}${canTest ? '' : ' team-btn--off'}`} aria-busy={busy === 'test' || undefined} onClick={() => canTest && void test()}>{w(making.testing ? 'team.testing_button' : 'team.test')}</button>
+        <button type="button" {...b.on('apply', `${btn(true)}${making.ready ? '' : ' team-btn--off'}`)} onClick={() => making.ready && void b.press('apply', () => ask('apply'))}>{w('team.save')}</button>
+        {b.why('apply')}
       </div>
     </>
   );

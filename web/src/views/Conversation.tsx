@@ -7,7 +7,7 @@ import * as m from '../machine';
 import { clockHere } from '../bar';
 import { Markdown } from './Markdown';
 import { Held, type Item, type Laid, type Place, type Row, type Step, amid, gone, placeOf, rows, scrollFor, spans } from '../conversation';
-import type { AgentSession } from '../session';
+import { type AgentSession, lasted, nowOf } from '../session';
 import { comingOf, talkOf } from '../talks';
 import { fill, w } from '../words';
 import { readOf } from '../waits';
@@ -123,6 +123,32 @@ function Stopped({ s }: { s: AgentSession }) {
         <span class="bad">{fill(s.stopped !== null ? 'session.stopped_turn' : 'session.failed_turn', { harness })}</span>
         <small>{s.stopped !== null ? fill('session.stopped_what', { at: clockHere(s.stopped) }) : s.error}</small>
       </div>
+    </div>
+  );
+}
+
+/** What its turn does now, under its last message: ticking seconds while a tool runs or it thinks; amber, with what it
+ * would run, while a request waits under it. */
+function Now({ s }: { s: AgentSession }) {
+  const n = nowOf(s, s.harness);
+  const since = n?.since ?? null;
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (since === null) return;
+    setNow(Date.now());
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, [since]);
+  if (!n) return null;
+  const at = n.tool ? n.said.lastIndexOf(n.tool) : -1;
+  const said = at < 0 ? n.said : <>{n.said.slice(0, at)}<b>{n.tool}</b>{n.said.slice(at + n.tool!.length)}</>;
+  const time = lasted(since, now);
+  return (
+    <div class={n.mark === 'needs' ? 'convo-now needs' : 'convo-now'} role="status" aria-live="polite">
+      <span class={n.mark === 'needs' ? '' : 'good'}>{n.mark === 'needs' ? '■' : '●'}</span>
+      <span class="convo-now-said">{said}</span>
+      {n.code && <code class="convo-code">{n.code}</code>}
+      {time && <span class="convo-time">{time}</span>}
     </div>
   );
 }
@@ -310,6 +336,7 @@ export function Conversation({ agent, wide, past, name }: { agent: string; wide:
   const tail = s && (
     <>
       {comingOf(talk.landed, s.sending, items).map(({ message: x, sending }) => <Yours key={x.id} text={x.text} beside={sending ? w('session.sending') : clockHere(x.at)} />)}
+      <Now s={s} />
       <Stopped s={s} />
       <Request agent={agent} />
     </>

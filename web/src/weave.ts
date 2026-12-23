@@ -134,6 +134,8 @@ export interface Work {
   over: boolean;
   /** It is what its team made of it: an Eval can read it. */
   done: boolean;
+  /** How many files it changed, as its Eval would read them; null until known. */
+  files: number | null;
   given: Given[];
   /** What its team said of it at its end: its result, or why it has none. */
   said: Said | null;
@@ -676,6 +678,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     return {
       item: id, title: titleOfItem(id), status, tone, stage, phone,
       when: time(i.at), held: x.state === 'held' && n > 0, over, done: x.state === 'done',
+      files: typeof i.files === 'number' ? i.files : null,
       given: list(x.assigned).map((g) => givenOf(g, now, offset)),
       said: over && s(i.said) ? { by: leadName ?? s(agents[0]?.name), when: time(i.ready_at), text: s(i.said) } : null,
       now: evals?.now ?? null, before: list(evals?.before).map((e) => ({ ...e, when: time(e.at) })),

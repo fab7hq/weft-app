@@ -314,6 +314,16 @@ test('work done says its result, what its Eval found and what was decided; older
   await expect(a.page.locator('.ev-title')).toBeVisible();
 });
 
+test('work done that changed no file has nothing for an Eval: it says so, and Eval is off', async ({ begin }) => {
+  const view = waitingView();
+  view.items.ask_g2.files = 0;
+  const a = await begin(base((s) => void (s.weaves.weft = [resting(view)])), NOON);
+  await team(a);
+  await button(a, 'Round · Nov 29').click();
+  await expect(a.page.locator('.facts3')).toContainText('no file changed');
+  await expect(button(a, 'Eval')).toBeDisabled();
+});
+
 test('what the coach lists opens: each time it went wrong, and what its change does, kept from there', async ({ begin }) => {
   const a = await begin(() => coaching(sample()), at(12, 55));
   await team(a);

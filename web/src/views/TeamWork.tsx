@@ -22,7 +22,7 @@ export function TeamWork({ machine, project, weave, item, wide }: { machine: Mac
   const waits = team.standing === 'held' && !work.over;
   const facts: [string, ComponentChildren][] = [['team.team_label', stepsDone(work)]];
   if (now) facts.push(['eval.eval', now.found === null ? <span class="good">{`● ${w('eval.reading')}`}</span> : <button class="ev-link" type="button" onClick={openEval(now.eval)}>{`${now.found} ›`}</button>]);
-  else if (work.done) facts.push(['eval.eval', w('eval.no_seal')]);
+  else if (work.done) facts.push(['eval.eval', w(work.files === 0 ? 'eval.no_file' : 'eval.no_seal')]);
   if (now?.seal) facts.push(['eval.seal', now.seal]);
   return (
     <Page title={work.title} status={work.held ? `■ ${w('team.held')}` : work.status} tone={toneClass(work.tone)} aside={fill('team.work_of', { team: team.title, at: work.when })} from={team.title} wide={wide} close
@@ -69,6 +69,7 @@ function Acts({ team, work, project, waits }: { team: Team; work: Work; project:
     setBusy(false);
   };
   if (waits) return <button class="tree-act tree-act--go" type="button" aria-busy={busy || undefined} onClick={() => void resume()}>{w('team.resume')}</button>;
-  const settled = work.now !== null && (work.now.found === null || work.now.seal !== null);
+  // Eval reads changed files: with none, it has nothing to read.
+  const settled = work.now !== null ? work.now.found === null || work.now.seal !== null : work.files === 0;
   return <button class={settled ? 'tree-act' : 'tree-act tree-act--go'} type="button" disabled={settled} onClick={() => askEval(project, unitOf(work.item))}>{w('act.eval')}</button>;
 }

@@ -125,6 +125,24 @@ test('an agent’s message is drawn from its markdown: blocks and styles, no mar
   expect(await a.page.title()).not.toBe('ran');
 });
 
+test('on a wide screen the conversation is as wide as its pane, and code or a table wider than it scrolls sideways', async ({ begin, isMobile }) => {
+  test.skip(isMobile, 'a phone has no column to widen');
+  const cols = Array.from({ length: 16 }, (_, n) => `columnnumber${n}`);
+  const a = await begin(base((s) => {
+    s.conversations[CLAUDE] = [{ id: '2.0', kind: 'agent', at: at(11, 24), text: `\`\`\`\n${'x'.repeat(400)}\n\`\`\`\n\n| ${cols.join(' | ')} |\n| ${cols.map(() => '---').join(' | ')} |\n| ${cols.join(' | ')} |\n` }];
+  }));
+  await agent(a);
+  const said = a.page.locator('.convo-agent').last();
+  const pane = (await scroll(a).boundingBox())!;
+  expect((await said.boundingBox())!.width).toBeGreaterThanOrEqual(pane.width - 80);
+  for (const wide of [said.locator('pre'), said.locator('.md-table-wrap')]) {
+    const [inner, shown, sideways] = await wide.evaluate((e) => [e.scrollWidth, e.clientWidth, getComputedStyle(e).overflowX]);
+    expect(inner).toBeGreaterThan(shown as number);
+    expect(sideways).toBe('auto');
+  }
+  expect(await a.page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
 test('long names and words stay in place', async ({ begin }) => {
   const word = 'a-name-with-no-space-in-it-'.repeat(12);
   const a = await begin(base((s) => {

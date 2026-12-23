@@ -38,11 +38,11 @@
 /* A harness whose transcript cannot be read: one line. */
 .convo-unreadable { margin: 0; padding: 12px 4px; font-size: 14px; line-height: 21px; color: var(--fab7-muted); }
 
-/* A desktop: edge to edge on the well, a column at most 740 px wide, centred. */
+/* A desktop: edge to edge on the well, as wide as the pane; code and tables wider than it scroll sideways. */
 .convo--wide { background: var(--fab7-void); overflow: hidden; }
 .convo--wide .convo-scroll { padding: 24px 20px; scrollbar-width: thin; }
 .convo--wide .convo-scroll::-webkit-scrollbar { display: initial; }
-.convo--wide .convo-column { width: 100%; max-width: 740px; margin: 0 auto; justify-content: flex-end; gap: 16px; }
+.convo--wide .convo-column { width: 100%; margin: 0 auto; justify-content: flex-end; gap: 16px; }
 .convo--wide .convo-you { padding: 12px 16px 12px 19px; }
 .convo--wide .convo-text { line-height: 21px; }
 .convo--wide .convo-steps { padding: 10px 14px 10px 16px; }
@@ -63,6 +63,6 @@
 .convo-md .md-rule { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--fab7-line); }
 .convo-md .md-table-wrap { max-width: 100%; overflow-x: auto; }
 .convo-md .md-table { border-collapse: collapse; font-size: 13px; line-height: 18px; }
-.convo-md .md-table th, .convo-md .md-table td { padding: 6px 10px; border: 1px solid var(--fab7-line); text-align: left; vertical-align: top; }
+.convo-md .md-table th, .convo-md .md-table td { min-width: 8ch; overflow-wrap: normal; padding: 6px 10px; border: 1px solid var(--fab7-line); text-align: left; vertical-align: top; }
 .convo-md .md-table th { font-weight: 600; }
 .convo-md a { color: var(--fab7-accent); }

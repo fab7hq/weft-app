@@ -147,8 +147,9 @@ button.evline-said { cursor: pointer; }
 .phone .eval-ask .send-key { margin-left: auto; }
 .team-it .team-it-first { grid-template-columns: minmax(0, 1fr) auto auto !important; }
 .phone .eval-ask .pending-read::after { display: none; }
-/* The message field: one box. At rest one line; the words take the width once they need it. */
-.message-foot, .message-foot.message-foot--wide { display: block; padding: 6px max(12px, calc((100% - 740px) / 2)) 14px; border: 0; background: var(--fab7-panel); }
+/* The message field: one box. At rest one line; the words take the width once they need it.
+   It and what sits under the conversation keep the conversation's edge: 12 px on a phone, 20 px on a wide pane. */
+.message-foot, .message-foot.message-foot--wide { display: block; padding: 6px clamp(12px, calc(100% - 740px), 20px) 14px; border: 0; background: var(--fab7-panel); }
 .phone .message-foot { padding: 6px 12px 24px; }
 .composer { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 4px; box-sizing: border-box; padding: 5px; border: 1px solid var(--fab7-line-hover); background: var(--fab7-surface); border-radius: var(--weft-radius-panel); }
 .composer:focus-within, .composer:focus-within { border-color: var(--fab7-accent); }
@@ -177,7 +178,7 @@ button.evline-said { cursor: pointer; }
 .msg-pick > i { font-style: normal; font-size: 10px; color: var(--fab7-faint); }
 .msg-pick[aria-expanded="true"] { color: var(--fab7-accent); background: var(--fab7-selected); }
 .phone .msg-pick { min-height: 44px; }
-.evline { padding: 10px max(12px, calc((100% - 740px) / 2)) 4px; }
+.evline { padding: 10px clamp(12px, calc(100% - 740px), 20px) 4px; }
 .evline > .send-key { width: 42px; margin-right: 6px; }
 .phone .evline > .send-key { width: 50px; }
 .evline .bell-at { margin-left: 1px; }
@@ -185,8 +186,8 @@ button.evline-said { cursor: pointer; }
 .inbox.bell--on { color: var(--fab7-amber-text); }
 .phone .evline .bell { width: 44px; height: 44px; }
 .evline-said { border-left: 0; padding-left: 4px; }
-.mails-at > .mails { left: max(12px, calc((100% - 740px) / 2)); right: max(12px, calc((100% - 740px) / 2)); bottom: 2px; }
-.held { padding-inline: max(14px, calc((100% - 740px) / 2)); }
+.mails-at > .mails { left: clamp(12px, calc(100% - 740px), 20px); right: clamp(12px, calc(100% - 740px), 20px); bottom: 2px; }
+.held { padding-inline: clamp(14px, calc(100% - 740px), 20px); }
 /* A session that does not run: Resume. */
 .resume-foot { flex: none; display: flex; justify-content: center; padding: 14px 12px; border-top: 1px solid var(--fab7-line); background: var(--fab7-panel); }
 .resume-foot > .tree-act { min-width: 140px; }

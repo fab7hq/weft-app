@@ -13,6 +13,7 @@ import { why } from '../waits';
 import { decision, fill, reportTone, reportWord, statusTone, statusWord, w } from '../words';
 import { mayResume, resume, shortId } from './Asked';
 import { Conversation } from './Conversation';
+import { teamOfSession, titleOf } from '../weave';
 import { ResumeFoot } from './Foot';
 import { Page, Step, Still, useRead } from './Page';
 import { Coming, ReadFailed } from './Wait';
@@ -143,6 +144,7 @@ export function PastSession({ machine, project, session: key, wide }: { machine:
   const r: Ended | null = held ?? found;
   const now = Date.now();
   const stops = r && mayResume(r);
+  const team = r ? null : teamOfSession((m.weaves.value[project] ?? []) as any, harness, session);
   return (
     <Page title={r?.title || shortId(session)} status={w(r?.state === 'running' ? 'state.running' : 'state.ended')} from={w('past.title')} wide={wide} plain
       aside={r ? `${harness} · ${spanOf(r.started, r.at, now, offsetOf(now))}` : harness}>
@@ -150,6 +152,7 @@ export function PastSession({ machine, project, session: key, wide }: { machine:
         <Conversation key={key} agent={key} past={project} wide={wide} />
       </div>
       {r && (stops === null ? <ResumeFoot resume={() => void resume(machine.id, project, harness, session)} /> : <div class="detail-acts"><p class="ask-hint">{stops}</p></div>)}
+      {team !== null && <div class="detail-acts team-step-foot"><p class="ask-hint">{fill('session.team_step', { team: titleOf(team) })}</p></div>}
     </Page>
   );
 }

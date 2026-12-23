@@ -226,6 +226,13 @@ export const capital = (said: string) => said.charAt(0).toUpperCase() + said.sli
 /** A team's name as the screens say it: `release-notes` is "release notes". */
 export const titleOf = (name: string) => name.replaceAll('-', ' ');
 
+/** The team one of whose steps had this session. */
+export function teamOfSession(views: View[], harness: string, session: string): string | null {
+  const had = (s: any) => s?.session?.harness === harness && s?.session?.session === session;
+  const v = views.find((v) => ((v as any).work ?? []).some((x: any) => (x.assigned ?? []).some(had)));
+  return v ? String((v as any).weave) : null;
+}
+
 /** A period as the folder writes it (`10m`, `2h`, `1d`), as the screens say it. */
 export function when(every: string): string {
   const n = every.slice(0, -1);

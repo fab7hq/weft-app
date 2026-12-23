@@ -324,6 +324,17 @@ test('work done that changed no file has nothing for an Eval: it says so, and Ev
   await expect(button(a, 'Eval')).toBeDisabled();
 });
 
+test("a step's ended session opens with its team named at its foot, and no Resume", async ({ begin }) => {
+  const view = waitingView();
+  view.items.ask_g2.steps[0] = { ...view.items.ask_g2.steps[0], pane: null, session: { harness: 'codex', session: 'c-9' } };
+  const a = await begin(base((s) => void (s.weaves.weft = [resting(view)])), NOON);
+  await team(a);
+  await button(a, 'Round · Nov 29').click();
+  await a.page.getByRole('button', { name: /^critic/ }).click();
+  await expect(a.page.locator('.team-step-foot')).toHaveText(/A step of .*: only its team carries it on\./);
+  await expect(button(a, 'Resume')).toHaveCount(0);
+});
+
 test('what the coach lists opens: each time it went wrong, and what its change does, kept from there', async ({ begin }) => {
   const a = await begin(() => coaching(sample()), at(12, 55));
   await team(a);

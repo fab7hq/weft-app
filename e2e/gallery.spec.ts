@@ -210,6 +210,14 @@ const SCREENS: Record<string, Screen> = {
     await team(at);
     await button(at, 'pricer').click();
   } },
+  'team-draft': { sample: base((s) => {
+    const v = smallGame();
+    Object.assign(v, { running: false, draft: true, making: null, folder: '.fab7/weaves/game-research', files: ['team.md', 'agents/lead.md', 'agents/researcher.md', 'agents/checker.md'].map((file) => ({ file })),
+      agents: v.agents.map((x: object) => ({ ...x, state: 'stopped', panes: [] })) });
+    s.weaves.weft = [v];
+  }), run: async (at) => {
+    await team(at);
+  } },
   'team-settings': { run: async (at) => {
     await team(at);
     await button(at, 'Settings').click();

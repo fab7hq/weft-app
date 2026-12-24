@@ -9,7 +9,7 @@ import { useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import * as m from '../machine';
 import { go, still, swap } from '../nav';
-import { refused } from '../refused';
+import { refused, saidHere } from '../refused';
 import { type Made, type Making, agentOfPane, makeVerb, makingOf, paneOfAgent, roundOf, summaryOf, teamOf, titleOf } from '../weave';
 import { fill, w } from '../words';
 import { during, isWorking } from '../waits';
@@ -100,7 +100,7 @@ function MakingActs({ machine, project, making, phone = false }: { machine: stri
   const test = async () => {
     setSaid(null);
     const why = await b.press('test', () => ask('test'));
-    if (why) setSaid(why);
+    if (why) setSaid(saidHere(why));
   };
   const btn = (go: boolean) => `team-btn${go ? ' team-btn--go' : ''}${phone ? ' team-btn--foot' : ''}`;
   // Drawn off until the team reads, and Test while its round is at work, as the cards draw them; a press then does nothing.

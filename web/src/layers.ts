@@ -16,6 +16,11 @@ export function opened(layer: Layer): () => void {
   };
 }
 
+/** Close everything open over the page. */
+export function shutAll(): void {
+  for (const l of [...layers]) l.shut();
+}
+
 /** Close what was opened last; whether there was one. */
 export function escape(): boolean {
   const top = layers.at(-1);

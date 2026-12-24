@@ -23,6 +23,7 @@ import { AppsSection, useSupported } from './Apps';
 import { EvalNever, Head } from './Never';
 import { Unsaved } from './Unsaved';
 import { Coming, NotSaved } from './Wait';
+import { NotKnown } from './Note';
 
 /** Notifications from the open machine on this device: on or off, and why not when they cannot be. */
 function usePush(): [on: boolean, said: string | null, toggle: () => Promise<void>] {
@@ -487,6 +488,7 @@ export function Settings({ login, wide, machine, section }: { login: string; wid
           <h1>{page ? title(at) : w('web.settings.title')}</h1>
           <span class="spacer" />
         </div>
+        <NotKnown />
         <div class={`settings settings--machine${at ? '' : ' set-list'}`}>
           <NotSaved />
           {at ? <Shown section={at} login={login} machine={machine} /> : <PhoneList login={login} machine={machine} />}
@@ -510,6 +512,7 @@ export function Settings({ login, wide, machine, section }: { login: string; wid
         <span class="spacer" />
         <button class="back" type="button" onClick={back}>{`‹ ${w('web.settings.back')}`}</button>
       </div>
+      <NotKnown />
       <div class="set-wrap">
         {!stops && (
           <nav class="set-nav" aria-label={w('web.settings.title')}>

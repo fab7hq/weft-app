@@ -11,7 +11,7 @@ import { signal } from '@preact/signals';
 import * as api from './api';
 import { apart } from './judges';
 import { refused } from './refused';
-import { noted } from './acting';
+import { noted, pressed } from './acting';
 import { jobs, notToldAgain, welcomed as welcomedAgain } from './jobs';
 import * as store from './store';
 import { TOLD_WITHIN, heardJobs, heardProgress, save } from './waits';
@@ -204,6 +204,7 @@ export function close(): void {
   settings.value = null;
   unsaved.value = null;
   acts.clear();
+  notKnown.value = null;
   unanswered('left');
 }
 
@@ -222,7 +223,11 @@ function unanswered(code: 'unknown' | 'left'): void {
 const ACTS = new Set(['text', 'session', 'eval', 'act', 'start', 'resolve', 'skip_add', 'weave']);
 
 /** The acts the machine has not answered, by the request each went with. */
-const acts = new Map<number, { id: string; message: Record<string, unknown>; asked: Asked }>();
+const acts = new Map<number, { id: string; message: Record<string, unknown>; asked: Asked; name: string | null }>();
+
+/** The act the connection dropped under before the machine answered, which the machine there now does not know: what
+ * its button said, kept over every page until the person puts it away, or asks it again. */
+export const notKnown = signal<{ name: string | null; message: Record<string, unknown> } | null>(null);
 
 /** The connection is back: ask what became of each act it dropped under. None is sent again. */
 function askAfter(): void {
@@ -236,7 +241,11 @@ function askAfter(): void {
     act.asked.req = now;
     acts.set(now, act);
     // A Weft that cannot say knows no more than one that never heard of it.
-    waiting.set(now, (a) => done(a.code === 'bad_request' ? { ...a, code: 'unknown_act_id' } : a));
+    waiting.set(now, (a) => {
+      const unknown = a.type === 'error' && (a.code === 'bad_request' || a.code === 'unknown_act_id');
+      if (unknown) notKnown.value = { name: act.name, message: act.message };
+      done(unknown ? { ...a, code: 'unknown_act_id' } : a);
+    });
   }
 }
 
@@ -520,7 +529,10 @@ export function request(message: Record<string, unknown>): Asked | null {
   const id = ACTS.has(type) ? crypto.randomUUID() : null;
   if (!send({ ...message, ...(id && { act_id: id }), req })) return null;
   const asked = Object.assign(new Promise<Record<string, unknown>>((done) => waiting.set(req, done)), { req });
-  if (id) acts.set(req, { id, message, asked });
+  if (id) {
+    acts.set(req, { id, message, asked, name: pressed() });
+    if (JSON.stringify(notKnown.value?.message) === JSON.stringify(message)) notKnown.value = null;
+  }
   noted(type, asked);
   return asked;
 }

@@ -87,6 +87,12 @@ export const VIEW = {
   },
 };
 
+/** An Eval of fix login that ended with nothing read. */
+export const FAILED_VIEW = {
+  ...VIEW, headline: '', items: [], lines: {},
+  failed: { reader: 'Claude Code', refused: true, lines: 10_412, said: ['Claude Code answered, but its answers did not match the files.', 'It had 10,412 lines to read.'] },
+};
+
 /** fix login's Eval with a change against a rule of the project, and one a rule
  * settled at an earlier Eval that has changed since, shown alone among the settled. */
 export const RULED = {

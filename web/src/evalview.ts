@@ -36,6 +36,8 @@ export interface Item {
   /** The changes whose lines show it. */
   windows: string[];
   reads: Read[];
+  /** The checks the change took out of a test, a line each. */
+  gone?: string[];
   /** The rule of the project it goes against, or that settled it before and has changed since. */
   rule?: Rule | null;
 }
@@ -70,6 +72,8 @@ export interface Head {
   agent: string | null;
   eval: string;
   reading: boolean;
+  /** It ended with nothing read. */
+  failed?: boolean;
   seal: string;
   may_seal: boolean;
   /** Rejected, so the work may be put back. */
@@ -100,6 +104,8 @@ export interface Payload {
   items: Item[];
   lines: Record<string, Lines>;
   progress: Progress | null;
+  /** Why it ended with nothing read, a sentence each. */
+  failed?: { said: string[] } | null;
 }
 
 /** Each kind's shape. */

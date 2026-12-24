@@ -20,6 +20,8 @@ import { type Asks, Confirm } from './Confirm';
 import { Sign } from './Icon';
 import { startMaking } from './NewTeam';
 import { usePick } from './Start';
+import { NotKnown } from './Note';
+import { saidHere } from '../refused';
 
 /** A team's view, as the machine last said it. */
 export const viewOf = (project: string, weave: string): View | undefined => m.weaves.value[project]?.find((x) => x.weave === weave);
@@ -308,7 +310,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   const doing = async (key: string, run: () => Promise<string | null>) => {
     setSaid(null);
     const why = await b.press(key, run);
-    if (why) setSaid(why);
+    if (why) setSaid(saidHere(why));
     return why;
   };
   // Coach starts the coach's round, then opens its screen; a card about the coach only opens it.
@@ -485,6 +487,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
         <button class="back" type="button" onClick={back}>{`‹ ${project}`}</button>
         <h1 class="team-title">{team?.title ?? titleOf(weave)}</h1>
       </div>
+      <NotKnown />
       <div class="team-page">
         {gone && <div class="team-top">{gone}</div>}
         {team && (
@@ -514,7 +517,7 @@ export function TeamSettings({ project, weave, wide }: { project: string; weave:
     if (!t) return;
     setSaid(null);
     const r = await m.weaveVerb(project, { verb: 'settings', name: weave, [key]: !t.settings[key] });
-    if ('why' in r) setSaid(r.why);
+    if ('why' in r) setSaid(saidHere(r.why));
     else if (r.answer.saved !== true) setSaid(String(r.answer.why ?? r.answer.refused ?? ''));
   };
   // The coach on its own says its words as `learn`, which it replaced.
@@ -558,6 +561,7 @@ export function TeamSettings({ project, weave, wide }: { project: string; weave:
         <button class="back" type="button" onClick={back}>{`‹ ${title}`}</button>
         <h1>{w('team.settings')}</h1>
       </div>
+      <NotKnown />
       {rows}
     </div>
   );

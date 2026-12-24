@@ -23,7 +23,7 @@ export function TeamWork({ machine, project, weave, item, wide }: { machine: Mac
   const { now, before, said } = work;
   const waits = team.standing === 'held' && !work.over;
   const facts: [string, ComponentChildren][] = [['team.team_label', stepsDone(work)]];
-  if (now) facts.push(['eval.eval', now.found === null ? <span class="good">{`● ${w('eval.reading')}`}</span> : <button class="ev-link" type="button" onClick={openEval(now.eval)}>{`${now.found} ›`}</button>]);
+  if (now) facts.push(['eval.eval', now.found === null ? <span class="good">{`● ${w('eval.reading')}`}</span> : <button class={now.failed ? 'ev-link bad' : 'ev-link'} type="button" onClick={openEval(now.eval)}>{`${now.found} ›`}</button>]);
   else if (work.done && opening(project, work)) facts.push(['eval.eval', <span class="good">{`● ${w('wait.opening_eval')}`}</span>]);
   else if (work.done) facts.push(['eval.eval', w(work.files === 0 ? 'eval.no_file' : 'eval.no_seal')]);
   if (now?.seal) facts.push(['eval.seal', now.seal]);
@@ -77,6 +77,6 @@ function Acts({ team, work, project, waits }: { team: Team; work: Work; project:
   // While its Eval opens or reads, the running sign, which takes no click.
   if (opening(project, work) || work.now?.found === null) return <button class="tree-act good" type="button" disabled aria-busy="true">{`● ${w('act.eval')}`}</button>;
   // One Eval for each result, and Eval reads changed files: with an Eval of this result, or no file, it has nothing to do.
-  const settled = work.now !== null || work.files === 0;
+  const settled = (work.now !== null && !work.now.failed) || work.files === 0;
   return <button class={settled ? 'tree-act' : 'tree-act tree-act--go'} type="button" disabled={settled} onClick={() => askEval(project, unitOf(work.item), null, work.title)}>{w('act.eval')}</button>;
 }

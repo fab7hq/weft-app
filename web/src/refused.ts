@@ -16,6 +16,10 @@ function problemsOf(message: unknown): string | null {
   return said.length > 0 ? said.join(' · ') : null;
 }
 
+/** A refusal as it is said where the person pressed: null for an act not known to be done, which the page says over
+ * itself, by the act's name. */
+export const saidHere = (why: string | null | undefined): string | null => (!why || why === w('refused.unknown_act_id') ? null : why);
+
 /** What a machine's answer that is not `ok` says: the problems that keep a team's files from reading, the word for its
  * code, or Not done for a code with no word. Null, or an answer lost with the connection, could not reach Weft. */
 export function refused(r: Record<string, unknown> | null | undefined): string {

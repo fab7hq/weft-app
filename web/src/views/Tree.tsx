@@ -18,6 +18,7 @@ import { useBusy } from './Busy';
 import { HeaderPills, Strips } from './Status';
 import { Dot } from './Wait';
 import { TeamsRows } from './Weave';
+import { NotKnown } from './Note';
 
 /** The search: what is typed. */
 const query = signal('');
@@ -285,6 +286,7 @@ export function TreePage({ machine }: { machine: Machine }) {
     <div class="app">
       <PhoneBar machine={machine} />
       <Strips machine={machine} />
+      <NotKnown />
       {m.welcomed.value && m.tree.value.length === 0 ? <Woven /> : <TreeList machine={machine} onAgent={(agent) => go({ name: 'agent', machine: machine.id, agent })} />}
     </div>
   );

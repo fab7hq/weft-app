@@ -87,6 +87,8 @@ test('the Eval line says what there is to check, and opens the Eval it is about'
   expect(said({ is: 'more', eval: 'e', files: 2 })).toBe('2 files changed since the last');
   expect(said({ is: 'more', eval: 'e', files: 2 }, 'e')).toBe('2 files changed since this one');
   expect(said({ is: 'stopped', at: now - 180_000, files: 3 })).toBe('stopped at 12:27 · 3 files to check');
+  expect(said({ is: 'failed', eval: 'e', at: now - 180_000, files: 3 })).toBe('failed at 12:27 · 3 files to check');
+  expect(ready({ is: 'failed', eval: 'e', at: 0, files: 3 })).toBe(true);
   expect(said(null)).toBe('not known yet');
   expect([ready({ is: 'more', eval: 'e', files: 2 }), ready({ is: 'works' }), ready(null)]).toEqual([true, false, false]);
   expect([evalOf({ is: 'more', eval: 'e', files: 2 }), evalOf({ is: 'check', files: 1 })]).toEqual(['e', null]);

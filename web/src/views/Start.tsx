@@ -1,6 +1,7 @@
 // Start an agent: from a project's +, the agent apps its machine has, the
 // first that can start picked. One that cannot says why. Start opens the new
 // agent.
+import { saidHere } from '../refused';
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { restsFor } from '../apps';
@@ -11,6 +12,7 @@ import { during, failed } from '../waits';
 import { fill, w } from '../words';
 import { useSupported } from './Apps';
 import { Sign } from './Icon';
+import { NotKnown } from './Note';
 
 /** The agent apps a project can start, the one picked, and choosing another. */
 export function usePick(project: string, first?: string): { starts: m.Start[]; pick: m.Start | undefined; rests: (harness: string) => string | null; choose: (harness: string) => void } {
@@ -46,7 +48,8 @@ export function PickApp({ machine, phone, label, of: { starts, pick, rests, choo
 
 /** The frame of a page that starts an agent: its title and a close sign, or the phone's bar; what it holds; its one button. */
 export function StartFrame({ title, from, phone, can, start, children }: { title: string; from: string; phone: boolean; can: boolean; start: () => void; children: ComponentChildren }) {
-  const said = failed.value && <p class="start-said ask-hint" role="alert">{failed.value}</p>;
+  const why = saidHere(failed.value);
+  const said = why && <p class="start-said ask-hint" role="alert">{why}</p>;
   const go = <button class="tree-act tree-act--go" type="button" disabled={!can} onClick={start}>{w('act.start')}</button>;
   if (phone) {
     return (
@@ -55,6 +58,7 @@ export function StartFrame({ title, from, phone, can, start, children }: { title
           <button class="back" type="button" onClick={back}>{`‹ ${from}`}</button>
           <h1>{title}</h1>
         </div>
+        <NotKnown />
         <div class="start">{children}{said}</div>
         <div class="tree-bar"><div class="tree-acts">{go}</div></div>
       </div>

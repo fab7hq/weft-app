@@ -1,7 +1,7 @@
 // An Eval from this device, its page, and the Seal, which is a decision of
 // its own: nothing starts before Proceed, and nothing is recorded before Seal.
 import { agent, base, button, claudeIs, evalPage, expect, field, item, test, works, type At } from './app';
-import { FOUND, RUNNING_EVAL, STILL_EVAL } from './evals';
+import { FAILED_VIEW, FOUND, RUNNING_EVAL, STILL_EVAL, VIEW, headOf, item as evalItem } from './evals';
 import { CLAUDE, CLAUDE_UNIT } from './sample';
 
 const dialog = (a: At) => a.page.getByRole('dialog', { name: 'Eval this session?' });
@@ -138,6 +138,24 @@ test('what to look at, what was not checked, what is settled; each opens to its 
   await button(a, 'The lines that show it ›').click();
   await expect(a.page.getByText('src/auth/session.ts')).toBeVisible();
   await expect(a.page.locator('.ev-line').first()).toBeVisible();
+});
+
+test('an Eval that failed says why nothing was read, and another may be started', async ({ begin }) => {
+  const line = { is: 'failed', eval: 'evl_1', at: 0, files: 3 };
+  const head = headOf({ eval: 'failed 11:39', failed: true, may_seal: false });
+  const a = await begin(claudeIs({ eval: line as never }, {}, (s) => void (s.reads.evals.evl_1 = { ...s.reads.evals.evl_1, view: FAILED_VIEW, head } as never)));
+  await evalPage(a, 'evl_1');
+  await expect(a.page.locator('.ev-detail')).toHaveText('■ FailedNothing was read.Claude Code answered, but its answers did not match the files.It had 10,412 lines to read.');
+  await expect(a.page.locator('.evline-said')).toContainText('3 files to check');
+  await expect(button(a, 'Eval')).toBeEnabled();
+});
+
+test('the checks a change took out of a test are shown, a line each', async ({ begin }) => {
+  const gone = evalItem('gone|uptime.test.js', 'look', '2 checks removed from uptime.test.js', { gone: ['expect(rows).toHaveLength(3)', 'expect(day).toBe(1)'] });
+  const a = await begin(claudeIs({ eval: { is: 'found', eval: 'evl_1', found: FOUND } }, {}, (s) => void (s.reads.evals.evl_1 = { ...s.reads.evals.evl_1, view: { ...VIEW, items: [gone] } } as never)));
+  await evalPage(a, 'evl_1');
+  if (!a.wide) await item(a, '2 checks removed from uptime.test.js').click();
+  await expect(a.page.locator('.ev-code')).toHaveText('- expect(rows).toHaveLength(3)\n- expect(day).toBe(1)');
 });
 
 test('a finding is quoted into the message to its agent, and sent by the person', async ({ begin }) => {

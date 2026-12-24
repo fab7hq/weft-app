@@ -4,6 +4,7 @@
 // filled by how much is done, when it can tell. What is
 // still coming breathes where it will be. A failure is said in amber where
 // the work was shown, until the person acts again.
+import { saidHere } from '../refused';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { here } from '../nav';
@@ -132,10 +133,12 @@ export function PreparingBar() {
 
 /** A settings page's one line: what the machine would not take. It floats over the page, so nothing under the person's finger moves. */
 export function NotSaved() {
-  return failed.value ? <p class="settings-refused ask-hint" role="alert">{failed.value}</p> : null;
+  const said = saidHere(failed.value);
+  return said ? <p class="settings-refused ask-hint" role="alert">{said}</p> : null;
 }
 
 /** The last failure, one amber line where the act was, until the person acts again. */
 export function FailedLine() {
-  return failed.value ? <p class="tree-said" role="alert">{failed.value}</p> : null;
+  const said = saidHere(failed.value);
+  return said ? <p class="tree-said" role="alert">{said}</p> : null;
 }

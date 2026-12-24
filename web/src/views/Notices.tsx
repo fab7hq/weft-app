@@ -10,6 +10,7 @@ import { back, go, here, swap, type View } from '../nav';
 import { type Notice, noticesOf } from '../notices';
 import { back as again } from '../talks';
 import { w } from '../words';
+import { NotKnown } from './Note';
 
 /** A tablet or a desktop: Notifications open under the bell. */
 const WIDE = '(min-width: 768px)';
@@ -110,6 +111,7 @@ export function NoticesPage({ machine }: { machine: Machine }) {
         <button class="back" type="button" onClick={back}>{w('web.back.tree')}</button>
         <h1 class="notices-title">{w('notice.title')}</h1>
       </div>
+      <NotKnown />
       <List machine={machine.id} wide={false} />
     </div>
   );

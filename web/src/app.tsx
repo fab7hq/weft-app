@@ -22,6 +22,7 @@ import { Wide } from './views/Wide';
 import { SignIn } from './views/SignIn';
 import { FileSheet } from './views/FileSheet';
 import { NoticesPage } from './views/Notices';
+import { NotKnown } from './views/Note';
 
 /** What the app knows about who is here and their machines. */
 type Account =
@@ -197,7 +198,7 @@ function Phone({ machine: m, view }: { machine: api.Machine; view: View }) {
   switch (view.name) {
     case 'agent': return <Agent machine={m} agent={view.agent} />;
     case 'inbox': return <InboxPage agent={view.agent} />;
-    case 'history': return <div class="app done-page"><HistoryList machine={m} project={view.project} wide={false} /><FailedLine /></div>;
+    case 'history': return <div class="app done-page"><NotKnown /><HistoryList machine={m} project={view.project} wide={false} /><FailedLine /></div>;
     default: return pageOf(view, m, false) ?? <TreePage machine={m} />;
   }
 }

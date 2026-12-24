@@ -13,6 +13,7 @@ import { Foot, Letter } from './Foot';
 import { MakingSide, MakingUnder, makingOfAgent } from './NewTeam';
 import { HeaderPills } from './Status';
 import { FailedLine } from './Wait';
+import { NotKnown } from './Note';
 
 const Talk = ({ agent, wide }: { agent: string; wide: boolean }) => (
   <div class="pane-wrap">
@@ -55,6 +56,7 @@ export function Agent({ machine, agent }: { machine: Machine; agent: string }) {
         </div>
         <Dots open={agent} />
       </div>
+      <NotKnown />
       {list && <AgentList machine={machine.id} open={agent} onClose={() => setList(false)} />}
       <Talk agent={agent} wide={false} />
       {making && <MakingUnder machine={machine.id} project={making.project} making={making.making} />}
@@ -73,6 +75,7 @@ export function InboxPage({ agent }: { agent: string }) {
         <button class="back" type="button" onClick={back}>{`‹ ${a ? paneName(a) : ''}`}</button>
         <h1>{w('inbox.title')}</h1>
       </div>
+      <NotKnown />
       <div class="mails mails--page">{s?.inbox.map((x) => <Letter key={x.id} agent={agent} s={s} mail={x} />)}</div>
       <FailedLine />
     </div>

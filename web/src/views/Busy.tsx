@@ -1,6 +1,7 @@
 // The buttons of a view that wait for Weft's answer: what each shows while it
 // waits, and why its last press failed, beside it.
 import { useEffect } from 'preact/hooks';
+import { saidHere } from '../refused';
 import { type Act, keyOf, press, read, shows, whyOf } from '../acts';
 
 export interface Busied {
@@ -24,7 +25,7 @@ export function useBusy(on: string): Busied {
     on: (key, own) => ({ 'data-act': key, ...(shows(keyOf(on, key)) ? { class: `${own} is-busy`, 'aria-busy': true, 'aria-disabled': true } : { class: own }) }),
     shows: (key) => shows(keyOf(on, key)),
     why: (key) => {
-      const why = whyOf(keyOf(on, key));
+      const why = saidHere(whyOf(keyOf(on, key)));
       return why ? <span class="busy-why" role="alert">{`✗ ${why}`}</span> : null;
     },
   };

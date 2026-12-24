@@ -9,6 +9,7 @@ import { type Read, readOf } from '../waits';
 import { fill, w } from '../words';
 import { Sign } from './Icon';
 import { Coming, FailedLine, ReadFailed } from './Wait';
+import { NotKnown } from './Note';
 
 /** A read as a view holds it: what it said, or why it failed; neither while
  * it is still coming. `again` reads it again, for Try again. */
@@ -133,6 +134,7 @@ export function Page({ title, bar, status, tone = 'faint', aside, facts, from, w
         <span class="spacer" />
         {stands}
       </div>
+      <NotKnown />
       {body}
     </div>
   );

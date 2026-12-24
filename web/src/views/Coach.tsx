@@ -14,6 +14,8 @@ import { Conversation } from './Conversation';
 import { Foot } from './Foot';
 import { Sign } from './Icon';
 import { opens, teamOn, viewOf } from './Weave';
+import { NotKnown } from './Note';
+import { saidHere } from '../refused';
 
 export function CoachScreen({ machine, project, weave, wide }: { machine: Machine; project: string; weave: string; wide: boolean }) {
   const view = viewOf(project, weave);
@@ -22,7 +24,7 @@ export function CoachScreen({ machine, project, weave, wide }: { machine: Machin
   const b = useBusy(teamOn(project, weave));
   const undo = async (commit: string) => {
     const why = await b.press(`undo ${commit}`, () => m.weaveAct(project, 'undo', commit));
-    if (why !== undefined) setSaid(why);
+    if (why !== undefined) setSaid(saidHere(why));
   };
   const agent = c?.pane != null ? agentOfPane(m.agents.value, project, c.pane) : null;
   const title = titleOf(weave);
@@ -99,6 +101,7 @@ export function CoachScreen({ machine, project, weave, wide }: { machine: Machin
         <h1 class="team-title">{w('team.coach')}</h1>
         {state}
       </div>
+      <NotKnown />
       <div class="coach">
         <p class="coach-about">{c?.about}</p>
         {pane}

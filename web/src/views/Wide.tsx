@@ -17,6 +17,7 @@ import { pageOf } from './pages';
 import { HeaderPills, Strips } from './Status';
 import { LayoutMenu, TabName, Tabs, dropped, tabTitle } from './Tabs';
 import { Mark, TreeList, Woven } from './Tree';
+import { NotKnown } from './Note';
 
 /** Whether the list is shown or hidden: kept per browser. */
 const LIST = 'weft.list';
@@ -175,6 +176,7 @@ export function Wide({ login, machine, view }: { login: string; machine: Machine
           </nav>
         )}
         <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <NotKnown />
           {agent ? <Agents machine={machine} open={agent} /> : pageOf(view, machine, true) ?? <Woven />}
           {/* One foot, for the agent in front. */}
           {inFront && <Foot key={inFront} agent={inFront} wide />}

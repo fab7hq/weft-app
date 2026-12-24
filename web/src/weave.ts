@@ -177,6 +177,8 @@ export interface ItemEval {
   found: string | null;
   /** It found nothing, and could check everything. */
   clear: boolean;
+  /** It ended with nothing read: another may be started. */
+  failed?: boolean;
   /** `rejected · broke something`, and the decision alone. */
   seal: string | null;
   decision: string | null;

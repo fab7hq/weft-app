@@ -314,6 +314,17 @@ test('work done says its result, what its Eval found and what was decided; older
   await expect(a.page.locator('.ev-title')).toBeVisible();
 });
 
+test('work whose Eval failed says so, and offers an Eval again', async ({ begin }) => {
+  const view = resting(waitingView());
+  Object.assign(view.evals.ask_f9.now, { found: 'Eval failed', failed: true, seal: null, decision: null });
+  const a = await begin(base((s) => void (s.weaves.weft = [view])), NOON);
+  await team(a);
+  await button(a, '14 earlier ›').click();
+  await button(a, 'Round · Nov 28').click();
+  await expect(a.page.locator('.facts3')).toContainText('Eval failed ›');
+  await expect(button(a, 'Eval')).toBeEnabled();
+});
+
 test('work done that changed no file has nothing for an Eval: it says so, and Eval is off', async ({ begin }) => {
   const view = waitingView();
   view.items.ask_g2.files = 0;
@@ -419,9 +430,17 @@ for (const known of [true, false]) {
     a.machine.drop();
     await expect.poll(() => a.machine.of('became'), { timeout: 15_000 }).toEqual([expect.objectContaining({ of: 'weave', act_id: a.machine.of('weave')[0].act_id })]);
     await expect(button(a, 'Run now')).not.toHaveClass(/is-busy/);
-    const said = a.page.locator('.busy-why');
-    if (known) await expect(said).toHaveCount(0);
-    else await expect(said).toHaveText('✗ Not known if it was done');
+    const note = a.page.locator('.held--note');
+    await expect(a.page.locator('.busy-why')).toHaveCount(0);
+    if (known) await expect(note).toHaveCount(0);
+    else {
+      // Over every page, until the person puts it away.
+      await expect(note).toContainText('Run now · not known if it was done');
+      await a.page.evaluate(() => history.back());
+      await expect(note).toBeVisible();
+      await note.getByRole('button', { name: 'Close' }).click();
+      await expect(note).toHaveCount(0);
+    }
     expect(verbs(a)).toHaveLength(1);
   });
 }

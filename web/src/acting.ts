@@ -13,8 +13,15 @@ type Sent = Promise<unknown> & { req: number };
 /** Requests that only read. */
 const READS = new Set(['read', 'settings']);
 
-/** The requests a press is sending, while its handlers run. */
+/** The requests a press is sending, while its handlers run, and what its button says. */
 let pressing: Sent[] | null = null;
+let named: string | null = null;
+
+/** What the button being pressed says: its words, or an icon's; null while none is. */
+export const pressed = (): string | null => (pressing ? named : null);
+
+/** A label without the sign at either end. */
+const nameOf = (button: HTMLElement) => (button.getAttribute('aria-label') ?? button.textContent ?? '').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '') || null;
 
 /** A request is sent: a press under way holds it, unless it only reads. */
 export function noted(type: string, sent: Sent): void {
@@ -38,6 +45,7 @@ export function bindActs(root: Document = document): void {
     }
     const sent: typeof pressing = [];
     pressing = sent;
+    named = nameOf(button);
     const page = pageNow();
     // What the press sends before the page next draws is its own.
     setTimeout(() => {

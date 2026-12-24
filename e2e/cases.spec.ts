@@ -62,7 +62,7 @@ const does: Record<string, (a: At, ...of: any[]) => Promise<unknown>> = {
   'not at': (a, place) => expect(heading(a, place.slice(5))).toHaveCount(0),
   works: (a, act) => expect(button(a, NAMES[act])).toHaveClass(/is-busy/),
   rests: (a, act) => expect(button(a, NAMES[act])).not.toHaveClass(/is-busy/),
-  says: (a, word) => (word ? expect(a.page.locator('.busy-why')).toContainText((words as Record<string, string>)[word]) : expect(a.page.locator('.busy-why')).toHaveCount(0)),
+  says: (a, word) => (word ? expect(a.page.locator('.busy-why, .held--note')).toContainText((words as Record<string, string>)[word]) : expect(a.page.locator('.busy-why, .held--note')).toHaveCount(0)),
   sent: async (a, ...all) => {
     await expect.poll(() => asked(a).map((v) => `${v.verb} ${v.name}`)).toEqual(all);
   },

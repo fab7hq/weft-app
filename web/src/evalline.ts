@@ -11,7 +11,8 @@ export type EvalLine =
   | { is: 'reading'; eval: string; files: number; since: number }
   | { is: 'found'; eval: string; found: string }
   | { is: 'more'; eval: string; files: number }
-  | { is: 'stopped'; at: number; files: number };
+  | { is: 'stopped'; at: number; files: number }
+  | { is: 'failed'; eval: string; at: number; files: number };
 
 const n = (key: string, count: number) => fill(count === 1 ? `${key}_one` : key, { n: String(count) });
 
@@ -19,7 +20,7 @@ const n = (key: string, count: number) => fill(count === 1 ? `${key}_one` : key,
 export const evalOf = (l: EvalLine | null): string | null => (l && 'eval' in l ? l.eval : null);
 
 /** Whether an Eval can be started. */
-export const ready = (l: EvalLine | null): boolean => l?.is === 'check' || l?.is === 'more' || l?.is === 'stopped';
+export const ready = (l: EvalLine | null): boolean => l?.is === 'check' || l?.is === 'more' || l?.is === 'stopped' || l?.is === 'failed';
 
 /** The line in words, for the session of `agent`; `on` is the Eval whose own page it stands on. */
 export function lineSaid(l: EvalLine | null, agent: string, now: number, offset: number, on?: string): string {
@@ -39,6 +40,7 @@ export function lineSaid(l: EvalLine | null, agent: string, now: number, offset:
     case 'more':
       return n(here ? 'evline.more_here' : 'evline.more', l.files);
     case 'stopped':
-      return `${fill('evline.stopped', { at: clock(l.at + offset) })} · ${n('evline.check', l.files)}`;
+    case 'failed':
+      return `${fill(`evline.${l.is}`, { at: clock(l.at + offset) })} · ${n('evline.check', l.files)}`;
   }
 }

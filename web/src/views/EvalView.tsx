@@ -27,6 +27,7 @@ import { sealing } from './Seal';
 import { undo } from './Undo';
 import { NotReadSection } from './Skip';
 import { Coming, ReadFailed, Steps, useNow } from './Wait';
+import { NotKnown, Note } from './Note';
 
 /** The item last opened on a phone, by Eval: its line stays chosen in the list. */
 const opened = signal<Record<string, string>>({});
@@ -93,6 +94,7 @@ function Detail({ item, lines, quote }: { item: Item; lines: () => void; quote: 
     <div class="ev-detail" style={tint(item.kind)}>
       <div class="ev-head">{`${MARK[item.kind]} ${item.head}`}</div>
       <div class="ev-big">{item.big}</div>
+      {item.gone && item.gone.length > 0 && <pre class="ev-code">{item.gone.map((l) => `- ${l}`).join('\n')}</pre>}
       {item.why.map((p, i) => <p key={i} class="ev-why">{p}</p>)}
       {rule && <RuleBlock label={rule.label} quote={rule.quote} />}
       {item.again ? (
@@ -116,6 +118,17 @@ function Detail({ item, lines, quote }: { item: Item; lines: () => void; quote: 
           {item.reads.map((r) => <p key={r.who} class="ev-read"><span class="faint">{`${r.who} · `}</span>{r.said}</p>)}
         </div>
       )}
+    </div>
+  );
+}
+
+/** It ended with nothing read: why, in the place of what it found. */
+function FailedEval({ said }: { said: string[] }) {
+  return (
+    <div class="ev-detail">
+      <div class="ev-head bad">{`■ ${w('eval_view.kind.failed')}`}</div>
+      <div class="ev-big">{w('eval_view.failed')}</div>
+      {said.map((l) => <p key={l} class="ev-why">{l}</p>)}
     </div>
   );
 }
@@ -194,7 +207,7 @@ export function EvalView({ machine, project, eval: id, at, wide = false }: { mac
       <b>{v?.title}<small>{head.scope}</small></b>
       <Facts rows={[
         ...(head.agent ? [['eval.agent', head.agent] as [string, string]] : []),
-        ['eval.eval', head.reading ? <span class="good">{`● ${head.eval}`}</span> : head.eval],
+        ['eval.eval', head.reading ? <span class="good">{`● ${head.eval}`}</span> : head.failed ? <span class="bad">{head.eval}</span> : head.eval],
         ['eval.seal', head.seal],
       ]} />
       {head.may_seal && <button class="small-act" type="button" onClick={() => (sealing.value = { project, eval: id, title: v?.title ?? '', scope: head.scope, agent: told?.session.harness })}>{w('act.seal')}</button>}
@@ -203,11 +216,9 @@ export function EvalView({ machine, project, eval: id, at, wide = false }: { mac
   );
   const lost = noteNotAdded.value;
   const note = lost?.eval === id && (
-    <div class="held held--note" role="alert">
-      <span class="needs">■</span>
-      <div>{lost.on ? fill('seal.note_failed', lost.on) : w('seal.note_nowhere')}<small>{fill('seal.note_why', { why: lost.why })}</small></div>
-      <Sign icon="close" class="icon-act bare" label={w('act.close')} onClick={() => (noteNotAdded.value = null)} />
-    </div>
+    <Note sign={<span class="needs">■</span>} why={fill('seal.note_why', { why: lost.why })} close={() => (noteNotAdded.value = null)}>
+      {lost.on ? fill('seal.note_failed', lost.on) : w('seal.note_nowhere')}
+    </Note>
   );
   // Its session's own line and field; where none is known, only Stop while it reads.
   const foot = agent ? <Foot key={agent} agent={agent} wide={wide} on={id} /> : running && <div class={wide ? 'detail-acts detail-acts--wide' : 'detail-acts'}><span class="spacer" /><StopEval project={project} eval={id} /></div>;
@@ -225,6 +236,7 @@ export function EvalView({ machine, project, eval: id, at, wide = false }: { mac
     let right: ComponentChildren = null;
     if (v && page.name === 'lines' && item) right = <LinesOf v={v} item={item} wide backTo={() => to(toItem(item.key), false)} />;
     else if (v && item) right = <Detail key={item.key} item={item} lines={() => to(toLines(item.key), false)} quote={quote && (() => quote(item.big))} />;
+    else if (v?.failed) right = <FailedEval said={v.failed.said} />;
     else if (v?.progress && running) right = <Running machine={machine} project={project} eval={id} progress={v.progress} wide />;
     return (
       <>
@@ -262,6 +274,8 @@ export function EvalView({ machine, project, eval: id, at, wide = false }: { mac
   } else if (v && item && page.name === 'lines') {
     bar = <button class="back ev-back ev-back--long" type="button" onClick={back}>{`‹ ${item.text}`}</button>;
     body = <LinesOf v={v} item={item} wide={false} />;
+  } else if (v?.failed && !failed) {
+    body = <FailedEval said={v.failed.said} />;
   } else if (v && !failed) {
     const open = (k: string) => {
       opened.value = { ...opened.value, [id]: k };
@@ -281,6 +295,7 @@ export function EvalView({ machine, project, eval: id, at, wide = false }: { mac
   return (
     <div class="app">
       <div class="appbar ev-bar">{bar}</div>
+      <NotKnown />
       {page.name === 'list' && top}
       {note}
       <div class="page ev-page" role="region" aria-label={w('act.eval_view')}>
@@ -334,6 +349,7 @@ export function EvalOpening({ project, unit, from, wide }: { project: string; un
   return (
     <div class="app">
       <div class="appbar ev-bar">{crumb}</div>
+      <NotKnown />
       {top}
       <div class="page ev-page" role="region" aria-label={w('act.eval_view')}><div class="ev">{run}<div class="ev-under">{list}</div></div></div>
       {foot}

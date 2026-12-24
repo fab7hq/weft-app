@@ -12,7 +12,7 @@ import { failed } from '../waits';
 import { useBusy } from './Busy';
 import { askEval } from './EvalAsk';
 import { Facts, Page, Row, Step } from './Page';
-import { openerOf, teamOn, toneClass, useTeam } from './Weave';
+import { openerOf, resumeOf, teamOn, toneClass, useTeam } from './Weave';
 
 export function TeamWork({ machine, project, weave, item, wide }: { machine: Machine; project: string; weave: string; item: string; wide: boolean }) {
   const team = useTeam(project, weave);
@@ -21,7 +21,7 @@ export function TeamWork({ machine, project, weave, item, wide }: { machine: Mac
   const openPane = openerOf(machine.id, project, wide);
   const openEval = (id: string) => () => go({ name: 'eval', machine: machine.id, project, eval: id });
   const { now, before, said } = work;
-  const waits = team.standing === 'held' && !work.over;
+  const waits = work.resumes || (team.standing === 'held' && !work.over && !work.test);
   const facts: [string, ComponentChildren][] = [['team.team_label', stepsDone(work)]];
   if (now) facts.push(['eval.eval', now.found === null ? <span class="good">{`● ${w('eval.reading')}`}</span> : <button class={now.failed ? 'ev-link bad' : 'ev-link'} type="button" onClick={openEval(now.eval)}>{`${now.found} ›`}</button>]);
   else if (work.done && opening(project, work)) facts.push(['eval.eval', <span class="good">{`● ${w('wait.opening_eval')}`}</span>]);
@@ -66,14 +66,16 @@ const opening = (project: string, work: Work) => work.now === null && byOn(proje
 /** Who said it, and when. */
 export const saidBy = (x: Said) => [x.by, x.when].filter(Boolean).join(' · ');
 
-/** What the person may do: a held team goes on first; what it made of the work may be read, until they decided on it. */
+/** What the person may do: a stopped work, or a held team, goes on first; what it made of the work may be read, until they decided on it. */
 function Acts({ team, work, project, waits }: { team: Team; work: Work; project: string; waits: boolean }) {
   const b = useBusy(teamOn(project, team.name));
+  // A stopped work resumes on its own; a held team as a whole.
+  const key = work.resumes ? resumeOf(work.item) : 'resume';
   const resume = async () => {
-    const why = await b.press('resume', () => m.weaveAct(project, 'resume', team.name));
+    const why = await b.press(key, () => m.weaveAct(project, 'resume', work.resumes ? work.item : team.name));
     if (why !== undefined) failed.value = why;
   };
-  if (waits) return <button class="tree-act tree-act--go" type="button" aria-busy={b.shows('resume') || undefined} onClick={() => void resume()}>{w('team.resume')}</button>;
+  if (waits) return <button class="tree-act tree-act--go" type="button" aria-busy={b.shows(key) || undefined} onClick={() => void resume()}>{w('team.resume')}</button>;
   // While its Eval opens or reads, the running sign, which takes no click.
   if (opening(project, work) || work.now?.found === null) return <button class="tree-act good" type="button" disabled aria-busy="true">{`● ${w('act.eval')}`}</button>;
   // One Eval for each result, and Eval reads changed files: with an Eval of this result, or no file, it has nothing to do.

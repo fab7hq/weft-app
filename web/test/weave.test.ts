@@ -107,7 +107,7 @@ describe('a team', () => {
     expect(teamRow(view)).toMatchObject({ shape: '●', said: 'working' });
   });
 
-  it('says when a ready team runs next, offers Run now while nothing is at work, and Stop only while a run is', () => {
+  it('says when a ready team runs next, offers Start while nothing is at work, and Stop only while a run is', () => {
     const view: any = { weave: 'release-notes', running: true, team: { does: 'Writes the notes', on: [{ at: '07:00', next: at(30, 13) }, { every: '1d', next: at(30, 18) }] }, items: {}, staged: [], cards: [],
       agents: [{ name: 'lead', role: 'lead', state: 'idle', panes: [] }] };
     expect(headOf(teamAt(view), NOW, 0)).toEqual({ said: '○ ready · next Today 13:00', tone: 'teal', act: 'run' });
@@ -126,15 +126,15 @@ describe('a team', () => {
     view.items = { i1: { state: 'working', steps: [] } };
     expect(headOf(teamAt(view), NOW, 0)).toEqual({ said: '● working', tone: 'teal', act: 'stop' });
     expect(headOf(teamAt({ ...view, stopping: true }), NOW, 0).act).toBe('stop');
-    // Off: Run now switches it on and starts a run.
+    // Off: Start switches it on and starts a run.
     expect(headOf(teamAt({ ...view, items: {}, running: false }), NOW, 0)).toEqual({ said: '○ stopped', tone: 'muted', act: 'run' });
     // A draft has neither.
     expect(headOf(teamAt({ ...view, items: {}, running: false, draft: true }), NOW, 0)).toEqual({ said: '○ draft', tone: 'muted', act: null });
   });
 
-  it('ends what starts a team with Run now once saved, and a draft with its first run once saved', () => {
+  it('ends what starts a team with Start once saved, and a draft with its first run once saved', () => {
     const view = (on: unknown[], draft = false): any => ({ weave: 'r', running: !draft, draft, team: { on }, items: {}, staged: [], cards: [], agents: [] });
-    expect(teamAt(view([{ at: '06:30', zone: 'Asia/Ho_Chi_Minh' }])).then).toBe('or Run now');
+    expect(teamAt(view([{ at: '06:30', zone: 'Asia/Ho_Chi_Minh' }])).then).toBe('or Start');
     expect(teamAt(view([{ at: '06:30Z' }], true)).then).toBe('first run at 06:30 once saved');
     expect(teamAt(view([{ every: '2h' }], true)).then).toBe('first run in 2 h once saved');
     expect(teamAt(view([{ watch: 'tools/board' }])).then).toBe(null);
@@ -216,7 +216,7 @@ describe('a team', () => {
     more.work[0].at_work = 4;
     expect([teamAt(more).work[0].status, teamAt(more).work[0].tone]).toEqual(['● 4 at work', 'teal']);
     more.work[1].state = 'trial';
-    expect([teamAt(more).work[1].status, teamAt(more).work[1].tone]).toEqual(['test run', 'muted']);
+    expect([teamAt(more).work[1].status, teamAt(more).work[1].tone]).toEqual(['ended', 'muted']);
   });
 
   it("says each run's stage: its steps in the order sent, side by side or one after another, then what comes next", () => {
@@ -363,7 +363,7 @@ describe('a team', () => {
     const view = { ...delivery(), running: false, staged: [] };
     view.work[2].state = 'stopped';
     const x = teamAt(view).work.find((i) => i.item === 'ask_1')!;
-    expect([x.status, x.tone]).toEqual(['stopped', 'faint']);
+    expect([x.status, x.tone]).toEqual(['□ stopped', 'muted']);
   });
 
   it('puts a failed step under its work with Resume, the lead\'s at the top, and holds the team', () => {

@@ -1,6 +1,6 @@
-// A team: its head with Change, Coach, Settings, Delete, and Run now or Stop, its
+// A team: its head with Coach, Settings, Remove, Edit, and Start or Stop, its
 // rows, its files and its work, what asks the person a leaf of its work; a draft:
-// its head with Delete and Continue, its rows and its files; its Settings; and
+// its head with Remove and Continue, its rows and its files; its Settings; and
 // TEAMS in the tree.
 // The rows are one component, on every team screen: one line each on a
 // desktop's page, two beside a pane and on a phone. Every act is the
@@ -267,6 +267,9 @@ function Stage({ stage }: { stage: Seg[][] }) {
   );
 }
 
+/** The act that resumes one stopped work: the same on its row and on its page. */
+export const resumeOf = (item: string) => `resume ${item}`;
+
 /** At a work's end: what was decided on its result, what its Eval found, and when it started. */
 function Ended({ x }: { x: Work }) {
   const parts = endedOf(x);
@@ -285,16 +288,16 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   // The staged step opened by a click on its row, with its words as the person changed them.
   const [open, setOpen] = useState<{ id: string; text: string } | null>(null);
   const [said, setSaid] = useState<string | null>(null);
-  // Run now, Continue and each Proceed wait for Weft's answer, and say why one failed beside it.
+  // Start, Continue and each Proceed wait for Weft's answer, and say why one failed beside it.
   const b = useBusy(teamOn(project, weave));
-  // What asks first, over the page: Delete, or Drop of a staged step. Its Proceed waits, and says why it failed.
+  // What asks first, over the page: Remove, or Drop of a staged step. Its Proceed waits, and says why it failed.
   const [sure, setSure] = useState<{ act: Asks; about?: Record<string, string>; proceed: () => Promise<string | null> } | null>(null);
   // The older work, folded away until the person opens it.
   const [earlier, setEarlier] = useState(false);
   const folded = team && !earlier ? earlierOf(team) : new Set<string>();
   const change = () => go({ name: 'new_team', machine: machine.id, project, weave });
   // Continue goes on with a draft in the session that made it, where the machine can; else a new one in the app its
-  // lead runs. With no app that can start, the person picks one, as Change.
+  // lead runs. With no app that can start, the person picks one, as Edit.
   const view = viewOf(project, weave);
   const draft = team?.draft === true;
   const lead = (view?.agents ?? []).find((a) => a.role === 'lead') ?? view?.agents?.[0];
@@ -323,9 +326,9 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
     return 'why' in r ? r.why : null;
   };
   const verb = (v: 'start' | 'stop') => doing(v, () => said_(v));
-  // Run now starts a run at once, a team that is off switched on first.
-  const runNow = () => void b.press('run', () => said_('run'));
-  // Deleted, a draft or a saved team: its view goes, and its page with it.
+  // Start makes a new work at once, a team that is off switched on first.
+  const start = () => void b.press('run', () => said_('run'));
+  // Removed, a draft or a saved team: its view goes, and its page with it.
   const remove = () => setSure({
     act: draft ? 'delete_draft' : 'delete_team',
     about: { team: team?.title ?? titleOf(weave), folder: String(view?.folder || `.fab7/weaves/${weave}`) },
@@ -404,19 +407,26 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   // What it waits for is in the bell and in WORK, not in its head.
   const head = team && headOf(team, Date.now());
   const standingSaid = head?.said ? <span class={`team-standing ${toneClass(head.tone)}${draft ? ' team-standing--draft' : ''}`}>{head.said}</span> : null;
-  // Stop ends the run at work, and the team stays on; with nothing at work, Run now starts one.
+  // Start makes a new work; while one goes on, Stop takes its place, and leaves it for its Resume.
   const stopRun = head?.act === 'stop'
-    ? <Sign icon="stop" label={w('team.stop')} aria-busy={b.shows('stop') || undefined} onClick={() => void verb('stop')} />
-    : head?.act === 'run' ? <><Btn label={w('team.run_now')} go wait={{ b, key: 'run' }} onClick={runNow} />{b.why('run')}</> : null;
-  // Change changes the team; Coach, there when it has a coach, opens its coach.
-  const changeBtn = <Sign icon="edit" label={w('team.change')} onClick={change} />;
+    ? <Sign icon="stop" class="icon-act team-stop" label={w('team.stop')} aria-busy={b.shows('stop') || undefined} onClick={() => void verb('stop')} />
+    : head?.act === 'run' ? <><Btn label={w('act.start')} go wait={{ b, key: 'run' }} onClick={start} />{b.why('run')}</> : null;
+  // Coach, there when it has a coach, opens its coach; Edit changes the team.
+  const editBtn = <Sign icon="edit" label={w('team.edit')} onClick={change} />;
   const coachBtn = !draft && team?.rows.some((r) => r.kind === 'coach') && <Btn label={w('team.coach')} wait={{ b, key: 'coach' }} onClick={() => void coachRound()} />;
   const settingsBtn = <Sign icon="set" label={w('team.settings')} onClick={settings} />;
-  const deleteBtn = <Sign icon="bin" label={w('team.delete')} onClick={remove} />;
+  const removeBtn = <Sign icon="bin" label={w('act.remove')} onClick={remove} />;
   // Deleted elsewhere while its page is open: the page says so.
   const gone = !view && project in m.weaves.value ? <span class="team-standing faint">{w('team.file_gone')}</span> : null;
   const confirm = sure && <Confirm act={sure.act} about={sure.about} onProceed={sure.proceed} onClose={() => setSure(null)} />;
   const continueBtn = <><Btn label={w('team.continue')} go wait={{ b, key: 'continue' }} onClick={goOn} />{b.why('continue')}</>;
+  const acts = draft ? <>{removeBtn}{continueBtn}</> : <>{coachBtn}{settingsBtn}{removeBtn}{editBtn}{stopRun}</>;
+  // A stopped work's Resume, and the Stop of a test round, which leaves the team's own work alone.
+  const workAct = (x: Work) => {
+    if (x.resumes) return <><Btn label={w('team.resume')} wait={{ b, key: resumeOf(x.item) }} onClick={() => void b.press(resumeOf(x.item), () => m.weaveAct(project, 'resume', x.item))} />{b.why(resumeOf(x.item))}</>;
+    if (!x.test || x.over) return null;
+    return <><Sign icon="stop" class="team-btn is-icon" label={w('team.stop')} aria-busy={b.shows('stop_test') || undefined} onClick={(e) => (e.stopPropagation(), void b.press('stop_test', () => said_('stop_test')))} />{b.why('stop_test')}</>;
+  };
   const body = team && (
     <>
       {said && <p class="team-said" role="alert">{said}</p>}
@@ -440,11 +450,14 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
                   {!wide && <span class={`team-wk-status ${toneClass(x.tone)}`}>{statusOf(x)}</span>}
                 </div>
                 <Stage stage={wide ? x.stage : x.phone} />
-                {!wide && <Ended x={x} />}
+                {!wide && <div class="team-wk-foot"><Ended x={x} />{workAct(x)}</div>}
                 {wide && (
                   <span class="team-wk-end">
-                    <span class={`team-wk-status ${toneClass(x.tone)}`}>{statusOf(x)}</span>
-                    <Ended x={x} />
+                    <span class="team-wk-stands">
+                      <span class={`team-wk-status ${toneClass(x.tone)}`}>{statusOf(x)}</span>
+                      <Ended x={x} />
+                    </span>
+                    {workAct(x)}
                   </span>
                 )}
               </div>,
@@ -471,9 +484,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
               <span class="team-sub">{team.does}</span>
             </div>
             {standingSaid}
-            {draft ? <>{deleteBtn}{continueBtn}</> : changeBtn}
-            {coachBtn}
-            {!draft && <>{settingsBtn}{deleteBtn}{stopRun}</>}
+            {acts}
           </div>
         )}
         {body}
@@ -495,7 +506,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
             <p class="team-sub team-sub--phone">{team.does}</p>
             <div class="team-top">
               {standingSaid ?? <span class="team-standing" />}
-              {draft ? <>{deleteBtn}{continueBtn}</> : <>{changeBtn}{coachBtn}{settingsBtn}{deleteBtn}{stopRun}</>}
+              {acts}
             </div>
           </>
         )}

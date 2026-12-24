@@ -131,8 +131,14 @@ export interface Work {
    * (`·`). `phone`: the steps done counted in one `✓ n`, once there are two. */
   stage: Seg[][];
   phone: Seg[][];
-  /** When it started, as the screens say it. */
+  /** When it started, as its page says it. */
   when: string;
+  /** When the person stopped it, or else when it started, as its row says it. */
+  at: string;
+  /** A test round of the team, not its own work. */
+  test: boolean;
+  /** The person stopped it, and may resume it. */
+  resumes: boolean;
   /** Its team waits for the person before it goes on with it. */
   held: boolean;
   /** Its team has nothing more to do on it. */
@@ -214,7 +220,7 @@ export interface Team {
   files: TeamFile[];
   /** When it runs next on its own, while it is on; null without a schedule. */
   next: number | null;
-  /** The foot line after what starts it: `or Run now` once saved, a draft's first run once saved. */
+  /** The foot line after what starts it: `or Start` once saved, a draft's first run once saved. */
   then: string | null;
   /** A run of it is at work: Stop stops that run. */
   busy: boolean;
@@ -296,19 +302,19 @@ export const unitOf = (item: string) => `item:${item}`;
 /** `2 of 5 steps done`. */
 export const stepsDone = (x: Work) => fill('team.steps_done', { n: String(x.given.filter((g) => g.done).length), of: String(x.given.length) });
 
-/** What a work's row says at its end: what the person decided on its result, what its Eval found, and when it started. */
+/** What a work's row says at its end: what the person decided on its result, what its Eval found, and its time. */
 export function endedOf(x: Work): Seg[] {
   const parts: Seg[] = [];
   if (x.now?.decision) parts.push({ text: x.now.decision, tone: 'faint' });
   if (x.now?.found) parts.push({ text: x.now.found, tone: x.now.clear ? 'faint' : 'amber' });
-  if (x.when) parts.push({ text: x.when, tone: 'faint' });
+  if (x.at) parts.push({ text: x.at, tone: 'faint' });
   return parts;
 }
 
-/** The work folded away on the team's page: what is over, but the newest three and any with something that needs the
- * person; by item. */
+/** The work folded away on the team's page: what is over, but the newest three, any that waits for its Resume, and
+ * any with something that needs the person; by item. */
 export function earlierOf(t: Team): Set<string> {
-  const over = t.work.map((x, i) => ({ x, i })).filter(({ x }) => x.over).slice(3);
+  const over = t.work.map((x, i) => ({ x, i })).filter(({ x }) => x.over && !x.resumes).slice(3);
   return new Set(over.filter(({ i }) => !t.asks.some((a) => a.under === i)).map(({ x }) => x.item));
 }
 
@@ -325,8 +331,8 @@ export function memberOf(view: View, name: string): Member | null {
   return a ? { name, app: withEffort(view, name, s(a.execution?.title)), file: `agents/${name}.md`, body: s(a.body) } : null;
 }
 
-/** One entry of a run's `assigned`, in words. */
-function givenOf(g: GivenTo, now: number, offset: number): Given {
+/** One entry of a run's `assigned`, in words; `stopped`: the person stopped the run, at `stoppedAt`. */
+function givenOf(g: GivenTo, stopped: boolean, stoppedAt: unknown, now: number, offset: number): Given {
   const [said, title] = [firstLine(g.said), firstLine(g.title)];
   const at = (v: unknown) => (num(v) === null ? null : shortTime(num(v)!, now, offset));
   const failed = list(g.failed_at).map(at).filter((x): x is string => x !== null);
@@ -348,8 +354,10 @@ function givenOf(g: GivenTo, now: number, offset: number): Given {
         return [said ?? title ?? w('team.done'), 'plain', done && (times > 1 ? fill('team.times_done_at', { n: String(times), at: done }) : fill('team.done_at', { at: done }))];
       }
       case 'stopped':
-        return [title ?? w('team.stopped'), 'muted', w('team.stopped')];
+        return [title ?? w('team.stopped'), 'plain', stopped && at(stoppedAt) ? fill('team.stopped_at', { at: at(stoppedAt)! }) : w('team.stopped')];
       case 'queued':
+        if (stopped) return [title ?? w('team.queued'), 'plain', w('unit.not_sent')];
+        // falls through
       case 'waits':
         return [after.length === 1 ? fill('team.after_agent', { agent: after[0] })
           : after.length > 1 ? fill('team.waits_for_all', { n: String(after.length) })
@@ -442,7 +450,7 @@ function stateOf(mark: Mark | null | undefined, word: () => string): TeamRow['st
 
 /** What the coach is doing now: proposing while its change waits for Save, coaching while its round runs. */
 function coachState(view: View): 'proposing' | 'coaching' | null {
-  if (list(view.cards).some((c) => c?.kind === 'proposal')) return 'proposing';
+  if (list(view.cards).some((c) => c?.kind === 'proposal' && c.read !== true)) return 'proposing';
   return view.coach?.round === true ? 'coaching' : null;
 }
 
@@ -451,7 +459,7 @@ function coachState(view: View): 'proposing' | 'coaching' | null {
 function stageOf(groups: readonly Sent[][], next: Next | null, wake: string, last: string, held = false): [Seg[][], Seg[][]] {
   const entry = (e: Sent): Seg & { done: number } => {
     const copies = num(e.copies) ?? 1;
-    const [mark, tone]: [string, Tone] = e.mark === 'working' ? ['●', 'teal'] : e.mark === 'failed' ? ['■', 'amber'] : e.mark === 'done' ? ['✓', 'muted'] : ['?', 'muted'];
+    const [mark, tone]: [string, Tone] = e.mark === 'working' ? ['●', 'teal'] : e.mark === 'failed' ? ['■', 'amber'] : e.mark === 'done' ? ['✓', 'muted'] : e.mark === 'stopped' ? [`□ ${w('team.stopped')}`, 'muted'] : ['?', 'muted'];
     const tries = num(e.try) ?? 1;
     return { text: `${s(e.agent)} ${mark}${tries > 1 ? ` ${fill('team.try_n', { n: String(tries) })}` : ''}${copies > 1 ? ` ×${copies}` : ''}`, tone, done: mark === '✓' ? copies : 0 };
   };
@@ -475,10 +483,11 @@ const RUNS = ['needs_you', 'pending', 'working'];
 
 /** The team its view says, a work of an older team named by `title`, at `now` (milliseconds); `asks`, what the agent
  * in a pane asks of the person: `asks to run git push`. */
-/** Whether anything of a running team is at work: work open or worked on, an agent of it in a turn, its test round or its coach's round. */
+/** Whether a running team itself is at work: work open or worked on, or an agent of it in a turn. Its coach and its
+ * test round work beside it. */
 export function atWork(view: View): boolean {
-  const open = Object.values(view.items ?? {}).some((i) => i?.state === 'open' || i?.state === 'working');
-  return open || view.making?.testing === true || view.coach?.round === true || list(view.agents).some((a) => a?.state === 'working');
+  const open = Object.values(view.items ?? {}).some((i) => (i?.state === 'open' || i?.state === 'working') && (view.trial === true || i.trial !== true));
+  return open || list(view.agents).some((a) => a?.state === 'working' && a.role !== 'coach');
 }
 
 export function teamOf(view: View, title: (item: string) => string | null, now: number,
@@ -492,7 +501,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
   const held = view.held === true;
   const standing: Standing = !running ? 'stopped' : view.stopping === true ? 'stopping' : leadGone ? 'waits' : held ? 'held' : atWork(view) ? 'working' : 'ready';
   const items = Object.entries(view.items ?? {});
-  const titleOfItem = (item: string) => s(view.items?.[item]?.title) || (title(item) ?? item);
+  const titleOfItem = (item: string) => view.items?.[item]?.trial === true ? w('team.test_round') : s(view.items?.[item]?.title) || (title(item) ?? item);
   const steps = items.flatMap(([, i]) => list(i.steps));
   const changed = changedFiles(view);
   const settings = { auto_eval: team.auto_eval === true, auto_coach: team.auto_coach === true };
@@ -602,12 +611,12 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     return { label, text, failed, changed: changed.has('team.md'), watch: typeof t.watch === 'string' ? t.watch : null };
   });
 
-  // After them: Run now, once saved with a schedule; a draft's first run once it is saved.
+  // After them: Start, once saved with a schedule; a draft's first run once it is saved.
   const on = list(team.on);
   const scheduled = on.find((t) => typeof t.at === 'string' || typeof t.every === 'string');
   const then = !scheduled ? null
     : view.draft === true ? (typeof scheduled.at === 'string' ? fill('team.first_run_at', { time: scheduled.at.replace(/Z+$/, '') }) : fill('team.first_run_in', { when: s(scheduled.every) === '1d' ? w('team.one_day') : when(s(scheduled.every)) }))
-    : trial ? null : w('team.or_run_now');
+    : trial ? null : w('team.or_start');
   const nexts = on.map((t) => num(t.next)).filter((n): n is number => n !== null);
   const next = running && nexts.length > 0 ? Math.min(...nexts) : null;
 
@@ -690,11 +699,11 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const n = asks.filter((a) => a.item === id && !a.read).length;
     const wake = num(x.wake);
     const [status, tone]: [string, Tone] =
-      x.state === 'trial' ? [w('team.test_run'), 'muted']
+      x.state === 'trial' ? [w('state.ended'), 'muted']
+      : x.state === 'testing' ? [`● ${w('team.testing')}`, 'teal']
       : x.state === 'done' ? [`✓ ${w('team.done')}`, 'teal']
       : x.state === 'not_done' ? [`□ ${w('team.not_done')}`, 'red']
-      // Its team stopped before it was ready: Start goes on with it.
-      : x.state === 'stopped' ? [w('team.stopped'), 'faint']
+      : x.state === 'stopped' ? [`□ ${w('team.stopped')}`, 'muted']
       : x.state === 'held' ? (n > 1 ? [fill('team.held_need_n', { n: String(n) }), 'amber'] : n === 1 ? [w('team.held_need_one'), 'amber'] : [`◌ ${w('team.held')}`, 'muted'])
       : !RUNS.includes(x.state ?? '') ? [`? ${w('session.unknown')}`, 'muted']
       : n > 0 ? [`■ ${w('team.needs_you')}`, 'amber']
@@ -708,9 +717,9 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const [stage, phone] = stageOf(list(x.stage), x.next ?? null, wakeText, last ? `${s(x.last?.agent)}: ${last}` : '', x.state === 'held' || x.next?.why === 'held');
     return {
       item: id, title: titleOfItem(id), status, tone, stage, phone,
-      when: time(i.at), held: x.state === 'held' && n > 0, over, done: x.state === 'done',
+      when: time(i.at), at: (x.state === 'stopped' && time(i.stopped_at)) || time(i.at), test: i.trial === true, resumes: i.resumes === true, held: x.state === 'held' && n > 0, over, done: x.state === 'done',
       files: typeof i.files === 'number' ? i.files : null,
-      given: list(x.assigned).map((g) => givenOf(g, now, offset)),
+      given: list(x.assigned).map((g) => givenOf(g, x.state === 'stopped', i.stopped_at, now, offset)),
       said: over && s(i.said) ? { by: leadName ?? s(agents[0]?.name), when: time(i.ready_at), text: s(i.said) } : null,
       now: evals?.now ?? null, before: list(evals?.before).map((e) => ({ ...e, when: time(e.at) })),
     };
@@ -930,7 +939,7 @@ export function nextSaid(next: number, now: number, offset: number = -new Date(n
   return dayTime(next, days === 0 ? now : next + 2 * DAY, offset);
 }
 
-/** A team's head: how it stands, and its one act on its runs. Stop while a run of it is at work, or stopping; Run now
+/** A team's head: how it stands, and its one act on its runs. Stop while a run of it is at work, or stopping; Start
  * while nothing is, on or off; neither for a draft, nor while what holds it waits. Ready, it says when it runs next on
  * its own. */
 export function headOf(t: Team, now: number, offset: number = -new Date(now).getTimezoneOffset() * 60_000): { said: string; tone: Tone; act: 'run' | 'stop' | null } {

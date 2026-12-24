@@ -8,7 +8,7 @@ import { person, signIn } from './seed';
 import { swipeLeft } from './touch';
 import * as files from './viewer-files';
 import { AGY, ASK, CLAUDE, CLAUDE_UNIT, CODEX, CHECKS, FIRST, MORE, NOW, TOOLS, WEFT, at, sample, tab, told, type Sample } from './sample';
-import { coaching, resting, smallGame, waitingView, withTeams } from './teams';
+import { coaching, resting, smallGame, stoppedView, waitingView, withTeams } from './teams';
 
 const OUT = process.env.SHEET === 'light' ? 'gallery-light' : 'gallery';
 mkdirSync(OUT, { recursive: true });
@@ -218,9 +218,16 @@ const SCREENS: Record<string, Screen> = {
   }), run: async (at) => {
     await team(at);
   } },
+  'team-stopped': { now: at(12, 41), sample: base((s) => void (s.weaves.weft = [stoppedView()])), run: async (at) => {
+    await team(at);
+  } },
+  'team-work-stopped': { now: at(12, 41), sample: base((s) => void (s.weaves.weft = [stoppedView()])), run: async (at) => {
+    await team(at);
+    await at.page.locator('.team-wk-title').filter({ hasText: 'Dec 24' }).click();
+  } },
   'team-delete': { now: at(12, 41), sample: base((s) => void (s.weaves.weft = [resting(waitingView())])), run: async (at) => {
     await team(at);
-    await button(at, 'Delete').click();
+    await button(at, 'Remove').click();
     await expect(at.page.getByRole('dialog')).toBeVisible();
   } },
   'team-settings': { run: async (at) => {

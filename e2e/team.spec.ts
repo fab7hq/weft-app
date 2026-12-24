@@ -2,7 +2,7 @@
 // coach; its settings; and making one.
 import { base, button, expect, field, open, row, team, test, type At } from './app';
 import { WEFT, at, sample, tab, told } from './sample';
-import { coaching, draftView, gameView, healingView, resting, roundView, waitingView, withTeams } from './teams';
+import { coaching, draftView, gameView, healingView, resting, roundView, stoppedView, waitingView, withTeams } from './teams';
 
 /** game research on, with nothing at work: its next run at 13:00. */
 const ready = () => {
@@ -60,11 +60,11 @@ test('a held team goes on by Resume, from its work’s page', async ({ begin }) 
   await expect.poll(() => weaveActs(a)).toEqual([{ act: 'weave.resume', id: 'game-research' }]);
 });
 
-test('Stop ends the run at work, and a refusal is said on the page; with nothing at work, Run now starts one', async ({ begin }) => {
+test('Stop ends the run at work, and a refusal is said on the page; with nothing at work, Start starts one', async ({ begin }) => {
   const a = await begin(base(), NOON);
   a.machine.onWeave = (m) => [{ type: 'error', req: m.req, code: 'busy', message: 'the folder is locked' }];
   await team(a);
-  await expect(button(a, 'Run now')).toHaveCount(0);
+  await expect(button(a, 'Start')).toHaveCount(0);
   await button(a, 'Stop').click();
   await expect.poll(() => verbs(a)).toEqual([{ verb: 'stop', name: 'game-research' }]);
   await expect(a.page.getByRole('alert')).toBeVisible();
@@ -73,22 +73,47 @@ test('Stop ends the run at work, and a refusal is said on the page; with nothing
   await expect(a.page.locator('.team-standing')).toHaveText('○ ready · next Today 13:00');
   await expect(button(a, 'Stop')).toHaveCount(0);
   a.machine.onWeave = (m) => [{ type: 'ok', req: m.req, answer: {} }];
-  await button(a, 'Run now').click();
+  await button(a, 'Start').click();
   await expect.poll(() => verbs(a).at(-1)).toEqual({ verb: 'run', name: 'game-research' });
-  // Off, it is switched on by Run now too.
+  // Off, it is switched on by Start too.
   a.machine.weaveChanged('weft', { ...ready(), running: false });
   await expect(a.page.locator('.team-standing')).toHaveText('○ stopped');
-  await button(a, 'Run now').click();
+  await button(a, 'Start').click();
   await expect.poll(() => verbs(a).length).toBe(3);
   expect(verbs(a).at(-1)).toEqual({ verb: 'run', name: 'game-research' });
 });
 
-test('Run now looks as before for half a second, then shows it waits and takes no second press; a failure says why beside it', async ({ begin }) => {
+test('a stopped work goes on by its own Resume, on its row and its page, while the test round has its own Stop', async ({ begin }) => {
+  const a = await begin(base((s) => void (s.weaves.weft = [stoppedView()])), NOON);
+  await team(a);
+  // Neither the test round nor the coach is the team's own work: it can start another.
+  await expect(a.page.locator('.team-standing')).toHaveText('○ ready · next Tomorrow 09:00');
+  const head = a.page.locator('.team-head, .team-top').getByRole('button');
+  expect(await head.evaluateAll((all) => all.map((b) => b.getAttribute('aria-label') ?? b.textContent))).toEqual(['Coach', 'Settings', 'Remove', 'Edit', 'Start']);
+  const work = (name: string) => a.page.locator('.team-wk').filter({ hasText: name });
+  await expect(work('Test round')).toContainText('● testing');
+  await expect(work('Dec 24')).toContainText('□ stopped');
+  await expect(work('Dec 24')).toContainText('Today 12:31');
+  await expect(work('Dec 23').getByRole('button')).toHaveCount(0);
+  await work('Test round').getByRole('button', { name: 'Stop' }).click();
+  await expect.poll(() => verbs(a)).toEqual([{ verb: 'stop_test', name: 'game-research' }]);
+  await work('Dec 24').getByRole('button', { name: 'Resume' }).click();
+  await expect.poll(() => weaveActs(a)).toEqual([{ act: 'weave.resume', id: 'r24' }]);
+  // Its page says when each step stopped, and what was never sent.
+  await work('Dec 24').locator('.team-wk-title').click();
+  await expect(page(a)).toContainText('Claude Code · stopped 12:31');
+  await expect(page(a)).toContainText('Codex · not sent yet');
+  await button(a, 'Resume').click();
+  await expect.poll(() => weaveActs(a)).toHaveLength(2);
+  expect(weaveActs(a)[1]).toEqual({ act: 'weave.resume', id: 'r24' });
+});
+
+test('Start looks as before for half a second, then shows it waits and takes no second press; a failure says why beside it', async ({ begin }) => {
   const a = await begin(base((s) => void (s.weaves.weft = [ready()])), NOON);
   // Weft answers when the test says.
   a.machine.onWeave = () => [];
   await team(a);
-  const run = button(a, 'Run now');
+  const run = button(a, 'Start');
   await run.click();
   await expect.poll(() => verbs(a).length).toBe(1);
   await expect(run).not.toHaveClass(/is-busy/);
@@ -111,36 +136,36 @@ test('a refusal with no word for its code says Not done', async ({ begin }) => {
   const a = await begin(base((s) => void (s.weaves.weft = [ready()])), NOON);
   a.machine.onWeave = (m) => [{ type: 'error', req: m.req, code: 'a_code_of_tomorrow', message: 'Not started: Weft did not answer' }];
   await team(a);
-  await button(a, 'Run now').click();
+  await button(a, 'Start').click();
   await expect(a.page.locator('.busy-why')).toHaveText('✗ Not done');
 });
 
-test('Delete of a saved team asks first: Cancel keeps it, Delete ends it and takes it out', async ({ begin }) => {
+test('Remove of a saved team asks first: Cancel keeps it, Remove ends it and takes it out', async ({ begin }) => {
   const a = await begin(base(), NOON);
   await team(a);
-  await button(a, 'Delete').click();
-  const sure = a.page.getByRole('dialog', { name: 'Delete game research?' });
+  await button(a, 'Remove').click();
+  const sure = a.page.getByRole('dialog', { name: 'Remove game research?' });
   await expect(sure).toContainText('It stops, and its files in .fab7/weaves/game-research and its work are taken out.');
-  await expect(sure.getByRole('button')).toHaveText(['Cancel', 'Delete']);
+  await expect(sure.getByRole('button')).toHaveText(['Cancel', 'Remove']);
   await sure.getByRole('button', { name: 'Cancel' }).click();
   await expect(sure).toHaveCount(0);
   await a.page.waitForTimeout(200);
   expect(verbs(a)).toEqual([]);
   await expect(a.page.locator('.team-rows')).toBeVisible();
-  await button(a, 'Delete').click();
-  await sure.getByRole('button', { name: 'Delete' }).click();
+  await button(a, 'Remove').click();
+  await sure.getByRole('button', { name: 'Remove' }).click();
   await expect.poll(() => verbs(a)).toEqual([{ verb: 'delete', name: 'game-research' }]);
   await expect(sure).toHaveCount(0);
   await expect(a.page.locator('.team-rows')).toHaveCount(0);
 });
 
-test('a refused Delete stays asked, and says why beside it', async ({ begin }) => {
+test('a refused Remove stays asked, and says why beside it', async ({ begin }) => {
   const a = await begin(base(), NOON);
   a.machine.onWeave = (m) => [{ type: 'error', req: m.req, code: 'not_written', message: 'game-research: Permission denied (os error 13)' }];
   await team(a);
-  await button(a, 'Delete').click();
-  const sure = a.page.getByRole('dialog', { name: 'Delete game research?' });
-  await sure.getByRole('button', { name: 'Delete' }).click();
+  await button(a, 'Remove').click();
+  const sure = a.page.getByRole('dialog', { name: 'Remove game research?' });
+  await sure.getByRole('button', { name: 'Remove' }).click();
   await expect(sure.locator('.busy-why')).toHaveText('✗ Files not written');
   await expect(a.page.locator('.team-rows')).toBeVisible();
 });
@@ -248,7 +273,6 @@ test('a draft’s page: its files open in the viewer, and Continue goes on makin
   };
   await team(a);
   await expect(a.page.locator('.team-standing')).toHaveText('○ draft');
-  await expect(button(a, 'Change')).toHaveCount(0);
   await expect(button(a, 'Edit')).toHaveCount(0);
   const files = a.page.locator('.team-files button.making-file');
   await expect(files).toHaveText(['team.md›', 'agents/lead.md›']);
@@ -260,9 +284,9 @@ test('a draft’s page: its files open in the viewer, and Continue goes on makin
   expect(fileReads(a).at(-1)).not.toHaveProperty('agent');
   await viewer.getByRole('button', { name: 'Close' }).click();
   await expect(viewer).toHaveCount(0);
-  // Delete asks first, as a draft; Cancel keeps it.
-  await button(a, 'Delete').click();
-  const sure = a.page.getByRole('dialog', { name: 'Delete the draft game research?' });
+  // Remove asks first, as a draft; Cancel keeps it.
+  await button(a, 'Remove').click();
+  const sure = a.page.getByRole('dialog', { name: 'Remove the draft game research?' });
   await expect(sure).toContainText('Its files in .fab7/weaves/game-research are taken out.');
   await sure.getByRole('button', { name: 'Cancel' }).click();
   await expect(sure).toHaveCount(0);
@@ -274,7 +298,7 @@ test('a draft’s page: its files open in the viewer, and Continue goes on makin
 test('a saved team’s page lists its files after its rows', async ({ begin }) => {
   const a = await begin(base((s) => void (s.weaves.weft = [resting({ ...gameView(), files: FILES })])), NOON);
   await team(a);
-  await expect(button(a, 'Change')).toBeVisible();
+  await expect(button(a, 'Edit')).toBeVisible();
   await expect(button(a, 'Continue')).toHaveCount(0);
   await expect(a.page.locator('.team-files button.making-file')).toHaveText(['team.md›', 'agents/lead.md›']);
 });
@@ -403,8 +427,8 @@ test('an act on one team leaves the same act on another free, and is still held 
   const a = await begin(base((s) => void (s.weaves.weft = [ready(), { ...ready(), weave: 'garden' }])), NOON);
   a.machine.onWeave = () => [];
   await team(a);
-  await button(a, 'Run now').click();
-  await expect(button(a, 'Run now')).toHaveClass(/is-busy/);
+  await button(a, 'Start').click();
+  await expect(button(a, 'Start')).toHaveClass(/is-busy/);
   // Without a reload: the page that asked is left, and come back to.
   const show = async (name: string) => {
     if (!a.wide) await a.page.evaluate(() => history.back());
@@ -412,30 +436,30 @@ test('an act on one team leaves the same act on another free, and is still held 
     await expect(a.page.locator('.team-rows')).toBeVisible();
   };
   await show('garden');
-  await expect(button(a, 'Run now')).not.toHaveAttribute('aria-busy');
-  await button(a, 'Run now').click();
+  await expect(button(a, 'Start')).not.toHaveAttribute('aria-busy');
+  await button(a, 'Start').click();
   await expect.poll(() => verbs(a).map((v) => `${v.verb} ${v.name}`)).toEqual(['run game-research', 'run garden']);
   await show('game research');
-  await expect(button(a, 'Run now')).toHaveClass(/is-busy/);
+  await expect(button(a, 'Start')).toHaveClass(/is-busy/);
 });
 
 for (const known of [true, false]) {
-  test(`the connection drops during Run now: it is asked after, never sent again, ${known ? 'and is done' : 'and says when that is not known'}`, async ({ begin }) => {
+  test(`the connection drops during Start: it is asked after, never sent again, ${known ? 'and is done' : 'and says when that is not known'}`, async ({ begin }) => {
     const a = await begin(base((s) => void (s.weaves.weft = [ready()])), NOON);
     a.machine.onWeave = () => [];
     if (known) a.machine.onBecame = () => ({ type: 'ok', answer: { run: true } });
     await team(a);
-    await button(a, 'Run now').click();
+    await button(a, 'Start').click();
     await expect.poll(() => verbs(a)).toHaveLength(1);
     a.machine.drop();
     await expect.poll(() => a.machine.of('became'), { timeout: 15_000 }).toEqual([expect.objectContaining({ of: 'weave', act_id: a.machine.of('weave')[0].act_id })]);
-    await expect(button(a, 'Run now')).not.toHaveClass(/is-busy/);
+    await expect(button(a, 'Start')).not.toHaveClass(/is-busy/);
     const note = a.page.locator('.held--note');
     await expect(a.page.locator('.busy-why')).toHaveCount(0);
     if (known) await expect(note).toHaveCount(0);
     else {
       // Over every page, until the person puts it away.
-      await expect(note).toContainText('Run now · not known if it was done');
+      await expect(note).toContainText('Start · not known if it was done');
       await a.page.evaluate(() => history.back());
       await expect(note).toBeVisible();
       await note.getByRole('button', { name: 'Close' }).click();

@@ -16,7 +16,7 @@ const rest = (weave: string) => {
   return v;
 };
 
-const NAMES: Record<string, string> = { run: 'Run now', delete: 'Delete', make: 'Start' };
+const NAMES: Record<string, string> = { run: 'Start', delete: 'Remove', make: 'Start' };
 const asked = (a: At) => a.machine.of('weave').map((m) => m.verb as Record<string, string>);
 const heading = (a: At, name: string) => a.page.locator('.team-head h2, .team-title').filter({ hasText: name });
 

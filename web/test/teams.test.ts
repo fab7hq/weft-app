@@ -19,13 +19,13 @@ function reads(view: View) {
     asks: t.asks.map((a) => [a.id, a.title, a.about, a.when, a.read, a.agent, a.under]),
     rows: t.rows.map((r) => [r.name, r.app, r.state?.said ?? null, r.lane, r.pane, r.missing]),
     edges: t.edges.map((e) => [e.from, e.to, e.back]),
-    work: t.work.map((x) => [x.item, x.title, x.status, x.stage.map((g) => g.map((p) => p.text).join(' · ')).join(' › '), x.when, x.over, x.done, x.files]),
+    work: t.work.map((x) => [x.item, x.title, x.status, x.stage.map((g) => g.map((p) => p.text).join(' · ')).join(' › '), x.when, x.at, x.over, x.done, x.files, x.resumes, x.test, x.given.map((g) => [g.agent, g.text, g.asides])]),
   };
 }
 
 describe('the sample teams', () => {
   const files = readdirSync(DIR);
-  it('are all here', () => expect(files.length).toBeGreaterThanOrEqual(5));
+  it('are all here', () => expect(files.length).toBeGreaterThanOrEqual(6));
   it.each(files)('%s reads as the desktop reads it', (file) => {
     const sample = JSON.parse(readFileSync(`${DIR}/${file}`, 'utf8'));
     expect(reads(sample.view)).toEqual(sample.reads);

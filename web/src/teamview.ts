@@ -9,7 +9,7 @@ export type Stands = 'working' | 'idle' | 'reported' | 'waits_for_you' | 'stoppe
 export type RowKind = 'lead' | 'step' | 'coach';
 export type Mark = 'working' | 'reported' | 'not_asked' | 'idle' | 'needs_you';
 export type CardKind = 'not_sent' | 'unconfirmed' | 'unproven' | 'not_the_ask' | 'failed' | 'exited' | 'stalled' | 'not_started' | 'asks_you' | 'lead_gone' | 'watch_failed' | 'proposal' | 'coach_failed' | 'coach_off';
-export type RunState = 'trial' | 'done' | 'not_done' | 'stopped' | 'held' | 'needs_you' | 'pending' | 'working';
+export type RunState = 'trial' | 'testing' | 'done' | 'not_done' | 'stopped' | 'held' | 'needs_you' | 'pending' | 'working';
 export type GivenState = 'working' | 'failed' | 'stopped' | 'done' | 'queued' | 'waits';
 export type MakingKind = 'new' | 'change';
 export type FileState = 'new' | 'changed' | 'gone' | 'same';
@@ -112,6 +112,8 @@ export interface Item {
   ready_at?: number | null;
   /** How many files it changed, once counted. */
   files?: number | null;
+  /** It is a test round's. */
+  trial?: boolean | null;
   /** The person stopped it, and may resume it. */
   resumes?: boolean | null;
   /** When they did. */

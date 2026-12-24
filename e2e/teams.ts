@@ -237,6 +237,37 @@ export function waitingView(): Record<string, any> {
   return v;
 }
 
+/** game research at rest: today's round stopped by the person, its test round and its coach at work beside it. */
+export function stoppedView(): Record<string, any> {
+  const done = (agent: string) => ({ agent, mark: 'done', copies: 1 });
+  const row = (kind: string, agent: string, app: string, mark = 'idle') => ({ kind, agent, app, mark, pane: null, lane: 0, for_each: null, back: null, changed: false, missing: false, after: [], at_work: 0, items: [], queued: [] });
+  const agents = [['lead', 'lead', 'Claude Code'], ['scout', null, 'Codex'], ['designer', null, 'Claude Code'], ['coach', 'coach', 'Claude Code']] as const;
+  const work = (item: string, state: string, more: Record<string, unknown>) => ({ item, state, over: true, at_work: 0, needs: 0, next: null, wake: null, last: null, assigned: [], ...more });
+  return {
+    weave: 'game-research', running: true, trial: false, folder: '.fab7/weaves/game-research', problems: [], files: [],
+    team: { name: 'game-research', does: 'Looks at what rival games ship each day and proposes features for ours', you_decide: 'within_limits', limits: { silent_after: '10m' }, auto_eval: false, auto_coach: true,
+      on: [{ at: '09:00', next: at(9, 0, -1) }], steps: [{ agent: 'scout', after: [] }, { agent: 'designer', after: ['scout'] }] },
+    agents: agents.map(([name, role, title]) => ({ name, role, state: role === 'coach' ? 'working' : 'idle', panes: [], execution: { harness: 'claude', title, effort: role === 'coach' ? 'high' : null } })),
+    items: {
+      r23: { title: 'Round · Dec 23', state: 'done', said: 'Proposes one feature.', at: at(9, 0, 1), ready_at: at(10, 0, 1), steps: [] },
+      r24: { title: 'Round · Dec 24', state: 'stopped', said: null, at: at(9, 0), ready_at: null, resumes: true, stopped_at: at(12, 31), steps: [] },
+      t1: { title: 'Look around.', trial: true, state: 'working', said: null, at: at(12, 41), ready_at: null, steps: [] },
+    },
+    staged: [], cards: [], wakes: [], making: null, went_wrong: [],
+    coach: { pane: null, round: true, at: at(10, 0, 7), reads_from: at(10, 0, 7), issues: [], changes: [{ commit: 'c1', line: 'scout names its sources', at: at(10, 0, 7), undone: false, before: {}, after: {} }] },
+    rows: { rows: [row('lead', 'lead', 'Claude Code'), row('step', 'scout', 'Codex'), row('step', 'designer', 'Claude Code'), row('coach', 'coach', 'Claude Code', 'working')], edges: [{ from: 1, to: 2, back: false }], lanes: 1, panes: [] },
+    work: [
+      work('t1', 'testing', { over: false, at_work: 1, stage: [[done('scout')], [{ agent: 'designer', mark: 'working', copies: 1 }]] }),
+      work('r24', 'stopped', { stage: [[done('scout')], [{ agent: 'designer', mark: 'stopped', copies: 1 }]], assigned: [
+        step('scout', 'Codex', 'Listed what 6 rivals shipped since yesterday', at(9, 14)),
+        { agent: 'designer', app: 'Claude Code', state: 'stopped', title: 'Propose features from what scout found', try: 1, session: { harness: 'claude', session: 's_designer' } },
+        { agent: 'critic', app: 'Codex', state: 'queued', title: 'Check each proposal against its source', after: ['designer'] },
+      ] }),
+      work('r23', 'done', { stage: [[done('scout')], [done('designer')]] }),
+    ],
+  };
+}
+
 /** The sample with these teams in weft, and a pane for each agent of theirs that runs. */
 export function withTeams(s: Sample, views: Record<string, any>[]): Sample {
   s.weaves = { weft: views };

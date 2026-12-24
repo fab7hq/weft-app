@@ -43,6 +43,8 @@ export interface TeamView {
   rows?: Rows | null;
   /** Its runs, newest first. */
   work?: Run[] | null;
+  /** The test round that runs beside it, as a team of its own. */
+  test?: TeamView | null;
   /** Since its coach's last round, the largest group first. */
   went_wrong?: Wrong[] | null;
 }
@@ -110,6 +112,10 @@ export interface Item {
   ready_at?: number | null;
   /** How many files it changed, once counted. */
   files?: number | null;
+  /** The person stopped it, and may resume it. */
+  resumes?: boolean | null;
+  /** When they did. */
+  stopped_at?: number | null;
 }
 
 export interface Step {

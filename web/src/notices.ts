@@ -51,7 +51,6 @@ export function noticesOf(
   }
   for (const [project, views] of Object.entries(weaves)) {
     for (const view of views) {
-      if (view.trial === true) continue;
       const t = teamOf(view, () => null, now, offset);
       for (const n of t.asks) {
         if (n.type === 'asks_you' || n.read) continue;

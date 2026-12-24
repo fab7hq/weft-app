@@ -45,7 +45,7 @@ function weaves(): Record<string, Record<string, any>[]> {
           { id: 'd/c-8', kind: 'proposal', diff: '+x', at: at(30, 11, 50) },
         ],
       },
-      { weave: 'trying', trial: true, running: true, team: {}, agents: [], rows: { rows: [], edges: [], lanes: 1 }, staged: [{ id: 't/st', agent: 'x', text: 'x', at: at(30, 11) }], cards: [] },
+      { weave: 'trying', running: false, team: {}, agents: [], rows: { rows: [], edges: [], lanes: 1 }, staged: [], cards: [], test: { weave: 'trying', trial: true, running: true, staged: [{ id: 't/st', agent: 'x', text: 'x', at: at(30, 11) }] } },
     ],
   };
 }

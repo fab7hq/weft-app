@@ -462,7 +462,9 @@ describe('a team', () => {
   it('says in the tree that a team never saved is a draft, and that a test round runs it', () => {
     const making = { pane: 4, kind: 'new', files: { 'team.md': 'new' }, ready: false, testing: false };
     expect(teamRow({ weave: 'fresh', running: false, draft: true, making })).toEqual({ shape: '○', tone: 'muted', said: 'draft', saidTone: 'muted' });
-    expect(teamRow({ ...delivery(), draft: true, trial: true, making: { ...making, testing: true } })).toEqual({ shape: '●', tone: 'teal', said: 'testing', saidTone: 'muted' });
+    expect(teamRow({ ...delivery(), running: false, draft: true, test: { ...delivery(), trial: true }, making: { ...making, testing: true } })).toEqual({ shape: '●', tone: 'teal', said: 'testing', saidTone: 'muted' });
+    // A team at work goes on beside its test round.
+    expect(teamRow({ ...delivery(), staged: [], cards: [], test: { ...delivery(), trial: true } }).said).toBe('working');
   });
 
   it('takes a team the machine says is gone out of its project, and puts a view said again in its place', () => {
@@ -743,6 +745,13 @@ describe('making or changing a team', () => {
     const made = [{ project: 'studio', pane: 8, kind: 'change' as const, name: 'delivery' }];
     expect(makingOf([delivery()], made, 'studio', 8)).toEqual({ pane: 8, kind: 'change', view: null, name: 'delivery', files: [], ready: false, testing: false });
     expect(makingOf([delivery()], made, 'other', 8)).toBeNull();
+  });
+
+  it('shows beside its pane the test round, with a lead and agents of its own, and the files of the team', () => {
+    const making = { pane: 5, kind: 'change', files: { 'team.md': 'changed' }, ready: true, testing: true };
+    const round = { ...delivery(), trial: true, making };
+    const shown = makingOf([{ ...delivery(), making, test: round }], [], 'weft', 5)!;
+    expect([shown.view, shown.testing, shown.files.map((f) => f.file)]).toEqual([round, true, ['team.md']]);
   });
 
   it("says on the phone's one line what a change changed, else what starts the team and every agent", () => {

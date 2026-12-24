@@ -903,7 +903,8 @@ export function withWeave(views: View[], view: View): View[] {
 /** The tree's row of a team: its shape, and what it says at its end. A draft says so, and a test round; a team ready
  * with a schedule, its next run's time, and one with none nothing. */
 export function teamRow(view: View, lost = false, now: number = Date.now(), offset: number = -new Date(now).getTimezoneOffset() * 60_000): { shape: string; tone: Tone; said: string; saidTone: Tone } {
-  if (view.trial === true) return { shape: '●', tone: 'teal', said: w('team.testing'), saidTone: 'muted' };
+  // Not on yet, its test round running.
+  if (view.test && view.running !== true) return { shape: '●', tone: 'teal', said: w('team.testing'), saidTone: 'muted' };
   if (view.draft === true) return { shape: '○', tone: 'muted', said: w('team.draft'), saidTone: 'muted' };
   const t = teamOf(view, () => null, now, offset);
   // Nothing is known of a running team while its machine is away.
@@ -1017,7 +1018,8 @@ export function makingOf(views: View[], made: Made[], project: string, pane: num
     return { file, word: word ? w(word) : '', tone, path };
   });
   const name = view ? s(view.weave) : (mine?.name ?? null);
-  return { pane, kind, view, name, files, ready: m.ready === true, testing: m.testing === true };
+  // Its test round has a lead and agents of its own.
+  return { pane, kind, view: view?.test ?? view, name, files, ready: m.ready === true, testing: m.testing === true };
 }
 
 /** The phone's one line of the team: what changed, when a change changed something; else what starts it and every

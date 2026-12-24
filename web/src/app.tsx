@@ -1,6 +1,6 @@
 import { effect, signal, untracked } from '@preact/signals';
 import * as api from './api';
-import { type View, go, here, reset, under } from './nav';
+import { type View, back, go, here, reset, under } from './nav';
 import { fill, w } from './words';
 import * as machine from './machine';
 import * as store from './store';
@@ -23,6 +23,20 @@ import { SignIn } from './views/SignIn';
 import { FileSheet } from './views/FileSheet';
 import { NoticesPage } from './views/Notices';
 import { NotKnown } from './views/Note';
+
+/** The Eval's reader being watched. */
+let watched: string | null = null;
+/** One that is done closes: back to the page it was opened from. */
+effect(() => {
+  const top = here();
+  const agent = top?.name === 'agent' ? top.agent : null;
+  const runs = machine.judges.value.some((j) => j.agent === agent);
+  if (runs) watched = agent;
+  // While the machine is not heard, none of its agents are known to be gone.
+  if (runs || !agent || agent !== watched || !machine.welcomed.value) return;
+  watched = null;
+  untracked(back);
+});
 
 /** What the app knows about who is here and their machines. */
 type Account =

@@ -131,6 +131,20 @@ test('an Eval that reads is watched on its page and stopped only after a yes', a
   expect(a.machine.of('resolve')).toHaveLength(0);
 });
 
+test('a reader being watched goes back to its Eval’s page when it is done', async ({ begin }) => {
+  const a = await begin(claudeIs({ eval: { is: 'reading', eval: 'evl_run', since: 0, files: 3 } as never }, {}, (s) => void (s.reads.evals.evl_run = RUNNING_EVAL)));
+  await agent(a);
+  await a.page.locator('.evline-said').click();
+  const own = a.machine.agents;
+  a.machine.agents = [...own, { ...own[0], agent: '99', judge: 'evl_run' }];
+  a.machine.send({ type: 'agents', agents: a.machine.agents });
+  await a.page.locator('.ev-watch').click();
+  await expect(a.page.locator('.ev-watch')).toHaveCount(0);
+  a.machine.agents = own;
+  a.machine.send({ type: 'agents', agents: a.machine.agents });
+  await expect(a.page.getByText('The rest appear here when the first read is in.')).toBeVisible();
+});
+
 test('what to look at, what was not checked, what is settled; each opens to its lines', async ({ begin }) => {
   const a = await begin(claudeIs({ eval: { is: 'found', eval: 'evl_1', found: FOUND } }));
   await evalPage(a, 'evl_1');

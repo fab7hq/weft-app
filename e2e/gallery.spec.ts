@@ -3,12 +3,12 @@
 import { mkdirSync } from 'node:fs';
 import { type At, agent, base, button, claudeIs, codex, codexIs, evalPage, expect, field, inbox, item, needs, open, permission, row, team, test, works } from './app';
 import { project, sessionOf, step } from './fake-machine';
-import { FOUND, headOf } from './evals';
+import { FAILED_VIEW, FOUND, REMOVED_VIEW, headOf } from './evals';
 import { person, signIn } from './seed';
 import { swipeLeft } from './touch';
 import * as files from './viewer-files';
 import { AGY, ASK, CLAUDE, CLAUDE_UNIT, CODEX, CHECKS, FIRST, MORE, NOW, TOOLS, WEFT, at, sample, tab, told, type Sample } from './sample';
-import { coaching, resting, smallGame, stoppedView, waitingView, withTeams } from './teams';
+import { coaching, readyView, resting, smallGame, stoppedView, waitingView, withTeams } from './teams';
 
 const OUT = process.env.SHEET === 'light' ? 'gallery-light' : 'gallery';
 mkdirSync(OUT, { recursive: true });
@@ -153,6 +153,27 @@ const SCREENS: Record<string, Screen> = {
     at.machine.send({ type: 'progress', project: 'weft', job: { id: 'job_r', kind: 'readers', on: { work: CLAUDE_UNIT, eval: 'evl_run' }, age_ms: 271_000, steps: [
       { key: 'step.a', state: 'done', ms: 6_000 }, { key: 'step.b', state: 'now', ms: 265_000, done: 3, total: 7, unit: 'reads' }, { key: 'step.c', state: 'next' }, { key: 'step.d', state: 'next' },
     ] } });
+  } },
+  'eval-opening': { run: async (at) => {
+    at.machine.onEval = () => [];
+    await agent(at);
+    await at.page.locator('.evline .send-key').click();
+    await at.page.getByRole('dialog').getByRole('button', { name: 'Proceed' }).click();
+    await expect(at.page.locator('.ev-ring-label')).toHaveText('opening');
+  } },
+  'eval-checks-removed': { sample: claudeIs({ eval: { is: 'found', eval: 'evl_1', found: FOUND } }, {}, (s) => void (s.reads.evals.evl_1 = { ...s.reads.evals.evl_1, view: REMOVED_VIEW } as never)), run: async (at) => {
+    await evalPage(at, 'evl_1');
+    if (!at.wide) await item(at, '2 checks removed from uptime.test.js').click();
+  } },
+  'eval-failed': { sample: claudeIs({ eval: { is: 'failed', eval: 'evl_1', at: at(11, 39), files: 3 } as never }, {}, (s) => void (s.reads.evals.evl_1 = { ...s.reads.evals.evl_1, view: FAILED_VIEW, head: headOf({ eval: 'failed 11:39', failed: true, may_seal: false }) } as never)), run: (at) => evalPage(at, 'evl_1') },
+  'team-ready': { now: at(12, 41), sample: base((s) => void (s.weaves.weft = [readyView()])), run: (at) => team(at) },
+  'act-not-known': { now: at(12, 41), sample: base((s) => void (s.weaves.weft = [readyView()])), run: async (at) => {
+    at.machine.onWeave = () => [];
+    await team(at);
+    await button(at, 'Start').click();
+    await expect.poll(() => at.machine.of('weave')).toHaveLength(1);
+    at.machine.drop();
+    await expect(at.page.locator('.held--note')).toContainText('not known', { timeout: 15_000 });
   } },
   'eval-stopped': { sample: claudeIs({ eval: { is: 'stopped', at: at(11, 27), files: 3 } }), run: agent },
   'eval-done': { sample: claudeIs({ eval: { is: 'found', eval: 'evl_1', found: FOUND } }), run: agent },

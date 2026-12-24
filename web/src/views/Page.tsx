@@ -57,13 +57,13 @@ export function Facts({ rows }: { rows: [string, ComponentChildren][] }) {
 }
 
 /** One of a page's numbered rows: its small label, its words, what is said under them, and where it leads. */
-export function Step({ n, kind, tone = '', text, asides = [], go, children }: { n: number; kind: string; tone?: string; text: string; asides?: string[]; go?: (() => void) | null; children?: ComponentChildren }) {
+export function Step({ n, kind, tone = '', text, shown, asides = [], go, children }: { n: number; kind: string; tone?: string; text: string; /** Its text as it is drawn, when an agent wrote it. */ shown?: ComponentChildren; asides?: string[]; go?: (() => void) | null; children?: ComponentChildren }) {
   const body = (
     <>
       <span class="step-n">{n}</span>
       <span class="step-body">
         <span class="step-kind">{kind}</span>
-        <span class={`step-text ${tone}`}>{text}</span>
+        <span class={`step-text ${tone}`}>{shown ?? text}</span>
         {asides.map((a) => <span key={a} class="step-aside">{a}</span>)}
       </span>
     </>

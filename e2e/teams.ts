@@ -213,7 +213,7 @@ const step = (agent: string, app: string, said: string, reported_at: number, mor
 export function waitingView(): Record<string, any> {
   const v = heldView();
   v.work[1].stage[1][3] = { agent: 'listener', mark: 'working', copies: 1, try: 2 };
-  v.work[1].assigned = ASSIGNED;
+  v.work[1].assigned = ASSIGNED.map((x) => ({ ...x }));
   const done = (agent: string, copies = 1) => ({ agent, mark: 'done', copies });
   const round = [[done('scout')], [done('analyst', 3), done('pricer'), done('listener')], [done('designer')], [done('critic')]];
   const over = (item: string, state: string, more: Record<string, unknown>) => ({ item, state, over: true, at_work: 0, needs: 0, next: null, wake: null, last: null, ...more });
@@ -299,6 +299,17 @@ function shift(x: any): void {
 export function resting(v: Record<string, any>): Record<string, any> {
   for (const r of v.rows.rows) r.pane = null;
   for (const a of v.agents) a.panes = [];
+  return v;
+}
+
+/** game research on, with nothing at work: its next run at 13:00. */
+export function readyView(): Record<string, any> {
+  const v = resting(gameView());
+  v.items = {};
+  v.work = [];
+  for (const x of v.agents) x.state = 'idle';
+  for (const r of v.rows.rows) (r.mark = 'idle'), (r.at_work = 0), (r.items = []), (r.queued = []);
+  v.team.on = [{ every: '1d', say: 'Do the day’s round.', next: at(13, 0) }];
   return v;
 }
 

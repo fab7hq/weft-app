@@ -2,18 +2,7 @@
 // coach; its settings; and making one.
 import { base, button, expect, field, open, row, team, test, type At } from './app';
 import { WEFT, at, sample, tab, told } from './sample';
-import { coaching, draftView, gameView, healingView, resting, roundView, stoppedView, waitingView, withTeams } from './teams';
-
-/** game research on, with nothing at work: its next run at 13:00. */
-const ready = () => {
-  const v = resting(gameView());
-  v.items = {};
-  v.work = [];
-  for (const x of v.agents) x.state = 'idle';
-  for (const r of v.rows.rows) (r.mark = r.mark === 'working' ? 'idle' : r.mark), (r.at_work = 0), (r.items = []);
-  v.team.on = [{ every: '1d', say: 'Do the day’s round.', next: at(13, 0) }];
-  return v;
-};
+import { coaching, draftView, gameView, healingView, readyView as ready, resting, roundView, stoppedView, waitingView, withTeams } from './teams';
 
 const NOON = at(12, 41);
 const weaveActs = (a: At) => a.machine.of('act').filter((m) => String(m.act).startsWith('weave.')).map(({ act, id, text }) => ({ act, id, ...(text !== undefined && { text }) }));
@@ -357,6 +346,17 @@ test('work done that changed no file has nothing for an Eval: it says so, and Ev
   await button(a, 'Round · Nov 29').click();
   await expect(a.page.locator('.facts3')).toContainText('no file changed');
   await expect(button(a, 'Eval')).toBeDisabled();
+});
+
+test('what a team answered is drawn from its markdown, in its result and in its step', async ({ begin }) => {
+  const v = stoppedView();
+  v.items.r23.said = '**One feature.** A shared streak.';
+  v.work[2].assigned = [{ agent: 'designer', app: 'Claude Code', state: 'done', said: '**One feature.** A shared streak.', reported_at: at(10, 0, 1), try: 1 }];
+  const a = await begin(base((s) => void (s.weaves.weft = [v])), NOON);
+  await team(a);
+  await a.page.locator('.team-wk-title').filter({ hasText: 'Dec 23' }).click();
+  await expect(a.page.locator('.step-text')).toHaveText(['One feature. A shared streak.', 'One feature. A shared streak.']);
+  await expect(a.page.locator('.step-text strong')).toHaveText(['One feature.', 'One feature.']);
 });
 
 test('the list hides beside a team’s page too', async ({ begin }) => {

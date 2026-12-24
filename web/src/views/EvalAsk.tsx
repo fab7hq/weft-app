@@ -3,6 +3,7 @@
 // and nothing else does.
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
+import { byOn } from '../jobs';
 import { useLayer } from '../layers';
 import { type Picked, type Reader, type Reviewed, openMessage, readerOf, rowsOf, scopeOf } from '../evalask';
 import * as m from '../machine';
@@ -28,6 +29,14 @@ interface Asked {
 }
 
 const asked = signal<Asked | null>(null);
+/** Whose Eval was asked for here and is not answered yet: the machine may say its job only later. */
+const proceeding = signal<readonly string[]>([]);
+const unitKey = (project: string, unit: string) => `${project}\n${unit}`;
+
+/** An Eval of this unit is being opened, here or anywhere: its button takes no press. */
+export const evalOpens = (project: string, unit: string): boolean =>
+  proceeding.value.includes(unitKey(project, unit)) || byOn(project, { work: unit }, ['eval_open']) !== null;
+
 /** How each agent app stands, as the machine last said: one that is not ready cannot read. */
 const standing = signal<Supported[]>([]);
 const change = (to: Partial<Asked>) => asked.value && (asked.value = { ...asked.value, ...to });
@@ -105,8 +114,13 @@ export function EvalAsk({ wide }: { wide: boolean }) {
     // Its page opens at once, its steps under way, until it has an id.
     const machine = m.current.value?.id ?? '';
     const opening: View = { name: 'eval_opening', machine, project: a.project, unit: a.unit, from: a.from };
-    if (asks) go(opening);
+    const key = unitKey(a.project, a.unit);
+    if (asks) {
+      proceeding.value = [...proceeding.value, key];
+      go(opening);
+    }
     const said = await asks;
+    proceeding.value = proceeding.value.filter((k) => k !== key);
     const answer = m.answered(said);
     const eval_ = 'answer' in answer ? answer.answer.eval : undefined;
     if (typeof eval_ === 'string') return put(opening, { name: 'eval', machine, project: a.project, eval: eval_ });

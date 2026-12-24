@@ -30,6 +30,7 @@
 /* An item. */
 .ev-detail { display: flex; flex-direction: column; gap: 14px; padding: 28px 16px; }
 .ev-head { color: var(--c); font-weight: 600; }
+.ev-head.bad { color: var(--fab7-danger); }
 .ev-big { font-size: 20px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
 .ev-why { margin: 0; color: var(--fab7-muted); overflow-wrap: anywhere; }
 .ev-said { font-style: italic; }
@@ -44,6 +45,7 @@
 .ev-lines { gap: 12px; padding: 24px 16px; }
 .ev-window { display: flex; flex-direction: column; gap: 12px; }
 .ev-code { margin: 0; padding: 12px; background: var(--fab7-void); border-radius: var(--weft-radius-control); font: 14px/22px var(--font-mono); white-space: pre; color: var(--fab7-muted); overflow-x: auto; }
+.ev-gone { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ev-code b { color: var(--fab7-text); font-weight: 600; }
 .ev-n { display: inline-block; width: 28px; color: var(--fab7-faint); }
 .ev-quoted { margin: 0; }

@@ -5,7 +5,6 @@ import { signal } from '@preact/signals';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { clockHere } from '../bar';
 import { evalOf, lineSaid, ready } from '../evalline';
-import { byOn } from '../jobs';
 import { useLayer } from '../layers';
 import * as m from '../machine';
 import { adding, mentionAt, put } from '../mention';
@@ -18,7 +17,7 @@ import { titleOf } from '../weave';
 import { paneName } from './Agents';
 import { fill, w } from '../words';
 import { act } from './Asked';
-import { askEval } from './EvalAsk';
+import { askEval, evalOpens } from './EvalAsk';
 import { Confirm } from './Confirm';
 import { Icon, Running, Sign } from './Icon';
 import { makingOfAgent } from './NewTeam';
@@ -82,7 +81,7 @@ export function EvalLineRow({ agent, s, wide, on }: { agent: string; s: AgentSes
   const of = m.agents.value.find((a) => a.agent === agent);
   const project = of?.project ?? '';
   // Asked for, here or anywhere, until it reads.
-  const starts = s.unit !== null && byOn(project, { work: s.unit }, ['eval_open']) !== null;
+  const starts = s.unit !== null && evalOpens(project, s.unit);
   const said = <><b>{w('evline.eval')}</b><span>{starts ? w('wait.opening_eval') : lineSaid(line, s.harness, now, -new Date(now).getTimezoneOffset() * 60_000, on)}</span></>;
   const eval_ = evalOf(line);
   const opens = !starts && eval_ !== null && eval_ !== on;

@@ -94,7 +94,7 @@ function Detail({ item, lines, quote }: { item: Item; lines: () => void; quote: 
     <div class="ev-detail" style={tint(item.kind)}>
       <div class="ev-head">{`${MARK[item.kind]} ${item.head}`}</div>
       <div class="ev-big">{item.big}</div>
-      {item.gone && item.gone.length > 0 && <pre class="ev-code">{item.gone.map((l) => `- ${l}`).join('\n')}</pre>}
+      {item.gone && item.gone.length > 0 && <pre class="ev-code ev-gone">{item.gone.map((l) => `- ${l}`).join('\n')}</pre>}
       {item.why.map((p, i) => <p key={i} class="ev-why">{p}</p>)}
       {rule && <RuleBlock label={rule.label} quote={rule.quote} />}
       {item.again ? (

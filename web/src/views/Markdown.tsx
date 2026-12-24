@@ -67,6 +67,13 @@ function Blocks({ blocks, rich }: { blocks: Block[]; rich?: Rich }) {
   );
 }
 
+/** One line an agent wrote, its bold, italic and code drawn, with no link; a line that is a block of another kind, as written. */
+export function Inline({ text }: { text: string }) {
+  const all = blocks(text), only = all.length === 1 ? all[0] : undefined;
+  if (only?.kind !== 'paragraph' && only?.kind !== 'heading') return <>{text}</>;
+  return <Line spans={only.spans.map(({ link: _, ...s }) => s)} />;
+}
+
 /** An agent's message, from its text; a viewer's file drawn `rich`er. */
 export function Markdown({ text, rich }: { text: string; rich?: Rich }) {
   return <Blocks blocks={blocks(text, rich?.lex)} rich={rich} />;

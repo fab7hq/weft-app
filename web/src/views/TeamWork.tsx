@@ -4,13 +4,13 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import * as m from '../machine';
-import { byOn } from '../jobs';
 import { go } from '../nav';
 import { type Said, type Team, type Work, stepsDone, titleOf, unitOf } from '../weave';
 import { fill, w } from '../words';
 import { failed } from '../waits';
 import { useBusy } from './Busy';
-import { askEval } from './EvalAsk';
+import { askEval, evalOpens } from './EvalAsk';
+import { Inline, Markdown } from './Markdown';
 import { Facts, Page, Row, Step } from './Page';
 import { openerOf, resumeOf, teamOn, toneClass, useTeam } from './Weave';
 
@@ -35,7 +35,7 @@ export function TeamWork({ machine, project, weave, item, wide }: { machine: Mac
         <>
           <span class="detail-label unit-label">{w(work.over && !work.done ? 'team.why_not_done' : 'team.result_label')}</span>
           <div class="workflow">
-            {said && <Row kind={saidBy(said)}>{said.text}</Row>}
+            {said && <Row kind={saidBy(said)}><div class="convo-md"><Markdown text={said.text} /></div></Row>}
             {before.map((e) => (
               <Row key={e.eval} kind={fill('team.earlier_result', { at: e.when })} go={openEval(e.eval)}>
                 {e.seal && `${e.seal} · `}<span class={e.clear ? '' : 'needs'}>{e.found}</span>
@@ -51,7 +51,7 @@ export function TeamWork({ machine, project, weave, item, wide }: { machine: Mac
             {work.given.map((g, i) => {
               const past = g.session;
               const to = (g.pane !== null && openPane(g.pane)) || (past ? () => go({ name: 'past_session', machine: machine.id, project, session: past }) : null);
-              return <Step key={i} n={i + 1} kind={g.agent} tone={toneClass(g.tone)} text={g.text} asides={g.asides} go={to} />;
+              return <Step key={i} n={i + 1} kind={g.agent} tone={toneClass(g.tone)} text={g.text} shown={<Inline text={g.text} />} asides={g.asides} go={to} />;
             })}
           </div>
         </>
@@ -61,7 +61,7 @@ export function TeamWork({ machine, project, weave, item, wide }: { machine: Mac
 }
 
 /** Whether an Eval of this work opens, asked here or anywhere. */
-const opening = (project: string, work: Work) => work.now === null && byOn(project, { work: unitOf(work.item) }, ['eval_open']) !== null;
+const opening = (project: string, work: Work) => work.now === null && evalOpens(project, unitOf(work.item));
 
 /** Who said it, and when. */
 export const saidBy = (x: Said) => [x.by, x.when].filter(Boolean).join(' · ');

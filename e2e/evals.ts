@@ -93,6 +93,15 @@ export const FAILED_VIEW = {
   failed: { reader: 'Claude Code', refused: true, lines: 10_412, said: ['Claude Code answered, but its answers did not match the files.', 'It had 10,412 lines to read.'] },
 };
 
+/** An Eval of a change that took two checks out of a test. */
+export const REMOVED_VIEW = {
+  ...VIEW, headline: '1 thing to look at · 1 settled',
+  items: [
+    item('gone|uptime.test.js', 'look', '2 checks removed from uptime.test.js', { gone: ['expect(rows).toHaveLength(3)', "expect(rows[0].day).toBe('2026-12-01')"], head: 'To look at · seen in the change', big: '2 checks were removed from uptime.test.js.' }),
+    item('r|1', 'settled', 'Export the uptime as CSV'),
+  ],
+};
+
 /** fix login's Eval with a change against a rule of the project, and one a rule
  * settled at an earlier Eval that has changed since, shown alone among the settled. */
 export const RULED = {

@@ -33,8 +33,10 @@ test('Proceed opens the Eval’s page at once: it opens there, becomes that Eval
   await expect(a.page.locator('.ev-ring-label')).toHaveText('opening');
   await expect(a.page.locator('.ev-steps')).toContainText('Reading the change and what you asked');
   await expect(a.page.locator('.ev-back')).toHaveText('‹ fix login');
-  // Its session goes on under it, as under any Eval's page.
+  // Its session goes on under it, as under any Eval's page; its Eval takes no second press, before the machine says a word.
   await expect(field(a)).toBeVisible();
+  await expect(a.page.locator('.evline').getByRole('button', { name: 'Eval', exact: true })).toBeDisabled();
+  await expect(a.page.locator('.evline-said')).toContainText('Opening the Eval');
   a.machine.send({ type: 'ok', req: a.machine.of('eval')[0].req, answer: { eval: 'evl_new' } });
   await expect(a.page.locator('.ev-ring-label')).toHaveCount(0);
   await expect.poll(() => a.machine.of('read').some((m) => m.what === 'eval_view' && m.eval === 'evl_new')).toBe(true);

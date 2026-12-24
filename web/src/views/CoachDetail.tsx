@@ -5,7 +5,8 @@ import type { Machine } from '../api';
 import * as m from '../machine';
 import { back, go } from '../nav';
 import { failed } from '../waits';
-import { type Edit, coachOf, titleOf } from '../weave';
+import type { Edit } from '../teamview';
+import { coachOf, titleOf } from '../weave';
 import { fill, w } from '../words';
 import { CoachScreen } from './Coach';
 import { useBusy } from './Busy';
@@ -77,7 +78,7 @@ function Lines({ edit }: { edit: Edit }) {
     <>
       <span class="detail-label unit-label">{edit.file}</span>
       <div class="workflow edit-lines">
-        {edit.lines.map(([sign, text], i) => <div key={i} class={SIGNS[sign] ?? 'dim'}>{`${sign} ${text}`}</div>)}
+        {(edit.lines ?? []).map(([sign, text], i) => <div key={i} class={SIGNS[sign] ?? 'dim'}>{`${sign} ${text}`}</div>)}
       </div>
     </>
   );

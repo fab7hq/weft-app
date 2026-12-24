@@ -144,7 +144,7 @@ export function PastSession({ machine, project, session: key, wide }: { machine:
   const r: Ended | null = held ?? found;
   const now = Date.now();
   const stops = r && mayResume(r);
-  const team = r ? null : teamOfSession((m.weaves.value[project] ?? []) as any, harness, session);
+  const team = r ? null : teamOfSession(m.weaves.value[project] ?? [], harness, session);
   return (
     <Page title={r?.title || shortId(session)} status={w(r?.state === 'running' ? 'state.running' : 'state.ended')} from={w('past.title')} wide={wide} plain
       aside={r ? `${harness} · ${spanOf(r.started, r.at, now, offsetOf(now))}` : harness}>

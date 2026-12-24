@@ -57,8 +57,8 @@ export async function startMaking(machine: string, project: string, harness: str
 export function NewTeamScreen({ machine, project, weave, wide }: { machine: Machine; project: string; weave?: string; wide: boolean }) {
   // A change starts with the agent app its lead runs, when the project has it.
   const view = weave ? viewOf(project, weave) : undefined;
-  const lead = (view?.agents ?? []).find((a: Record<string, any>) => a.role === 'lead') ?? view?.agents?.[0];
-  const of = usePick(project, lead?.execution?.harness);
+  const lead = (view?.agents ?? []).find((a) => a.role === 'lead') ?? view?.agents?.[0];
+  const of = usePick(project, lead?.execution?.harness ?? undefined);
   const title = weave ? fill('team.change_in', { team: titleOf(weave) }) : fill('team.new_in', { project });
   const start = () => of.pick && void startMaking(machine.id, project, of.pick.harness, weave);
   return (

@@ -76,7 +76,7 @@ export const openerOf = (machine: string, project: string, wide: boolean) => (pa
  * agents in a pane has a sub-row, the lead first, that opens its pane. `only`: the teams a search found, alone. */
 export function TeamsRows({ machine, project, onAgent, open, only, sheet = false }: { machine: string; project: string; onAgent: (agent: string) => void; open?: string; only?: View[]; sheet?: boolean }) {
   const v = here();
-  const teams = (only ?? m.weaves.value[project] ?? []).filter((view) => !sheet || (view.agents ?? []).some((a: View) => (a.panes ?? []).some((pane: number) => agentOfPane(m.agents.value, project, pane))));
+  const teams = (only ?? m.weaves.value[project] ?? []).filter((view) => !sheet || (view.agents ?? []).some((a) => (a.panes ?? []).some((pane) => agentOfPane(m.agents.value, project, pane))));
   if (sheet && teams.length === 0) return null;
   const shown = open ?? (v?.name === 'agent' ? v.agent : null);
   const Row = sheet ? 'button' : 'div';
@@ -293,8 +293,8 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   // lead runs. With no app that can start, the person picks one, as Change.
   const view = viewOf(project, weave);
   const draft = team?.draft === true;
-  const lead = (view?.agents ?? []).find((a: View) => a.role === 'lead') ?? view?.agents?.[0];
-  const of = usePick(project, lead?.execution?.harness);
+  const lead = (view?.agents ?? []).find((a) => a.role === 'lead') ?? view?.agents?.[0];
+  const of = usePick(project, lead?.execution?.harness ?? undefined);
   // Why it could not start is said beside Continue, not again in the page's line.
   const goOn = () => (of.pick ? void b.press('continue', async () => {
     const why = await startMaking(machine.id, project, of.pick!.harness, weave, true);

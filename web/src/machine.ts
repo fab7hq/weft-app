@@ -15,7 +15,7 @@ import { noted } from './acting';
 import { jobs, notToldAgain, welcomed as welcomedAgain } from './jobs';
 import * as store from './store';
 import { TOLD_WITHIN, heardJobs, heardProgress, save } from './waits';
-import { withWeave } from './weave';
+import { type View, withWeave } from './weave';
 
 export interface Agent {
   agent: string;
@@ -140,7 +140,7 @@ export const current = signal<api.Machine | null>(null);
 /** This machine's settings, as it last said; null until it does. */
 export const settings = signal<Settings | null>(null);
 /** Each open project's teams, as the machine last said each one's view. */
-export const weaves = signal<Record<string, Record<string, any>[]>>({});
+export const weaves = signal<Record<string, View[]>>({});
 /** The remote protocol's version this page speaks. */
 export const VERSION = 3;
 
@@ -366,7 +366,7 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       pendings.value = [...pendings.value.filter((p) => p.id !== msg.id), msg as unknown as Pending];
       break;
     case 'weaves':
-      weaves.value = { ...weaves.value, [String(msg.project)]: (msg.weaves as Record<string, any>[]) ?? [] };
+      weaves.value = { ...weaves.value, [String(msg.project)]: (msg.weaves as View[]) ?? [] };
       break;
     case 'weave': {
       const view = msg.weave as Record<string, any>;

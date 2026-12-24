@@ -10,6 +10,7 @@
     "dev": "wrangler dev",
     "e2e": "playwright test --project iphone --project iphone-webkit --project ipad --project desktop --project desktop-push",
     "words": "node scripts/words.mjs",
+    "teams": "node scripts/teams.mjs",
     "gallery": "playwright test --project gallery-phone --project gallery-desktop",
     "viewer": "node scripts/viewer.mjs"
   },

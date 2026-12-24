@@ -6,16 +6,16 @@ import { batch, signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import { why, yesOf } from '../bar';
 import * as m from '../machine';
-import { go } from '../nav';
-import { type Working, during, failed, working } from '../waits';
+import { go, still } from '../nav';
+import { began, ended, keyOf } from '../acts';
+import { type Working, during, failed } from '../waits';
 import { fill, w } from '../words';
 
 /** The pending this device asked for and shows. */
 export const shown = signal<string | null>(null);
 
-/** The act this device has sent and the machine has not answered yet: its
- * button shows it is working, and a second press does nothing. */
-export const acting = signal<string | null>(null);
+/** An act on an Eval, as the table of acts names it. */
+export const evalAct = (project: unknown, eval_: unknown, act: unknown) => keyOf(`${project} ${eval_}`, String(act));
 
 /** Why a session cannot be resumed; null when it can. Its one writer runs in another program, or nothing was said in it. */
 export const mayResume = (r: { harness: string; state: string; resumable: boolean }): string | null =>
@@ -23,24 +23,25 @@ export const mayResume = (r: { harness: string; state: string; resumable: boolea
 
 /** Start a session again by its id, then go to its agent. */
 export async function resume(machine: string, project: string, harness: string, session: string): Promise<void> {
-  const started = await during({ words: w('wait.resuming'), about: `${harness} · ${shortId(session)}` }, () => m.request({ type: 'start', project, harness, resume: session }), (a) => a.code === 'running');
+  const here = still();
+  const started = await during({ of: `resume ${project} ${session}`, words: w('wait.resuming'), about: `${harness} · ${shortId(session)}` }, () => m.request({ type: 'start', project, harness, resume: session }), (a) => a.code === 'running');
   // Held already: go there.
   const agent = started?.type === 'ok' || started?.code === 'running' ? started.agent : null;
-  if (agent) go({ name: 'agent', machine, agent: String(agent) });
+  if (agent && here()) go({ name: 'agent', machine, agent: String(agent) });
 }
 
 /** An act; the pending it staged is shown when the machine answers. With
  * `shows`, the bar says it works until then. Why it was not done stays said
  * where the act was until the person acts again: null once it was done, and
  * then `done` has the machine's answer. */
-export async function act(message: Record<string, unknown>, shows?: Omit<Working, 'since'>, done?: (answer: Record<string, unknown>) => void): Promise<string | null> {
-  if (acting.value || working.value) return null;
-  acting.value = String(message.act);
+export async function act(message: Record<string, unknown>, shows?: Omit<Working, 'since' | 'of'>, done?: (answer: Record<string, unknown>) => void): Promise<string | null> {
+  const key = evalAct(message.project, message.eval, message.act);
+  if (!began(key)) return null;
   failed.value = null;
   const ask = () => m.request({ type: 'act', ...message });
-  const answer = shows ? await during(shows, ask, () => true) : await ask();
+  const answer = shows ? await during({ of: key, ...shows }, ask, () => true) : await ask();
   batch(() => {
-    acting.value = null;
+    ended(key);
     if (answer?.type !== 'ok') return void (failed.value = refused(answer));
     if (answer.pending) shown.value = String(answer.pending);
     done?.(answer);

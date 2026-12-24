@@ -131,6 +131,8 @@ export interface Staged {
   read?: boolean | null;
   /** The agents before it that gave no report. */
   lost?: string[] | null;
+  /** Why it waits: `not_started`, its agent could not be. */
+  why?: string | null;
 }
 
 export interface Card {

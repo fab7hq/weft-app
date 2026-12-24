@@ -8,11 +8,11 @@ import { effect, signal, untracked } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import * as m from '../machine';
-import { go, here, swap } from '../nav';
+import { go, still, swap } from '../nav';
 import { refused } from '../refused';
 import { type Made, type Making, agentOfPane, makeVerb, makingOf, paneOfAgent, roundOf, summaryOf, teamOf, titleOf } from '../weave';
 import { fill, w } from '../words';
-import { during, working } from '../waits';
+import { during, isWorking } from '../waits';
 import { useBusy } from './Busy';
 import { PickApp, StartFrame, usePick } from './Start';
 import { TeamRows, openFile, openerOf, toneClass, viewOf } from './Weave';
@@ -22,15 +22,14 @@ export const made = signal<Made[]>([]);
 
 /** Once the machine lists the new pane's agent, open it as Start an agent does, in place of the view shown or over
  * it (`over`); not when the person went elsewhere. */
-function openWhenListed(machine: string, project: string, pane: number, over = false): void {
-  const from = here();
+function openWhenListed(machine: string, project: string, pane: number, over: boolean, here: () => boolean): void {
   let stop: (() => void) | null = null;
   let done = false;
   stop = effect(() => {
     const agent = agentOfPane(m.agents.value, project, pane);
     if (!agent || done) return;
     done = true;
-    untracked(() => here() === from && (over ? go : swap)({ name: 'agent', machine, agent }));
+    untracked(() => here() && (over ? go : swap)({ name: 'agent', machine, agent }));
     queueMicrotask(() => stop?.());
   });
   if (done) stop();
@@ -42,14 +41,16 @@ const refusedIn = (a: Record<string, any>) => (a.why ?? a.refused ? refused({ co
 /** Start the agent that makes a new team, or changes `weave` (a draft goes on in the session that made it, where the
  * machine can), then open its pane: in place of the view shown, or over it (`over`). */
 export async function startMaking(machine: string, project: string, harness: string, weave?: string, over = false): Promise<string | null> {
-  if (working.value) return null;
-  const answer = await during({ words: fill('wait.starting', { harness }), about: project }, () => m.request({ type: 'weave', project, verb: makeVerb(harness, weave) }));
+  const of = `make ${project} ${harness} ${weave ?? ''}`;
+  if (isWorking(of)) return null;
+  const here = still();
+  const answer = await during({ of, words: fill('wait.starting', { harness }), about: project }, () => m.request({ type: 'weave', project, verb: makeVerb(harness, weave) }));
   const said = m.answered(answer ?? null);
   if ('why' in said) return refused(answer);
   const pane = said.answer.pane;
   if (typeof pane !== 'number') return refusedIn(said.answer);
   made.value = [...made.value.filter((x) => !(x.project === project && x.pane === pane)), { project, pane, kind: weave ? 'change' : 'new', name: weave ?? null }];
-  openWhenListed(machine, project, pane, over);
+  openWhenListed(machine, project, pane, over, here);
   return null;
 }
 
@@ -80,12 +81,12 @@ export function makingOfAgent(agent: string): { project: string; making: Making 
 
 /** Test (one round of the team) and Save (a new team or a draft starts, a change goes into the team): both off until the team reads. */
 function MakingActs({ machine, project, making, phone = false }: { machine: string; project: string; making: Making; phone?: boolean }) {
-  const [busy, setBusy] = useState<'test' | null>(null);
   const [said, setSaid] = useState<string | null>(null);
-  // Save waits for Weft's answer, and says why it failed beside it.
-  const b = useBusy();
+  // Test and Save wait for Weft's answer; Save says why it failed beside it.
+  const b = useBusy(`making ${project} ${making.pane}`);
   const name = making.name;
   const ask = async (verb: 'test' | 'apply'): Promise<string | null> => {
+    const here = still();
     const r = await m.weaveVerb(project, verb === 'test' ? { verb, name } : { verb, making: making.pane });
     if ('why' in r) return r.why;
     const done = verb === 'test' ? r.answer.test : r.answer.applied;
@@ -93,15 +94,13 @@ function MakingActs({ machine, project, making, phone = false }: { machine: stri
     if (verb === 'test') return null;
     // Saved: the making ends, the pane stays the person's.
     made.value = made.value.filter((x) => !(x.project === project && x.pane === making.pane));
-    if (name) swap({ name: 'team', machine, project, weave: name });
+    if (name && here()) swap({ name: 'team', machine, project, weave: name });
     return null;
   };
   const test = async () => {
-    setBusy('test');
     setSaid(null);
-    const why = await ask('test');
-    setBusy(null);
-    setSaid(why);
+    const why = await b.press('test', () => ask('test'));
+    if (why) setSaid(why);
   };
   const btn = (go: boolean) => `team-btn${go ? ' team-btn--go' : ''}${phone ? ' team-btn--foot' : ''}`;
   // Drawn off until the team reads, and Test while its round is at work, as the cards draw them; a press then does nothing.
@@ -110,7 +109,7 @@ function MakingActs({ machine, project, making, phone = false }: { machine: stri
     <>
       {said && <p class="team-said" role="alert">{said}</p>}
       <div class={phone ? 'team-foot making-foot' : 'making-acts'}>
-        <button type="button" class={`${btn(false)}${canTest ? '' : ' team-btn--off'}`} aria-busy={busy === 'test' || undefined} onClick={() => canTest && void test()}>{w(making.testing ? 'team.testing_button' : 'team.test')}</button>
+        <button type="button" class={`${btn(false)}${canTest ? '' : ' team-btn--off'}`} aria-busy={b.shows('test') || undefined} onClick={() => canTest && void test()}>{w(making.testing ? 'team.testing_button' : 'team.test')}</button>
         <button type="button" {...b.on('apply', `${btn(true)}${making.ready ? '' : ' team-btn--off'}`)} onClick={() => making.ready && void b.press('apply', () => ask('apply'))}>{w('team.save')}</button>
         {b.why('apply')}
       </div>

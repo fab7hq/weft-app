@@ -43,7 +43,7 @@ const Label = ({ label, command }: { label: string; command: string | null | und
 
 export function Request({ agent }: { agent: string }) {
   // Proceed waits for Weft's answer, and says why it failed beside it.
-  const b = useBusy();
+  const b = useBusy(`agent ${agent}`);
   const s = m.sessions.value[agent]?.session;
   const a = talkOf(agent).answering;
   if (!s || !a || a.closed) return null;

@@ -3,8 +3,8 @@
 // bell on a desktop, filling a phone. A row goes to what it is about: an
 // agent, a team at the notice, or its coach.
 import { signal } from '@preact/signals';
-import { useLayoutEffect } from 'preact/hooks';
 import type { Machine } from '../api';
+import { useLayer } from '../layers';
 import * as m from '../machine';
 import { back, go, here, swap, type View } from '../nav';
 import { type Notice, noticesOf } from '../notices';
@@ -40,24 +40,7 @@ const BellIcon = () => (
 export function Bell({ machine }: { machine: Machine }) {
   const n = notices().length;
   const open = noticesOpen.value;
-  useLayoutEffect(() => {
-    if (!open) return;
-    const shut = () => (noticesOpen.value = false);
-    const outside = (e: PointerEvent) => !(e.target as Element).closest('.bell, .notices-pop') && shut();
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.stopPropagation();
-      shut();
-    };
-    addEventListener('pointerdown', outside);
-    addEventListener('keydown', esc, true);
-    addEventListener('popstate', shut);
-    return () => {
-      removeEventListener('pointerdown', outside);
-      removeEventListener('keydown', esc, true);
-      removeEventListener('popstate', shut);
-    };
-  }, [open]);
+  useLayer(open, 'menu', () => (noticesOpen.value = false), '.bell, .notices-pop');
   const click = () => {
     if (matchMedia(WIDE).matches) noticesOpen.value = !open;
     else go({ name: 'notices', machine: machine.id });

@@ -9,9 +9,10 @@ import { go } from '../nav';
 import { type Said, type Team, type Work, stepsDone, titleOf, unitOf } from '../weave';
 import { fill, w } from '../words';
 import { failed } from '../waits';
+import { useBusy } from './Busy';
 import { askEval } from './EvalAsk';
 import { Facts, Page, Row, Step } from './Page';
-import { openerOf, toneClass, useTeam } from './Weave';
+import { openerOf, teamOn, toneClass, useTeam } from './Weave';
 
 export function TeamWork({ machine, project, weave, item, wide }: { machine: Machine; project: string; weave: string; item: string; wide: boolean }) {
   const team = useTeam(project, weave);
@@ -67,13 +68,12 @@ export const saidBy = (x: Said) => [x.by, x.when].filter(Boolean).join(' · ');
 
 /** What the person may do: a held team goes on first; what it made of the work may be read, until they decided on it. */
 function Acts({ team, work, project, waits }: { team: Team; work: Work; project: string; waits: boolean }) {
-  const [busy, setBusy] = useState(false);
+  const b = useBusy(teamOn(project, team.name));
   const resume = async () => {
-    setBusy(true);
-    failed.value = await m.weaveAct(project, 'resume', team.name);
-    setBusy(false);
+    const why = await b.press('resume', () => m.weaveAct(project, 'resume', team.name));
+    if (why !== undefined) failed.value = why;
   };
-  if (waits) return <button class="tree-act tree-act--go" type="button" aria-busy={busy || undefined} onClick={() => void resume()}>{w('team.resume')}</button>;
+  if (waits) return <button class="tree-act tree-act--go" type="button" aria-busy={b.shows('resume') || undefined} onClick={() => void resume()}>{w('team.resume')}</button>;
   // While its Eval opens or reads, the running sign, which takes no click.
   if (opening(project, work) || work.now?.found === null) return <button class="tree-act good" type="button" disabled aria-busy="true">{`● ${w('act.eval')}`}</button>;
   // One Eval for each result, and Eval reads changed files: with an Eval of this result, or no file, it has nothing to do.

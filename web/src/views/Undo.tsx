@@ -4,6 +4,7 @@
 // has the work's agent put the code back to it.
 import { signal } from '@preact/signals';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useLayer } from '../layers';
 import * as m from '../machine';
 import { commitCount, commitsRead, undoMessage, type Commit } from '../undo';
 import { decidedAt } from '../seal';
@@ -35,15 +36,13 @@ export function UndoDialog() {
   // The list can be long: it opens on the commit picked, at its foot.
   useLayoutEffect(() => {
     list.current?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest' });
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    addEventListener('keydown', esc);
-    return () => removeEventListener('keydown', esc);
   }, [on?.eval]);
+  useLayer(!!on && !!chosen, 'dialog', close);
   if (!on || !chosen) return null;
   // Undoing… in the bar's place until the machine answers; why not, there, after.
   const go = async () => {
     close();
-    await during({ words: w('wait.undoing'), about: `${chosen.short} ${chosen.subject}` }, () => m.request({ type: 'act', ...undoMessage(on.project, on.eval, chosen.id) }));
+    await during({ of: `undo ${on.project} ${on.eval}`, words: w('wait.undoing'), about: `${chosen.short} ${chosen.subject}` }, () => m.request({ type: 'act', ...undoMessage(on.project, on.eval, chosen.id) }));
     decidedAt.value = Date.now();
   };
   return (

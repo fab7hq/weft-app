@@ -6,8 +6,8 @@ import { useState } from 'preact/hooks';
 import { restsFor } from '../apps';
 import type { Machine } from '../api';
 import * as m from '../machine';
-import { back, swap } from '../nav';
-import { during, failed, working } from '../waits';
+import { back, still, swap } from '../nav';
+import { during, failed } from '../waits';
 import { fill, w } from '../words';
 import { useSupported } from './Apps';
 import { Sign } from './Icon';
@@ -74,9 +74,10 @@ export function StartPage({ machine, from, harness, project, wide }: { machine: 
   const of = usePick(project, harness);
   // Starting… in the bar's place until it runs, a second press doing nothing; why not stays here after.
   const start = async () => {
-    if (!of.pick || working.value) return;
-    const answer = await during({ words: fill('wait.starting', { harness: of.pick.harness }), about: project }, () => m.request({ type: 'start', project, harness: of.pick!.harness }));
-    if (answer?.type === 'ok' && answer.agent) swap({ name: 'agent', machine: machine.id, agent: String(answer.agent) });
+    if (!of.pick) return;
+    const here = still();
+    const answer = await during({ of: `start ${project} ${of.pick.harness}`, words: fill('wait.starting', { harness: of.pick.harness }), about: project }, () => m.request({ type: 'start', project, harness: of.pick!.harness }));
+    if (answer?.type === 'ok' && answer.agent && here()) swap({ name: 'agent', machine: machine.id, agent: String(answer.agent) });
   };
   return (
     <StartFrame title={fill('web.start.in', { project })} from={from} phone={!wide} can={!!of.pick} start={() => void start()}>

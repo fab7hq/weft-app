@@ -3,10 +3,10 @@
 // and nothing else does.
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
-import { useEffect } from 'preact/hooks';
+import { useLayer } from '../layers';
 import { type Picked, type Reader, type Reviewed, openMessage, readerOf, rowsOf, scopeOf } from '../evalask';
 import * as m from '../machine';
-import { go, leave, stack, swap } from '../nav';
+import { type View, forget, go, here, put, swap } from '../nav';
 import { type Read, failed, readOf } from '../waits';
 import { w } from '../words';
 import type { Supported } from '../apps';
@@ -88,14 +88,8 @@ function ReadBy({ a, own, r }: { a: Asked; own: string; r: Reader }) {
 export function EvalAsk({ wide }: { wide: boolean }) {
   const a = asked.value;
   const shut = () => (asked.value = null);
-  useEffect(() => {
-    if (!a) return;
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && (a.menu ? change({ menu: null }) : shut());
-    const press = (e: Event) => a.menu && !(e.target as Element).closest?.('.pending-read') && change({ menu: null });
-    addEventListener('keydown', esc);
-    addEventListener('pointerdown', press);
-    return () => (removeEventListener('keydown', esc), removeEventListener('pointerdown', press));
-  }, [a?.request, a?.menu]);
+  useLayer(!!a, 'dialog', shut);
+  useLayer(!!a?.menu, 'menu', () => change({ menu: null }), '.pending-read');
   if (!a) return null;
   const settings = m.settings.value?.effective;
   const session = Object.values(m.sessions.value).map((t) => t.session).find((s) => s.unit === a.unit);
@@ -110,16 +104,15 @@ export function EvalAsk({ wide }: { wide: boolean }) {
     shut();
     // Its page opens at once, its steps under way, until it has an id.
     const machine = m.current.value?.id ?? '';
-    if (asks) go({ name: 'eval_opening', machine, project: a.project, unit: a.unit, from: a.from });
+    const opening: View = { name: 'eval_opening', machine, project: a.project, unit: a.unit, from: a.from };
+    if (asks) go(opening);
     const said = await asks;
-    const top = stack.value.at(-1);
-    const shown = top?.name === 'eval_opening' && top.unit === a.unit;
     const answer = m.answered(said);
     const eval_ = 'answer' in answer ? answer.answer.eval : undefined;
-    if (shown && typeof eval_ === 'string') return swap({ name: 'eval', machine, project: a.project, eval: eval_ });
+    if (typeof eval_ === 'string') return put(opening, { name: 'eval', machine, project: a.project, eval: eval_ });
     // What stops with projects' own settings is read there first, in its place.
-    if (said?.code === 'settings_review') return (shown ? swap : go)({ name: 'settings', machine: m.current.value?.id, section: 'eval' });
-    if (shown) leave(['eval_opening']);
+    if (said?.code === 'settings_review' && here() === opening) return swap({ name: 'settings', machine: m.current.value?.id, section: 'eval' });
+    forget((v) => v === opening);
     if ('why' in answer) failed.value = answer.why;
   };
   return (

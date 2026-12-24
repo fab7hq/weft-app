@@ -8,7 +8,8 @@
 import { refused } from '../refused';
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { useLayer } from '../layers';
 import * as m from '../machine';
 import * as A from '../answering';
 import { DISPOSITIONS, type NoteOn, decidedAt, noteFailed, noteNotAdded, noteOn, questionsRead, reasonsFor, sealMessage, type Disposition } from '../seal';
@@ -64,11 +65,7 @@ export function SealDialog({ wide }: { wide: boolean }) {
     setNoted(false);
     setWords('');
   };
-  useLayoutEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    addEventListener('keydown', esc);
-    return () => removeEventListener('keydown', esc);
-  }, []);
+  useLayer(!!on, 'dialog', close);
   /** Show `a`: its question's time counts from now, and one that takes words has them back. */
   const show = (a: A.Answering) => {
     shownAt.current = performance.now();

@@ -17,7 +17,7 @@ function later() {
 
 beforeEach(() => {
   use(words);
-  W.working.value = null;
+  W.works.value = [];
   W.failed.value = null;
   J.jobs.value = {};
 });
@@ -42,7 +42,7 @@ describe('the time a wait has taken', () => {
 describe('an act after a yes', () => {
   it('says its words in the bar while the machine has not answered, and none after', async () => {
     const m = later();
-    const going = W.during({ words: words['wait.sealing'], about: 'health endpoint · accepted' }, () => m.answer);
+    const going = W.during({ of: 'one', words: words['wait.sealing'], about: 'health endpoint · accepted' }, () => m.answer);
     expect(W.working.value?.words).toBe('Sealing…');
     expect(W.working.value?.about).toBe('health endpoint · accepted');
     m.give({ type: 'ok' });
@@ -53,17 +53,30 @@ describe('an act after a yes', () => {
   it('runs once: a second press while it works sends nothing', async () => {
     const m = later();
     const asked = vi.fn(() => m.answer);
-    const first = W.during({ words: 'Starting codex…', about: 'weft' }, asked);
-    expect(await W.during({ words: 'Starting codex…', about: 'weft' }, asked)).toBeNull();
+    const first = W.during({ of: 'one', words: 'Starting codex…', about: 'weft' }, asked);
+    expect(await W.during({ of: 'one', words: 'Starting codex…', about: 'weft' }, asked)).toBeNull();
     expect(asked).toHaveBeenCalledTimes(1);
     m.give({ type: 'ok' });
     await first;
   });
 
+  it('leaves any other act free: both are sent, and the bar shows the newest that still works', async () => {
+    const [a, b] = [later(), later()];
+    const first = W.during({ of: 'start weft codex', words: 'Starting codex…', about: 'weft' }, () => a.answer);
+    const second = W.during({ of: 'seal evl_1', words: 'Sealing…', about: '' }, () => b.answer);
+    expect(W.working.value?.words).toBe('Sealing…');
+    b.give({ type: 'ok' });
+    expect(await second).toEqual({ type: 'ok' });
+    expect(W.working.value?.words).toBe('Starting codex…');
+    a.give({ type: 'ok' });
+    await first;
+    expect(W.working.value).toBeNull();
+  });
+
   it('keeps why it failed after the bar goes, until the person acts again', async () => {
     vi.useFakeTimers();
     try {
-      await W.during({ words: 'Undoing…', about: '' }, () => Promise.resolve({ type: 'error', code: 'refused', message: 'git exited 128' }));
+      await W.during({ of: 'one', words: 'Undoing…', about: '' }, () => Promise.resolve({ type: 'error', code: 'refused', message: 'git exited 128' }));
       expect(W.working.value).toBeNull();
       vi.advanceTimersByTime(60_000);
       expect(W.failed.value).toBe('RingFrame said no');
@@ -75,13 +88,13 @@ describe('an act after a yes', () => {
   });
 
   it('says it could not be sent while not connected, rather than nothing', async () => {
-    expect(await W.during({ words: 'Resuming…', about: '' }, () => null)).toBeNull();
+    expect(await W.during({ of: 'one', words: 'Resuming…', about: '' }, () => null)).toBeNull();
     expect(W.failed.value).toBe(words['web.why.not_connected']);
     expect(W.working.value).toBeNull();
   });
 
   it('leaves to its caller a refusal it says elsewhere', async () => {
-    await W.during({ words: 'Sending…', about: '' }, () => Promise.resolve({ type: 'error', code: 'not_running', message: 'not running' }), (a) => a.code === 'not_running');
+    await W.during({ of: 'one', words: 'Sending…', about: '' }, () => Promise.resolve({ type: 'error', code: 'not_running', message: 'not running' }), (a) => a.code === 'not_running');
     expect(W.failed.value).toBeNull();
   });
 });
@@ -129,7 +142,7 @@ describe('an Eval opening', () => {
 describe('an act a job reports', () => {
   it('names the request it sent, so the bar shows that job\'s steps', async () => {
     const m = later();
-    const going = W.during({ words: 'Sealing…', about: '' }, () => Object.assign(m.answer, { req: 12 }));
+    const going = W.during({ of: 'one', words: 'Sealing…', about: '' }, () => Object.assign(m.answer, { req: 12 }));
     expect(W.working.value?.req).toBe(12);
     W.heardProgress({ type: 'progress', project: 'weft', req: 12, job: { id: 'job_9', kind: 'seal', on: { work: 'u1' }, steps: [], age_ms: 400 } });
     expect(J.byReq(W.working.value?.req)?.id).toBe('job_9');

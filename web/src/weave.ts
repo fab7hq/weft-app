@@ -520,7 +520,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const lost = list(st.lost).map(s).join(', ');
     asks.push({
       id: s(st.id), kind: 'staged', at: num(st.at) ?? 0, when: time(st.at),
-      title: fill('team.staged_title', { step }), about: lost ? fill('team.staged_without', { agents: lost }) : w('team.staged_about'), lost: lost !== '', step,
+      title: fill('team.staged_title', { step }), about: st.why === 'not_started' ? fill('team.staged_not_started', { agent: s(st.agent) }) : lost ? fill('team.staged_without', { agents: lost }) : w('team.staged_about'), lost: lost !== '' || st.why === 'not_started', step,
       item, pane: null, text, act: 'send', dismiss: false, read: st.read === true, type: 'staged', who: null, agent: null, bell: w('team.staged_title_short'), under: null, owner: { agent: s(st.agent) },
     });
   }

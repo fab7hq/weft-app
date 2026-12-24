@@ -7,7 +7,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import * as api from '../api';
 import { appsNeeding } from '../apps';
-import { Confirm, type Cost } from './Confirm';
+import { type Asks, Confirm } from './Confirm';
+import { useLayer } from '../layers';
 import * as m from '../machine';
 import { back, go, reset, swap, type Section } from '../nav';
 import { ENTRIES, HOW_HARD, type HowHard, KEYS, ROLES, howHard, judgesIn, machineName, machineSwitch, offersOf } from '../settings';
@@ -91,18 +92,12 @@ function MachineRows({ then }: { then: () => void }) {
 
 type Leave = 'out' | 'everywhere' | 'forget' | 'delete';
 
-/** What each way of leaving asks first, and what it costs. */
-const ASKS: Record<Leave, [ask: string, what: string, cost: Cost]> = {
-  out: ['web.settings.sign_out_ask', 'web.settings.sign_out_what', 'go'],
-  everywhere: ['web.settings.everywhere_ask', 'web.settings.everywhere_what', 'go'],
-  forget: ['web.settings.forget_ask', 'web.settings.forget_what', 'warn'],
-  delete: ['web.settings.delete_ask', 'web.settings.delete_what', 'danger'],
-};
+/** What each way of leaving asks first. */
+const ASKS: Record<Leave, Asks> = { out: 'sign_out', everywhere: 'sign_out_everywhere', forget: 'forget_device', delete: 'delete_account' };
 
 /** The confirmation for one way of leaving; Proceed leaves. */
 function Leaving({ how, login, onClose }: { how: Leave; login: string; onClose: () => void }) {
-  const [ask, what, cost] = ASKS[how];
-  return <Confirm question={w(ask)} what={fill(what, { login })} cost={cost} onProceed={() => leave(how)} onClose={onClose} />;
+  return <Confirm act={ASKS[how]} about={{ login }} onProceed={() => leave(how)} onClose={onClose} />;
 }
 
 /** Leave: sign out here or everywhere, forget this device, delete the account. */
@@ -129,11 +124,7 @@ async function leave(how: Leave) {
 /** What ☰ opens on a desktop, dropping down from it: the machines,
  * Settings… and Sign out. A click outside, or Esc, closes it. */
 export function Menu({ onClose, onSignOut }: { onClose: () => void; onSignOut: () => void }) {
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    addEventListener('keydown', esc);
-    return () => removeEventListener('keydown', esc);
-  }, [onClose]);
+  useLayer(true, 'menu', onClose);
   return (
     <div class="menu-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="menu-pop" role="menu" aria-label="Weft">

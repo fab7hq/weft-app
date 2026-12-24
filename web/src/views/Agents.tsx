@@ -4,6 +4,7 @@
 // A team's panes sit together, the lead first, so its agents are a swipe apart.
 import { computed } from '@preact/signals';
 import { useRef } from 'preact/hooks';
+import { useLayer } from '../layers';
 import * as m from '../machine';
 import { swap } from '../nav';
 import { tabbed } from '../panes';
@@ -82,6 +83,7 @@ export function Dots({ open }: { open: string }) {
  * opens in History; a team's own row, its page. */
 export function AgentList({ machine, open, onClose }: { machine: string; open: string; onClose: () => void }) {
   const from = useRef<number | null>(null);
+  useLayer(true, 'menu', onClose);
   const projects = m.tree.value.filter((p) => p.agents.rows.length > 0);
   const pick = (p: m.Project, s: m.Session) => (onClose(), openRow(machine, p, s, (agent) => agent !== open && go(machine, agent)));
   return (

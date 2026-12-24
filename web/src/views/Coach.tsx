@@ -8,21 +8,21 @@ import * as m from '../machine';
 import { back, go } from '../nav';
 import { agentOfPane, coachOf, titleOf } from '../weave';
 import { fill, w } from '../words';
+import { useBusy } from './Busy';
 import { ProposalActs } from './CoachDetail';
 import { Conversation } from './Conversation';
 import { Foot } from './Foot';
 import { Sign } from './Icon';
-import { opens, viewOf } from './Weave';
+import { opens, teamOn, viewOf } from './Weave';
 
 export function CoachScreen({ machine, project, weave, wide }: { machine: Machine; project: string; weave: string; wide: boolean }) {
   const view = viewOf(project, weave);
   const c = view ? coachOf(view, (item) => view.items?.[item]?.title ?? null, Date.now()) : null;
   const [said, setSaid] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const b = useBusy(teamOn(project, weave));
   const undo = async (commit: string) => {
-    setBusy(commit);
-    setSaid(await m.weaveAct(project, 'undo', commit));
-    setBusy(null);
+    const why = await b.press(`undo ${commit}`, () => m.weaveAct(project, 'undo', commit));
+    if (why !== undefined) setSaid(why);
   };
   const agent = c?.pane != null ? agentOfPane(m.agents.value, project, c.pane) : null;
   const title = titleOf(weave);
@@ -58,7 +58,7 @@ export function CoachScreen({ machine, project, weave, wide }: { machine: Machin
             {c.changes.map((x) => (
               <div key={x.commit} class="coach-ln" aria-label={x.line} {...change(x.commit)}>
                 <span class={x.undone ? 'coach-text dim' : 'coach-text'}>{x.line}<small>{x.about}</small></span>
-                {!x.undone && <Sign icon="undo" class="team-btn is-icon" label={w('team.undo')} aria-busy={busy === x.commit || undefined} onClick={(e) => (e.stopPropagation(), void undo(x.commit))} />}
+                {!x.undone && <Sign icon="undo" class="team-btn is-icon" label={w('team.undo')} aria-busy={b.shows(`undo ${x.commit}`) || undefined} onClick={(e) => (e.stopPropagation(), void undo(x.commit))} />}
               </div>
             ))}
           </div>

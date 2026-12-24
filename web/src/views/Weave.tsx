@@ -9,20 +9,23 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import * as m from '../machine';
-import { back, go, here, teamShown } from '../nav';
+import { back, forget, go, here, ofTeam, still, teamShown } from '../nav';
 import { show } from '../panes';
 import { failed } from '../waits';
 import type { Ref } from '../viewer/kinds';
 import { type Geometry, type Need, PAGE, PANEL, PHONE, type Seg, type Team, type TeamFile, type Tone, type View, type Work, agentOfPane, earlierOf, endedOf, headOf, linesOf, teamOf, teamRow, titleOf } from '../weave';
 import { fill, w } from '../words';
 import { type Busied, useBusy } from './Busy';
-import { Confirm } from './Confirm';
+import { type Asks, Confirm } from './Confirm';
 import { Sign } from './Icon';
 import { startMaking } from './NewTeam';
 import { usePick } from './Start';
 
 /** A team's view, as the machine last said it. */
 export const viewOf = (project: string, weave: string): View | undefined => m.weaves.value[project]?.find((x) => x.weave === weave);
+
+/** A team, as the table of acts names what its buttons are on. */
+export const teamOn = (project: string, weave: string) => `team ${project}/${weave}`;
 
 /** A team, as its screens show it, now. */
 export function useTeam(project: string, weave: string): Team | null {
@@ -43,7 +46,7 @@ export const toneClass = (t: Tone) => (t === 'red' ? 'bad' : t === 'teal' ? 'goo
 function openAgent(machine: string, project: string, pane: number | null, wide: boolean): void {
   const agent = pane === null ? null : agentOfPane(m.agents.value, project, pane);
   if (!agent) return;
-  if (wide) show(machine, agent);
+  if (wide && here()?.name === 'agent') show(machine, agent);
   else go({ name: 'agent', machine, agent });
 }
 
@@ -232,9 +235,9 @@ function Sec({ label, children }: { label: string; children?: preact.ComponentCh
 }
 
 /** A word button; one that waits for Weft's answer says so from half a second on (`wait`). */
-function Btn({ label, go: primary = false, busy = false, wait, onClick }: { label: string; go?: boolean; busy?: boolean; wait?: { b: Busied; key: string }; onClick: () => void }) {
+function Btn({ label, go: primary = false, wait, onClick }: { label: string; go?: boolean; wait?: { b: Busied; key: string }; onClick: () => void }) {
   const own = primary ? 'team-btn team-btn--go' : 'team-btn';
-  const at = wait ? wait.b.on(wait.key, own) : { class: own, 'aria-busy': busy || undefined };
+  const at = wait ? wait.b.on(wait.key, own) : { class: own };
   return (
     <button type="button" {...at} onClick={(e) => (e.stopPropagation(), onClick())}>
       {label}
@@ -279,12 +282,11 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   }, [at, shown]);
   // The staged step opened by a click on its row, with its words as the person changed them.
   const [open, setOpen] = useState<{ id: string; text: string } | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   // Run now, Continue and each Proceed wait for Weft's answer, and say why one failed beside it.
-  const b = useBusy();
+  const b = useBusy(teamOn(project, weave));
   // What asks first, over the page: Delete, or Drop of a staged step. Its Proceed waits, and says why it failed.
-  const [sure, setSure] = useState<{ question: string; what: string; act: string; proceed: () => Promise<string | null> } | null>(null);
+  const [sure, setSure] = useState<{ act: Asks; about?: Record<string, string>; proceed: () => Promise<string | null> } | null>(null);
   // The older work, folded away until the person opens it.
   const [earlier, setEarlier] = useState(false);
   const folded = team && !earlier ? earlierOf(team) : new Set<string>();
@@ -304,16 +306,15 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   const coach = () => go({ name: 'coach', machine: machine.id, project, weave });
   const settings = () => go({ name: 'team_settings', machine: machine.id, project, weave });
   const doing = async (key: string, run: () => Promise<string | null>) => {
-    setBusy(key);
     setSaid(null);
-    const why = await run();
-    setBusy(null);
+    const why = await b.press(key, run);
     if (why) setSaid(why);
     return why;
   };
   // Coach starts the coach's round, then opens its screen; a card about the coach only opens it.
   const coachRound = async () => {
-    if (!(await doing('coach', () => m.weaveAct(project, 'coach', weave)))) coach();
+    const here = still();
+    if ((await doing('coach', () => m.weaveAct(project, 'coach', weave))) === null && here()) coach();
   };
   const said_ = async (v: string) => {
     const r = await m.weaveVerb(project, { verb: v, name: weave });
@@ -324,22 +325,19 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   const runNow = () => void b.press('run', () => said_('run'));
   // Deleted, a draft or a saved team: its view goes, and its page with it.
   const remove = () => setSure({
-    question: fill(draft ? 'confirm.delete_draft' : 'confirm.delete_team', { team: team?.title ?? titleOf(weave) }),
-    what: fill(draft ? 'confirm.delete_draft_what' : 'confirm.delete_team_what', { folder: String(view?.folder || `.fab7/weaves/${weave}`) }),
-    act: w('act.delete'),
+    act: draft ? 'delete_draft' : 'delete_team',
+    about: { team: team?.title ?? titleOf(weave), folder: String(view?.folder || `.fab7/weaves/${weave}`) },
     proceed: async () => {
       const why = await said_('delete');
       if (why) return why;
       setSure(null);
-      back();
+      forget(ofTeam(project, weave));
       return null;
     },
   });
   // A staged step dropped is never sent.
   const drop = (n: Need) => setSure({
-    question: w('confirm.drop_step'),
-    what: w('confirm.drop_step_what'),
-    act: w('act.drop'),
+    act: 'drop_step',
     proceed: async () => {
       const why = await m.weaveAct(project, 'drop', n.id);
       if (!why) setSure(null);
@@ -381,7 +379,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
             <span>{wide && n.when && <span class="team-when">{n.when}</span>}{n.kind === 'staged' && !wide && !n.lost ? fill('team.staged_about_phone', { step: n.step }) : n.about}</span>
           </div>
           {!wide && <span class="team-when">{n.when}</span>}
-          {n.dismiss ? <Sign icon="close" class="team-btn is-icon" label={w('act.close')} aria-busy={busy === `${n.id} dismiss` || undefined} onClick={(e) => (e.stopPropagation(), void card(n, 'dismiss'))} /> : <span />}
+          {n.dismiss ? <Sign icon="close" class="team-btn is-icon" label={w('act.close')} aria-busy={b.shows(`${n.id} dismiss`) || undefined} onClick={(e) => (e.stopPropagation(), void card(n, 'dismiss'))} /> : <span />}
           {n.act ? <Btn label={w('request.proceed')} go wait={{ b, key: `${n.id} proceed` }} onClick={() => act(n)} /> : <span />}
         </div>
         {b.why(`${n.id} proceed`)}
@@ -406,14 +404,16 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   const standingSaid = head?.said ? <span class={`team-standing ${toneClass(head.tone)}${draft ? ' team-standing--draft' : ''}`}>{head.said}</span> : null;
   // Stop ends the run at work, and the team stays on; with nothing at work, Run now starts one.
   const stopRun = head?.act === 'stop'
-    ? <Sign icon="stop" label={w('team.stop')} aria-busy={busy === 'stop' || undefined} onClick={() => void verb('stop')} />
+    ? <Sign icon="stop" label={w('team.stop')} aria-busy={b.shows('stop') || undefined} onClick={() => void verb('stop')} />
     : head?.act === 'run' ? <><Btn label={w('team.run_now')} go wait={{ b, key: 'run' }} onClick={runNow} />{b.why('run')}</> : null;
   // Change changes the team; Coach, there when it has a coach, opens its coach.
   const changeBtn = <Sign icon="edit" label={w('team.change')} onClick={change} />;
-  const coachBtn = !draft && team?.rows.some((r) => r.kind === 'coach') && <Btn label={w('team.coach')} busy={busy === 'coach'} onClick={() => void coachRound()} />;
+  const coachBtn = !draft && team?.rows.some((r) => r.kind === 'coach') && <Btn label={w('team.coach')} wait={{ b, key: 'coach' }} onClick={() => void coachRound()} />;
   const settingsBtn = <Sign icon="set" label={w('team.settings')} onClick={settings} />;
   const deleteBtn = <Sign icon="bin" label={w('team.delete')} onClick={remove} />;
-  const confirm = sure && <Confirm question={sure.question} what={sure.what} cost="danger" act={sure.act} onProceed={sure.proceed} onClose={() => setSure(null)} />;
+  // Deleted elsewhere while its page is open: the page says so.
+  const gone = !view && project in m.weaves.value ? <span class="team-standing faint">{w('team.file_gone')}</span> : null;
+  const confirm = sure && <Confirm act={sure.act} about={sure.about} onProceed={sure.proceed} onClose={() => setSure(null)} />;
   const continueBtn = <><Btn label={w('team.continue')} go wait={{ b, key: 'continue' }} onClick={goOn} />{b.why('continue')}</>;
   const body = team && (
     <>
@@ -461,6 +461,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   if (wide) {
     return (
       <div class="team-page team-page--wide">
+        {gone && <div class="team-head"><div class="team-head-text"><h2>{titleOf(weave)}</h2></div>{gone}</div>}
         {team && (
           <div class="team-head">
             <div class="team-head-text">
@@ -485,6 +486,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
         <h1 class="team-title">{team?.title ?? titleOf(weave)}</h1>
       </div>
       <div class="team-page">
+        {gone && <div class="team-top">{gone}</div>}
         {team && (
           <>
             <p class="team-sub team-sub--phone">{team.does}</p>

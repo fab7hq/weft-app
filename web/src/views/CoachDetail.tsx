@@ -14,7 +14,7 @@ import { Confirm } from './Confirm';
 import { Sign } from './Icon';
 import { Page, Row } from './Page';
 import { saidBy } from './TeamWork';
-import { viewOf } from './Weave';
+import { teamOn, viewOf } from './Weave';
 
 type Props = { machine: Machine; project: string; weave: string; wide: boolean };
 
@@ -49,7 +49,7 @@ export function CoachWrong({ machine, project, weave, kind, wide }: Props & { ki
 /** One of the coach's changes, `id` its card or its commit: each file's lines, and what the person may do with it. */
 export function CoachChange({ machine, project, weave, id, wide }: Props & { id: string }) {
   const c = useCoach(project, weave);
-  const [busy, setBusy] = useState(false);
+  const b = useBusy(teamOn(project, weave));
   const proposal = c?.proposal?.id === id ? c.proposal : null;
   const made = c?.changes.find((x) => x.commit === id);
   const x = proposal ?? made;
@@ -57,13 +57,12 @@ export function CoachChange({ machine, project, weave, id, wide }: Props & { id:
   if (!x) return <CoachScreen machine={machine} project={project} weave={weave} wide={wide} />;
   const [stands, tone] = proposal ? [`● ${w('team.change_proposed')}`, 'good'] : made!.undone ? [`○ ${w('team.change_was_undone')}`, 'faint'] : [`✓ ${w('team.change_saved')}`, 'good'];
   const undo = async () => {
-    setBusy(true);
-    failed.value = await m.weaveAct(project, 'undo', id);
-    setBusy(false);
+    const why = await b.press(`undo ${id}`, () => m.weaveAct(project, 'undo', id));
+    if (why !== undefined) failed.value = why;
   };
   const acts = proposal ? <ProposalActs project={project} proposal={proposal} said={(why) => (failed.value = why)} answered={back} />
     : made!.undone ? null
-    : <Sign icon="undo" class="team-btn is-icon" label={w('team.undo')} aria-busy={busy || undefined} onClick={() => void undo()} />;
+    : <Sign icon="undo" class="team-btn is-icon" label={w('team.undo')} aria-busy={b.shows(`undo ${id}`) || undefined} onClick={() => void undo()} />;
   return (
     <Page title={x.line} bar={w('team.change')} status={stands} tone={tone} aside={asideOf(weave, wide, x.when)} from={w('team.coach')} wide={wide} close acts={acts}>
       {x.edits.map((e) => <Lines key={e.file} edit={e} />)}
@@ -87,9 +86,8 @@ function Lines({ edit }: { edit: Edit }) {
 /** What the person may do with a change that waits: let it go, once they confirm it, try it in a test round, keep it.
  * `said` is told why one failed; `answered`, that it was let go or kept. */
 export function ProposalActs({ project, proposal, said, answered }: { project: string; proposal: { id: string; testing: boolean }; said: (why: string | null) => void; answered?: () => void }) {
-  const [busy, setBusy] = useState<string | null>(null);
-  // Save waits for Weft's answer, and says why it failed beside it.
-  const b = useBusy();
+  // Test and Save wait for Weft's answer; Save says why it failed beside it.
+  const b = useBusy(`${project} ${proposal.id}`);
   const [sure, setSure] = useState(false);
   // Its Proceed waits, and says why it was refused.
   const drop = async () => {
@@ -100,12 +98,9 @@ export function ProposalActs({ project, proposal, said, answered }: { project: s
     answered?.();
     return null;
   };
-  const run = async (act: string) => {
-    setBusy(act);
-    const why = await m.weaveAct(project, act, proposal.id);
-    setBusy(null);
-    said(why);
-    if (!why && act !== 'test_proposal') answered?.();
+  const test = async () => {
+    const why = await b.press('test', () => m.weaveAct(project, 'test_proposal', proposal.id));
+    if (why !== undefined) said(why);
   };
   const save = async () => {
     said(null);
@@ -115,10 +110,10 @@ export function ProposalActs({ project, proposal, said, answered }: { project: s
   return (
     <>
       <Sign icon="bin" class="team-btn is-icon" label={w('team.drop')} onClick={() => setSure(true)} />
-      <button type="button" class={off ? 'team-btn team-btn--off' : 'team-btn'} aria-busy={busy === 'test_proposal' || undefined} onClick={() => !off && void run('test_proposal')}>{w(off ? 'team.testing_button' : 'team.test')}</button>
+      <button type="button" class={off ? 'team-btn team-btn--off' : 'team-btn'} aria-busy={b.shows('test') || undefined} onClick={() => !off && void test()}>{w(off ? 'team.testing_button' : 'team.test')}</button>
       <button type="button" {...b.on('accept', 'team-btn team-btn--go')} onClick={() => void save()}>{w('team.save')}</button>
       {b.why('accept')}
-      {sure && <Confirm question={w('confirm.drop_change')} what={w('confirm.drop_change_what')} cost="danger" act={w('act.drop')} onProceed={drop} onClose={() => setSure(false)} />}
+      {sure && <Confirm act="drop_change" onProceed={drop} onClose={() => setSure(false)} />}
     </>
   );
 }

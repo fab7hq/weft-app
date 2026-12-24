@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { clockHere } from '../bar';
 import { evalOf, lineSaid, ready } from '../evalline';
 import { byOn } from '../jobs';
+import { useLayer } from '../layers';
 import * as m from '../machine';
 import { adding, mentionAt, put } from '../mention';
 import { go } from '../nav';
@@ -27,18 +28,8 @@ import { FailedLine, useNow } from './Wait';
 const open = signal<{ agent: string; menu: 'inbox' | 'model' | 'effort' } | null>(null);
 const toggle = (agent: string, menu: 'inbox' | 'model' | 'effort') => (open.value = open.value?.agent === agent && open.value.menu === menu ? null : { agent, menu });
 
-/** A list over the foot goes on Esc, and on a press elsewhere. */
-function useShut(on: boolean, inside: string) {
-  useLayoutEffect(() => {
-    if (!on) return;
-    const press = (e: Event) => !(e.target as Element).closest?.(inside) && (open.value = null);
-    // Esc closes the confirmation over it first.
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.sure-backdrop') && (open.value = null);
-    addEventListener('pointerdown', press);
-    addEventListener('keydown', esc);
-    return () => (removeEventListener('pointerdown', press), removeEventListener('keydown', esc));
-  }, [on, inside]);
-}
+/** A list over the foot, open. A press in the confirmation over it is not elsewhere. */
+const useShut = (on: boolean, inside: string) => useLayer(on, 'menu', () => (open.value = null), `${inside}, .sure-backdrop`);
 
 /** The message as its inbox lists it: its state, why, and what to do with it. Weft never sends one twice by itself.
  * Delete asks first; why it failed is said under the conversation, as for Send. */
@@ -60,7 +51,7 @@ export function Letter({ agent, s, mail }: { agent: string; s: AgentSession; mai
         <Sign icon="edit" label={w('inbox.edit')} disabled={!connected} onClick={() => void edit(agent, mail.id)} />
         <Sign icon="bin" label={w('inbox.delete')} disabled={!connected} onClick={() => setSure(true)} />
       </span>
-      {sure && <Confirm question={w('confirm.delete_message')} what={w('confirm.delete_message_what')} cost="danger" act={w('act.delete')} onProceed={async () => void (await does_('delete'), setSure(false))} onClose={() => setSure(false)} />}
+      {sure && <Confirm act="delete_message" onProceed={async () => void (await does_('delete'), setSure(false))} onClose={() => setSure(false)} />}
     </div>
   );
 }

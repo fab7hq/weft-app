@@ -9,6 +9,7 @@ import { files } from '../evalask';
 import { findingWhat, fixLabel, lineWords, notRead, type Finding, type Fix, type NotRead } from '../skip';
 import { failed } from '../waits';
 import { w } from '../words';
+import { useBusy } from './Busy';
 import { Dot } from './Wait';
 
 /** A finding's line, as it is written into its file: on a phone it wraps only at its spaces. */
@@ -40,16 +41,15 @@ function Row({ f, take, busy }: { f: Finding; take: (fix: Fix) => void; busy: bo
 /** What the Eval may not need to read: how many files, and each finding with
  * its line. A line added, it is counted again (`again`). */
 export function SkipRows({ project, findings: found, again }: { project: string; findings: Finding[]; again: () => Promise<void> }) {
-  const [busy, setBusy] = useState<string | null>(null);
+  const b = useBusy(`skip ${project}`);
   const findings = found.filter((f) => f.fix);
   if (findings.length === 0) return null;
   const take = async (fix: Fix) => {
-    if (busy) return;
     failed.value = null;
-    setBusy(fix.line);
-    failed.value = await m.addSkip(project, fix);
-    if (!failed.value) await again();
-    setBusy(null);
+    await b.press(fix.line, async () => {
+      failed.value = await m.addSkip(project, fix);
+      if (!failed.value) await again();
+    });
   };
   return (
     <>
@@ -58,7 +58,7 @@ export function SkipRows({ project, findings: found, again }: { project: string;
         <span class="pending-reads-what">{files(findings.reduce((n, f) => n + f.files, 0))} <span class="pending-reads-since">{w('dialog.eval.skip_what')}</span></span>
       </div>
       <div class="skips">
-        {findings.map((f) => <Row key={`${f.kind}:${f.path}`} f={f} take={(fix) => void take(fix)} busy={busy !== null && busy === f.fix?.line} />)}
+        {findings.map((f) => <Row key={`${f.kind}:${f.path}`} f={f} take={(fix) => void take(fix)} busy={b.shows(f.fix!.line)} />)}
       </div>
     </>
   );

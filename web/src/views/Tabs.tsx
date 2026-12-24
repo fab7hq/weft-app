@@ -8,12 +8,13 @@
 import { signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import * as L from '../layout';
+import { useLayer } from '../layers';
 import * as m from '../machine';
 import { dropTab, held, hideTab, hideTabs, joinAll, most, nextPane, over, show, splitPane } from '../panes';
 import { SHAPE, TONE, standsOf } from '../stands';
 import { teamOfAgent, teamPaneName } from '../weave';
 import { w } from '../words';
-import { AgentItems, Item, keepFocus, useMenu } from './AgentMenu';
+import { AgentItems, Item, keepFocus } from './AgentMenu';
 
 /** A pane's title: a team agent's is `<team> · <agent>`, any other's `<project> · <harness>`. */
 export function tabTitle(a: m.Agent): string {
@@ -50,7 +51,7 @@ export const tabMenu = signal<{ pane: number; tabs: string[]; agent: string; x: 
 export function TabMenu({ machine, pane }: { machine: string; pane: number }) {
   const open = tabMenu.value?.pane === pane ? tabMenu.value : null;
   const shut = () => (tabMenu.value = null);
-  useMenu(open !== null, '.tab-menu', shut);
+  useLayer(open !== null, 'menu', shut, '.tab-menu');
   // Kept inside the window, whatever it holds.
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState({ left: 0, top: 0 });
@@ -85,7 +86,7 @@ const Icon = () => (
 /** The layout button and its menu: an item that cannot apply says why above the bar. */
 export function LayoutMenu({ machine, pane }: { machine: string; pane: number }) {
   const [open, setOpen] = useState(false);
-  useMenu(open, '.layout-at', () => setOpen(false));
+  useLayer(open, 'menu', () => setOpen(false), '.layout-at');
   if (most.value < 2) return null;
   const items: [string, () => void][] = [
     ['web.layout.split_right', () => splitPane(machine, pane, 'right')],

@@ -203,14 +203,41 @@ export function close(): void {
   jobs.value = {};
   settings.value = null;
   unsaved.value = null;
+  acts.clear();
   unanswered('left');
 }
 
 /** What was asked and not answered has no answer: whether it was done is not
- * known (`unknown`), or the person left that machine (`left`). */
+ * known (`unknown`), or the person left that machine (`left`). An act waits
+ * on: the machine is asked what became of it once it is there again. */
 function unanswered(code: 'unknown' | 'left'): void {
-  for (const done of waiting.values()) done({ type: 'error', code, lost: true, message: 'Not known: the connection closed.' });
-  waiting.clear();
+  for (const [req, done] of [...waiting]) {
+    if (acts.has(req)) continue;
+    waiting.delete(req);
+    done({ type: 'error', code, lost: true, message: 'Not known: the connection closed.' });
+  }
+}
+
+/** What does something, and so keeps an id until it is answered. A setting is read again instead. */
+const ACTS = new Set(['text', 'session', 'eval', 'act', 'start', 'resolve', 'skip_add', 'weave']);
+
+/** The acts the machine has not answered, by the request each went with. */
+const acts = new Map<number, { id: string; message: Record<string, unknown>; asked: Asked }>();
+
+/** The connection is back: ask what became of each act it dropped under. None is sent again. */
+function askAfter(): void {
+  for (const [req, act] of [...acts]) {
+    const now = nextReq++;
+    const { type, project, act: named } = act.message;
+    if (!send({ type: 'became', of: type, act_id: act.id, project, act: named, req: now })) return;
+    const done = waiting.get(req)!;
+    waiting.delete(req);
+    acts.delete(req);
+    act.asked.req = now;
+    acts.set(now, act);
+    // A Weft that cannot say knows no more than one that never heard of it.
+    waiting.set(now, (a) => done(a.code === 'bad_request' ? { ...a, code: 'unknown_act_id' } : a));
+  }
 }
 
 /** Not reached yet: after a while the page says it is waiting. */
@@ -307,6 +334,7 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       pinger = window.setInterval(() => ping(s), 20_000);
       void store.get<store.Kept>('macs', m.id).then((k) => store.set('macs', m.id, { ...k, address: reached ?? undefined }));
       sendSeen();
+      askAfter();
       // What the machine is doing is said again after a welcome; what is not said by then has ended.
       welcomedAgain();
       clearTimeout(toldAgain);
@@ -388,6 +416,7 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
     case 'error': {
       const done = waiting.get(Number(msg.req));
       waiting.delete(Number(msg.req));
+      acts.delete(Number(msg.req));
       done?.(msg);
       break;
     }
@@ -477,13 +506,23 @@ export function send(message: Record<string, unknown>): boolean {
 /** A request sent: its answer, and the number it went with, which the machine's job for it names. */
 export type Asked = Promise<Record<string, unknown>> & { req: number };
 
-/** A request: its answer, `ok` or `error`; not sent at all while not connected. */
+/** A request: its answer, `ok` or `error`; not sent at all while not connected.
+ * An act already asked and not answered is not sent a second time: both
+ * presses have its one answer. Two messages may well say the same. */
 export function request(message: Record<string, unknown>): Asked | null {
+  const type = String(message.type);
+  if (ACTS.has(type) && type !== 'text' && type !== 'session') {
+    const same = JSON.stringify(message);
+    const going = [...acts.values()].find((a) => JSON.stringify(a.message) === same);
+    if (going) return noted(type, going.asked), going.asked;
+  }
   const req = nextReq++;
-  if (!send({ ...message, req })) return null;
-  const answered = Object.assign(new Promise<Record<string, unknown>>((done) => waiting.set(req, done)), { req });
-  noted(message.type, req, answered);
-  return answered;
+  const id = ACTS.has(type) ? crypto.randomUUID() : null;
+  if (!send({ ...message, ...(id && { act_id: id }), req })) return null;
+  const asked = Object.assign(new Promise<Record<string, unknown>>((done) => waiting.set(req, done)), { req });
+  if (id) acts.set(req, { id, message, asked });
+  noted(type, asked);
+  return asked;
 }
 
 /** The machine's settings, asked of it. */

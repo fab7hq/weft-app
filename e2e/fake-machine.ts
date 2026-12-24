@@ -209,6 +209,8 @@ export class FakeMachine {
   /** Refuse new connections at the upgrade. */
   down = false;
   /** How an `act` is answered; else plain `ok`. */
+/** What became of an act asked after. */
+  onBecame: ((m: Record<string, any>) => Record<string, unknown>) | null = null;
   onAct: ((m: Record<string, unknown>) => Record<string, unknown>[]) | null = null;
   /** What each read answers from, unless `onRead` says otherwise. */
   reads: Reads = noReads();
@@ -286,7 +288,11 @@ export class FakeMachine {
             ws.send(JSON.stringify({ type: 'weaves', project, weaves: this.weaves[project] ?? [], templates: this.templates[project] ?? [] }));
           }
         }
-        if (m.type === 'act' && m.act === 'dismiss' && !this.onAct) {
+        if (m.type === 'became') {
+          // An act the connection dropped under: this machine heard of none unless a test says.
+          const o = this.onBecame?.(m) ?? { type: 'error', code: 'unknown_act_id', message: 'no such act' };
+          ws.send(JSON.stringify({ ...o, req: m.req }));
+        } else if (m.type === 'act' && m.act === 'dismiss' && !this.onAct) {
           // A reopened project dismissed: it closes on the machine.
           this.tree = (this.tree ?? treeOf(this.agents)).filter((p) => p.project !== m.project);
           ws.send(JSON.stringify({ type: 'ok', req: m.req }));

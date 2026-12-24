@@ -14,6 +14,7 @@ import { failed, why } from '../waits';
 import { teamOfAgent, titleOf } from '../weave';
 import { resolvedTheme } from '../theme';
 import { agentName, fill, w } from '../words';
+import { useBusy } from './Busy';
 import { HeaderPills, Strips } from './Status';
 import { Dot } from './Wait';
 import { TeamsRows } from './Weave';
@@ -175,20 +176,19 @@ function Search() {
  * when, that its agents ended, and Dismiss, which closes it there. */
 function Reopened({ p, machine }: { p: m.Project; machine: Machine }) {
   // Why not stays said until the person acts again.
-  const [busy, setBusy] = useState(false);
+  const b = useBusy(`project ${p.project}`);
   const dismiss = async (e: Event) => {
     e.stopPropagation();
-    if (busy) return;
-    setBusy(true);
-    const answer = await m.request({ type: 'act', act: 'dismiss', project: p.project });
-    setBusy(false);
-    if (!answer) failed.value = w('web.why.not_connected');
-    else if (answer.type === 'error') failed.value = why(answer);
+    const said = await b.press('dismiss', async () => {
+      const answer = await m.request({ type: 'act', act: 'dismiss', project: p.project });
+      return answer ? (answer.type === 'error' ? why(answer) : null) : w('web.why.not_connected');
+    });
+    if (said) failed.value = said;
   };
   return (
     <div class="reopened" role="note">
       <p class="reopened-notice">{fill('web.reopened.notice', { machine: machine.name, time: clockHere(p.reopened ?? 0) })}</p>
-      <button class="start-button reopened-dismiss" type="button" aria-busy={busy || undefined} onClick={(e) => void dismiss(e)}>{w('web.reopened.dismiss')}</button>
+      <button class="start-button reopened-dismiss" type="button" aria-busy={b.shows('dismiss') || undefined} onClick={(e) => void dismiss(e)}>{w('web.reopened.dismiss')}</button>
     </div>
   );
 }

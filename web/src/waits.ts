@@ -2,7 +2,7 @@
 // where the person acted; and why one failed, said there until the person
 // acts again. Nothing still working shows as empty, as none or as failed.
 import { refused } from './refused';
-import { signal } from '@preact/signals';
+import { computed, signal } from '@preact/signals';
 import * as J from './jobs';
 import { w } from './words';
 
@@ -27,14 +27,23 @@ export const isLong = (since: number, now: number) => now - since >= LONG_AFTER;
 /** An act working after a yes, in the bar's place: its words, what it is on,
  * since when. */
 export interface Working {
+  /** The act and what it is on: the same one does not run twice at once, and any other does. */
+  of: string;
   words: string;
   about: string;
   since: number;
-  /** The request it sent: the machine's job for it says its steps. */
-  req?: number;
+  /** The request it goes with: the machine's job for it says its steps. */
+  readonly req?: number;
 }
 
-export const working = signal<Working | null>(null);
+/** Every act working, the newest last. */
+export const works = signal<Working[]>([]);
+
+/** The one the bar shows. */
+export const working = computed<Working | null>(() => works.value.at(-1) ?? null);
+
+/** Whether this act on this thing works. */
+export const isWorking = (of: string) => works.value.some((x) => x.of === of);
 
 /** Why the last wait failed: said where its work was shown, until the person acts again. */
 export const failed = signal<string | null>(null);
@@ -64,7 +73,7 @@ export const why = (a: Answer) => refused(a as Record<string, unknown>);
 
 /**
  * Show `shown` working in the bar while the machine answers what `ask` sent;
- * nothing runs while another is working. Its refusal, or that nothing could
+ * the same act does not run twice at once. Its refusal, or that nothing could
  * be sent, stays as `failed` unless `keep` takes it. The answer, or null when
  * nothing was sent.
  */
@@ -73,20 +82,22 @@ export async function during(
   ask: () => Promise<Answer> | null,
   keep: (a: Answer) => boolean = () => false,
 ): Promise<Answer | null> {
-  if (working.value) return null;
+  if (isWorking(shown.of)) return null;
   failed.value = null;
   const asked = ask();
   if (!asked) {
     failed.value = w('web.why.not_connected');
     return null;
   }
-  working.value = { ...shown, since: Date.now(), req: reqOf(asked) };
+  // After a lost connection it goes with another request.
+  const now: Working = { ...shown, since: Date.now(), get req() { return reqOf(asked); } };
+  works.value = [...works.value, now];
   try {
     const answer = await asked;
     if (answer.type === 'error' && !keep(answer)) failed.value = why(answer);
     return answer;
   } finally {
-    working.value = null;
+    works.value = works.value.filter((x) => x !== now);
   }
 }
 

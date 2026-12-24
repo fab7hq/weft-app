@@ -69,9 +69,8 @@ export function Machines({ list, wide, onRemoved }: { list: api.Machine[]; wide:
       </div>
       {sure && (
         <Confirm
-          question={fill('web.machines.remove_sure', { machine: sure.name })}
-          what={fill('web.machines.remove_what', { machine: sure.name })}
-          cost="warn"
+          act="remove_machine"
+          about={{ machine: sure.name }}
           onProceed={() => remove(sure)}
           onClose={() => setSure(null)}
         />

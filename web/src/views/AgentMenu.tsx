@@ -3,9 +3,11 @@
 // menu, with closing tabs; on a phone, the header's ⋯.
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
+import asksFirst from '../asks_first.json';
+import { useLayer } from '../layers';
 import * as m from '../machine';
-import { swap } from '../nav';
+import { still, swap } from '../nav';
 import { does } from '../speak';
 import { setDraft, talkOf } from '../talks';
 import { during } from '../waits';
@@ -17,23 +19,11 @@ const ending = signal<string | null>(null);
 /** A press on a menu leaves the keys where they were. */
 export const keepFocus = (e: MouseEvent) => e.preventDefault();
 
-/** A menu goes on Esc, on a press outside `inside`, and when the window loses the keys. */
-export function useMenu(open: boolean, inside: string, shut: () => void): void {
-  useEffect(() => {
-    if (!open) return;
-    const press = (e: Event) => !(e.target as Element).closest?.(inside) && shut();
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && shut();
-    addEventListener('pointerdown', press);
-    addEventListener('keydown', key);
-    addEventListener('blur', shut);
-    return () => (removeEventListener('pointerdown', press), removeEventListener('keydown', key), removeEventListener('blur', shut));
-  }, [open]);
-}
-
 /** A new session starts at once, with nothing to confirm. */
 async function another(machine: string, a: m.Agent): Promise<void> {
-  const answer = await during({ words: fill('wait.starting', { harness: a.harness }), about: a.project }, () => m.request({ type: 'start', project: a.project, harness: a.harness }));
-  if (answer?.type === 'ok' && answer.agent) swap({ name: 'agent', machine, agent: String(answer.agent) });
+  const here = still();
+  const answer = await during({ of: `start ${a.project} ${a.harness}`, words: fill('wait.starting', { harness: a.harness }), about: a.project }, () => m.request({ type: 'start', project: a.project, harness: a.harness }));
+  if (answer?.type === 'ok' && answer.agent && here()) swap({ name: 'agent', machine, agent: String(answer.agent) });
 }
 
 /** The app's own review, put in the message field for the person to finish and send. */
@@ -66,7 +56,7 @@ export function AgentItems({ machine, agent, shut, amid }: { machine: string; ag
 /** A phone's ⋯, at the right of an agent's header. */
 export function AgentMore({ machine, agent }: { machine: string; agent: string }) {
   const [open, setOpen] = useState(false);
-  useMenu(open, '.agent-more-at', () => setOpen(false));
+  useLayer(open, 'menu', () => setOpen(false), '.agent-more-at');
   if (!m.sessions.value[agent]) return null;
   return (
     <div class="agent-more-at">
@@ -81,18 +71,19 @@ export function EndBar() {
   const agent = ending.value;
   const s = agent === null ? undefined : m.sessions.value[agent]?.session;
   const shut = () => (ending.value = null);
-  useMenu(s !== undefined, '.end-bar', shut);
+  useLayer(s !== undefined, 'dialog', shut, '.end-bar');
   if (!agent || !s) return null;
-  const title = fill('desktop.end.title', { harness: s.harness });
+  const asks = asksFirst.end_agent;
+  const title = fill(asks.question, { harness: s.harness });
   return (
     <div class="pending-bar pending-bar--warn end-bar" role="dialog" aria-label={title}>
       <div class="pending-head"><span class="pending-what">{title}</span></div>
-      <p class="pending-why">{w('desktop.end.what')}</p>
+      <p class="pending-why">{w(asks.what)}</p>
       {s.turn === true && <p class="pending-why ask-hint">{w('desktop.end.works')}</p>}
       <div class="pending-acts">
         <span class="spacer" />
         <button class="tree-act" type="button" onClick={shut}>{w('act.close')}</button>
-        <button class="tree-act tree-act--warn" type="button" onClick={() => (shut(), void does(agent, { verb: 'end' }))}>{w('desktop.end.yes')}</button>
+        <button class="tree-act tree-act--warn" type="button" onClick={() => (shut(), void does(agent, { verb: 'end' }))}>{w(asks.yes)}</button>
       </div>
     </div>
   );

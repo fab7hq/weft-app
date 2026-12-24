@@ -33,7 +33,7 @@ export default defineConfig({
   ],
   webServer: {
     command:
-      `node e2e/dev-vars.mjs && npx vite build web && npx wrangler d1 migrations apply weft --local --persist-to ${STATE} && npx wrangler dev --port ${PORT} --local-protocol https --persist-to ${STATE}`,
+      `node e2e/dev-vars.mjs && npx vite build web && npx wrangler d1 migrations apply weft --local --persist-to ${STATE} && npx wrangler dev --port ${PORT} --inspector-port ${PORT + 1000} --local-protocol https --persist-to ${STATE}`,
     url: `https://localhost:${PORT}/`,
     ignoreHTTPSErrors: true,
     reuseExistingServer: false,

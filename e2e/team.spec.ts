@@ -387,3 +387,41 @@ test('Drop of what the coach proposes asks first, and lets it go', async ({ begi
   await sure.getByRole('button', { name: 'Drop' }).click();
   await expect.poll(() => weaveActs(a).slice(before).map((x) => x.act)).toEqual(['weave.drop_proposal']);
 });
+
+test('an act on one team leaves the same act on another free, and is still held when the person comes back to it', async ({ begin }) => {
+  const a = await begin(base((s) => void (s.weaves.weft = [ready(), { ...ready(), weave: 'garden' }])), NOON);
+  a.machine.onWeave = () => [];
+  await team(a);
+  await button(a, 'Run now').click();
+  await expect(button(a, 'Run now')).toHaveClass(/is-busy/);
+  // Without a reload: the page that asked is left, and come back to.
+  const show = async (name: string) => {
+    if (!a.wide) await a.page.evaluate(() => history.back());
+    await row(a, name).click();
+    await expect(a.page.locator('.team-rows')).toBeVisible();
+  };
+  await show('garden');
+  await expect(button(a, 'Run now')).not.toHaveAttribute('aria-busy');
+  await button(a, 'Run now').click();
+  await expect.poll(() => verbs(a).map((v) => `${v.verb} ${v.name}`)).toEqual(['run game-research', 'run garden']);
+  await show('game research');
+  await expect(button(a, 'Run now')).toHaveClass(/is-busy/);
+});
+
+for (const known of [true, false]) {
+  test(`the connection drops during Run now: it is asked after, never sent again, ${known ? 'and is done' : 'and says when that is not known'}`, async ({ begin }) => {
+    const a = await begin(base((s) => void (s.weaves.weft = [ready()])), NOON);
+    a.machine.onWeave = () => [];
+    if (known) a.machine.onBecame = () => ({ type: 'ok', answer: { run: true } });
+    await team(a);
+    await button(a, 'Run now').click();
+    await expect.poll(() => verbs(a)).toHaveLength(1);
+    a.machine.drop();
+    await expect.poll(() => a.machine.of('became'), { timeout: 15_000 }).toEqual([expect.objectContaining({ of: 'weave', act_id: a.machine.of('weave')[0].act_id })]);
+    await expect(button(a, 'Run now')).not.toHaveClass(/is-busy/);
+    const said = a.page.locator('.busy-why');
+    if (known) await expect(said).toHaveCount(0);
+    else await expect(said).toHaveText('✗ Not known if it was done');
+    expect(verbs(a)).toHaveLength(1);
+  });
+}

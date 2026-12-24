@@ -10,7 +10,8 @@ import * as J from '../jobs';
 import { type Progress, RING, arcs } from '../progress';
 import { elapsed } from '../waits';
 import { fill, w } from '../words';
-import { act, acting } from './Asked';
+import { waits } from '../acts';
+import { act, evalAct } from './Asked';
 import { Steps, useNow } from './Wait';
 
 /** The ring: 150 px, or 110 px beside the steps once the list has come. */
@@ -82,5 +83,5 @@ export function Running({ machine, project, eval: id, progress, wide, small = fa
 
 /** Stop Eval, at the foot of the view: a plain button that asks the machine's one Stop dialog. */
 export function StopEval({ project, eval: id }: { project: string; eval: string }) {
-  return <button class="tree-act ev-stop" type="button" aria-busy={acting.value === 'stop' || undefined} onClick={() => void act({ act: 'stop', project, eval: id })}>{w('dialog.stop_eval.go')}</button>;
+  return <button class="tree-act ev-stop" type="button" aria-busy={waits(evalAct(project, id, 'stop')) || undefined} onClick={() => void act({ act: 'stop', project, eval: id })}>{w('dialog.stop_eval.go')}</button>;
 }

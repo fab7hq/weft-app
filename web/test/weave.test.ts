@@ -91,6 +91,9 @@ describe('a team', () => {
     const lost = delivery();
     (lost.staged as Record<string, unknown>[])[0].lost = ['analyst.2'];
     expect(teamAt(lost).asks[0].about).toBe('analyst.2 gave no report. Proceed goes on without it');
+    // One whose agent could not be started says so.
+    (lost.staged as Record<string, unknown>[])[0].why = 'not_started';
+    expect(teamAt(lost).asks[0].about).toBe('Weft could not start promoter. Proceed tries again');
   });
 
   it('says a running team with nothing at work is ready, not working', () => {

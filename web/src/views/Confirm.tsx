@@ -2,17 +2,21 @@
 //: the question, what it does, Cancel and
 // Proceed, coloured by what it costs. Cancel, Esc or a press outside closes it.
 import { createPortal } from 'preact/compat';
-import { useLayoutEffect } from 'preact/hooks';
-import { w } from '../words';
+import { useLayer } from '../layers';
+import asksFirst from '../asks_first.json';
+import { fill, w } from '../words';
 import { useBusy } from './Busy';
 
-export type Cost = 'go' | 'warn' | 'danger';
+/** An act that asks first, by its name in the table both apps have from Weft. */
+export type Asks = keyof typeof asksFirst;
 
-/** Proceed, labelled `act` when it has its own word, works until what it does has answered, the dialog staying; why
- * it was refused, or that it could not reach Weft, is said beside it until the person acts again. Drawn over the
- * whole app, whatever it is opened from. */
-export function Confirm({ question, what, cost, act, onProceed, onClose }: { question: string; what: string; cost: Cost; act?: string; onProceed: () => void | string | null | Promise<void | string | null>; onClose: () => void }) {
-  const b = useBusy();
+/** The confirmation of `act`, `about` filling its words. Proceed, named as the act says, works until what it does has
+ * answered, the dialog staying; why it was refused, or that it could not reach Weft, is said beside it until the
+ * person acts again. Drawn over the whole app, whatever it is opened from. */
+export function Confirm({ act, about = {}, onProceed, onClose }: { act: Asks; about?: Record<string, string>; onProceed: () => void | string | null | Promise<void | string | null>; onClose: () => void }) {
+  const asks = asksFirst[act];
+  const [question, what] = [fill(asks.question, about), fill(asks.what, about)];
+  const b = useBusy(`${question} ${what}`);
   const proceed = () => b.press('proceed', async () => {
     try {
       return (await onProceed()) || null;
@@ -20,12 +24,7 @@ export function Confirm({ question, what, cost, act, onProceed, onClose }: { que
       return w('refused.unreached');
     }
   });
-  // At commit, not after paint, so an Esc pressed as it shows still closes it.
-  useLayoutEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    addEventListener('keydown', esc);
-    return () => removeEventListener('keydown', esc);
-  }, [onClose]);
+  useLayer(true, 'dialog', onClose);
   return createPortal(
     <div class="sure-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="sure" role="dialog" aria-modal="true" aria-label={question}>
@@ -34,7 +33,7 @@ export function Confirm({ question, what, cost, act, onProceed, onClose }: { que
         <div class="sure-acts">
           <button type="button" class="sure-act" onClick={onClose}>{w('act.cancel')}</button>
           {b.why('proceed')}
-          <button type="button" {...b.on('proceed', `sure-act sure-act--${cost}`)} onClick={() => void proceed()}>{act ?? w('act.proceed')}</button>
+          <button type="button" {...b.on('proceed', `sure-act sure-act--${asks.cost}`)} onClick={() => void proceed()}>{w(asks.yes)}</button>
         </div>
       </div>
     </div>,

@@ -109,6 +109,34 @@ export function leave(names: View['name'][]): void {
   if (n) history.go(-n);
 }
 
+/** A view as a place: the item picked in it is no other place. */
+const placeOf = (v: View | undefined) => JSON.stringify(v && { ...v, at: undefined });
+
+/** Whether the person is still where they are now: asked before a request, so that what its answer opens is opened only
+ * there. One who went elsewhere stays there. */
+export function still(): () => boolean {
+  const place = placeOf(here());
+  return () => placeOf(here()) === place;
+}
+
+/** Take the places that are gone off the stack, so that Back never leads to one. The first place stays. */
+export function forget(gone: (v: View) => boolean): void {
+  const kept = stack.value.filter((v, i) => i === 0 || !gone(v));
+  const n = stack.value.length - kept.length;
+  if (!n) return;
+  stack.value = kept;
+  history.go(-n);
+}
+
+/** `next` in the place of `view`, wherever that stands. */
+export const put = (view: View, next: View) => void (stack.value = stack.value.map((v) => (v === view ? next : v)));
+
+/** The places of one team. */
+export const ofTeam = (project: string, weave: string) => (v: View) => {
+  const t = teamShown(v);
+  return t?.project === project && t.weave === weave;
+};
+
 addEventListener('popstate', (e) => {
   const depth = (e.state as { depth?: number } | null)?.depth ?? 0;
   stack.value = stack.value.slice(0, depth + 1);

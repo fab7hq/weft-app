@@ -9,7 +9,6 @@ import { person, signIn } from './seed';
 
 const AMBER = 'rgb(237, 187, 91)';
 const RED = 'rgb(248, 81, 73)';
-const BLUE = 'rgb(88, 166, 255)';
 
 async function opened(page: Page, context: BrowserContext) {
   const machine = await FakeMachine.start();
@@ -449,20 +448,20 @@ test('each act that leaves asks first, and Cancel, Esc or a press outside does n
   const machine = await opened(page, context);
   await settings(page, info, /^Account/);
   const account: [string, string, string, string][] = [
-    ['Sign out', 'Sign out of Weft here?', 'You sign out on this device. It stays allowed on your machines, so signing in again opens them.', BLUE],
-    ['Forget this device', 'Forget this device?', 'This device drops its name, its tokens and its notifications.', AMBER],
+    ['Sign out', 'Sign out of Weft here?', 'You sign out on this device. It stays allowed on your machines, so signing in again opens them.', 'go'],
+    ['Forget this device', 'Forget this device?', 'This device drops its name, its tokens and its notifications.', 'warn'],
   ];
   const detail: [string, string, string, string][] = [
-    ['Sign out everywhere', 'Sign out everywhere?', 'Every phone and browser signed in as octo signs out. Each stays allowed on your machines.', BLUE],
-    ['Delete my account', 'Delete your account?', "Your account, its sign-ins and its machines leave Weft's service, on every device.", RED],
+    ['Sign out everywhere', 'Sign out everywhere?', 'Every phone and browser signed in as octo signs out. Each stays allowed on your machines.', 'go'],
+    ['Delete my account', 'Delete your account?', "Your account, its sign-ins and its machines leave Weft's service, on every device.", 'danger'],
   ];
   const each = async (asks: [string, string, string, string][]) => {
-    for (const [act, question, what, colour] of asks) {
+    for (const [act, question, what, cost] of asks) {
       await page.getByRole('button', { name: act, exact: true }).click();
       const sure = page.getByRole('dialog', { name: question });
       await expect(sure).toContainText(what);
       await expect(sure.getByRole('button')).toHaveText(['Cancel', 'Proceed']);
-      expect(await sure.getByRole('button', { name: 'Proceed' }).evaluate((el) => getComputedStyle(el).color)).toBe(colour);
+      await expect(sure.getByRole('button', { name: 'Proceed' })).toHaveClass(`sure-act sure-act--${cost}`);
       await sure.getByRole('button', { name: 'Cancel' }).click();
       await expect(sure).toHaveCount(0);
       await page.getByRole('button', { name: act, exact: true }).click();
@@ -556,9 +555,9 @@ test('forgetting this device drops what was being written, and makes the machine
   await machine.close();
 });
 
-test('a project\'s row starts an agent and has no settings of its own', async ({ page, context }) => {
+test('a project\'s row starts an agent, has a menu, and no settings of its own', async ({ page, context }) => {
   const machine = await opened(page, context);
   const row = page.getByRole('treeitem', { name: 'weft', exact: true });
-  await expect(row.getByRole('button')).toHaveText(['+']);
+  await expect(row.getByRole('button')).toHaveText(['⋯', '+']);
   await machine.close();
 });

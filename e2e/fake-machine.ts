@@ -292,8 +292,8 @@ export class FakeMachine {
           // An act the connection dropped under: this machine heard of none unless a test says.
           const o = this.onBecame?.(m) ?? { type: 'error', code: 'unknown_act_id', message: 'no such act' };
           ws.send(JSON.stringify({ ...o, req: m.req }));
-        } else if (m.type === 'act' && m.act === 'dismiss' && !this.onAct) {
-          // A reopened project dismissed: it closes on the machine.
+        } else if (m.type === 'act' && (m.act === 'dismiss' || m.act === 'close') && !this.onAct) {
+          // A reopened project dismissed, or one closed: it goes on the machine.
           this.tree = (this.tree ?? treeOf(this.agents)).filter((p) => p.project !== m.project);
           ws.send(JSON.stringify({ type: 'ok', req: m.req }));
           this.send({ type: 'tree', tree: this.tree });

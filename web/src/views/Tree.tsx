@@ -6,15 +6,19 @@ import { signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import { agentTime, clockHere } from '../bar';
+import { stopsOf } from '../closing';
 import * as J from '../jobs';
 import * as m from '../machine';
 import { go } from '../nav';
+import { useLayer } from '../layers';
 import { SHAPE, TONE, standsOf } from '../stands';
 import { failed, why } from '../waits';
 import { teamOfAgent, titleOf } from '../weave';
 import { resolvedTheme } from '../theme';
 import { agentName, fill, w } from '../words';
+import { Item } from './AgentMenu';
 import { useBusy } from './Busy';
+import { Confirm } from './Confirm';
 import { HeaderPills, Strips } from './Status';
 import { Dot } from './Wait';
 import { TeamsRows } from './Weave';
@@ -107,7 +111,7 @@ export const mineOf = (p: m.Project) => p.agents.rows.filter((s) => !teamOfAgent
 export const rowKey = (s: m.Session) => s.session || s.agent || '';
 
 /** How a row's session stands: as its machine says while a tab holds it, else ended. */
-const rowStands = (s: m.Session) => (s.agent && (s.state !== 'ended' || m.sessions.value[s.agent]) ? standsOf(s.agent) : { mark: s.state === 'ended' ? ('ended' as const) : ('unknown' as const), said: w(s.state === 'ended' ? 'session.ended' : 'session.unknown') });
+export const rowStands = (s: m.Session) => (s.agent && (s.state !== 'ended' || m.sessions.value[s.agent]) ? standsOf(s.agent) : { mark: s.state === 'ended' ? ('ended' as const) : ('unknown' as const), said: w(s.state === 'ended' ? 'session.ended' : 'session.unknown') });
 
 /** What an agent's row draws, here and in a phone's list of agents: its shape, what it was asked (else its app), then its app, how it stands and when. */
 export function AgentRowBody({ p, s }: { p: m.Project; s: m.Session }) {
@@ -194,6 +198,30 @@ function Reopened({ p, machine }: { p: m.Project; machine: Machine }) {
   );
 }
 
+/** A project row's ⋯: closing it, everywhere, once the person has seen what stops. */
+function ProjectMore({ p }: { p: m.Project }) {
+  const [open, setOpen] = useState(false);
+  const [sure, setSure] = useState(false);
+  useLayer(open, 'menu', () => setOpen(false), '.tree-more-at');
+  const stops = sure ? stopsOf(p) : null;
+  // It goes from the list once its machine has closed it, and this with it.
+  const close = async () => {
+    const answer = await m.request({ type: 'act', act: 'close', project: p.project });
+    if (!answer) return w('web.why.not_connected');
+    if (answer.type === 'error') return why(answer);
+    setSure(false);
+    return null;
+  };
+  // Its presses are its own: the row under it folds.
+  return (
+    <span class="tree-more-at" role="none" onClick={(e) => e.stopPropagation()}>
+      <button class="tree-plus" type="button" aria-label={fill('web.project.menu', { project: p.project })} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>⋯</button>
+      {open && <div class="layout-menu" role="menu"><Item act={() => (setOpen(false), setSure(true))}>{fill('desktop.project.menu_close', { project: p.project })}</Item></div>}
+      {sure && <Confirm act={stops ? 'close_running_project' : 'close_project'} about={{ project: p.project }} stops={stops} onProceed={close} onClose={() => setSure(false)} />}
+    </span>
+  );
+}
+
 const Section = ({ name }: { name: string }) => <div class="tree-section" role="none"><span class="tree-section-name">{name}</span></div>;
 
 /** A project's rows; searching for `q`, those that match, every project open. */
@@ -213,6 +241,7 @@ function ProjectRows({ p, moves, q }: { p: m.Project; moves: Moves; q: string })
         {/* What a search found, or a project reopened; folded, what waits in it. */}
         {(q || p.reopened) && <span class="tree-aside">{q ? fill('tree.match', { n: String(agents.length + teams.length) }) : w('web.reopened')}</span>}
         {!open && !p.reopened && p.needs > 0 && <span class="tree-aside needs" data-needs-you="true">{`■ ${p.needs}`}</span>}
+        <ProjectMore p={p} />
         <button class="tree-plus" type="button" aria-label={fill('web.start.in', { project: p.project })} onClick={(e) => (e.stopPropagation(), go({ name: 'start', machine: machine.id, from: p.project, project: p.project }))}>+</button>
       </div>
       {open && p.reopened && <Reopened p={p} machine={machine} />}

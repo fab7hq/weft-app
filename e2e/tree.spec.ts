@@ -2,6 +2,7 @@
 // starting an agent from a project's +; on a phone, the agent shown among them.
 import { agent, base, button, codex, expect, needs, open, permission, row, test, type At } from './app';
 import { AGY, CLAUDE, CODEX, DOCS, WEFT, tab, told } from './sample';
+import { readyView } from './teams';
 import { pull, swipeLeft, swipeRight } from './touch';
 
 const dot = (a: At, name: string) => row(a, name).locator('.agent-dot');
@@ -120,6 +121,56 @@ test('a list longer than the screen scrolls', async ({ begin }) => {
   await expect(last).toBeInViewport();
 });
 
+const closing = (a: At) => a.page.getByRole('dialog', { name: 'Close weft?' });
+const asksToClose = async (a: At, project = 'weft') => {
+  await button(a, `More for ${project}`).click();
+  await a.page.getByRole('menu').getByRole('menuitem', { name: `Close ${project}…` }).click();
+};
+
+test('closing a project lists the agents and teams that stop, and it goes once its machine has closed it', async ({ begin }) => {
+  const a = await begin();
+  await open(a);
+  await asksToClose(a);
+  await expect(closing(a).getByRole('listitem')).toHaveText([/fix login.*ready/, /health endpoint.*working|health endpoint.*running/, /readme fix.*ready/, /game research.*working/]);
+  await expect(closing(a)).toContainText('Teams start on their own again once you open it on the desktop.');
+  await expect(row(a, 'weft')).toHaveAttribute('aria-expanded', 'true');
+  await closing(a).getByRole('button', { name: 'Cancel' }).click();
+  await expect(closing(a)).toHaveCount(0);
+  expect(a.machine.of('act')).toEqual([]);
+  await asksToClose(a);
+  await closing(a).getByRole('button', { name: 'Stop and close' }).click();
+  await expect.poll(() => a.machine.of('act')).toEqual([expect.objectContaining({ act: 'close', project: 'weft' })]);
+  await expect(row(a, 'weft')).toHaveCount(0);
+  await expect(closing(a)).toHaveCount(0);
+  await expect(row(a, 'docs')).toBeVisible();
+});
+
+test('a project where nothing runs closes without a list', async ({ begin }) => {
+  const a = await begin(base((s) => {
+    s.weaves.weft = [{ ...readyView(), running: false }];
+    s.agents = s.agents.filter((x) => x.project !== 'weft');
+    s.tree[0].agents.rows = s.tree[0].agents.rows.filter((r) => r.state === 'ended');
+  }));
+  await open(a);
+  await asksToClose(a);
+  await expect(closing(a)).toContainText('Nothing is deleted.');
+  await expect(closing(a).getByRole('listitem')).toHaveCount(0);
+  await closing(a).getByRole('button', { name: 'Close it' }).click();
+  await expect.poll(() => a.machine.of('act')).toEqual([expect.objectContaining({ act: 'close', project: 'weft' })]);
+});
+
+test('a close the machine refuses says why, and the project stays', async ({ begin }) => {
+  const a = await begin();
+  a.machine.onAct = (m) => [{ type: 'error', req: m.req, code: 'older', message: 'an older weft' }];
+  await open(a);
+  await asksToClose(a);
+  await closing(a).getByRole('button', { name: 'Stop and close' }).click();
+  await expect(closing(a).getByRole('alert')).toBeVisible();
+  await expect(closing(a).getByRole('button', { name: 'Stop and close' })).toBeEnabled();
+  await closing(a).getByRole('button', { name: 'Cancel' }).click();
+  await expect(row(a, 'weft')).toBeVisible();
+});
+
 test.describe('a phone’s agent', () => {
   test.skip(({ isMobile }) => !isMobile, 'a phone');
   const name = (a: At) => a.page.locator('.agent-name');
@@ -148,8 +199,8 @@ test.describe('a phone’s agent', () => {
     const a = await begin();
     await codex(a);
     await name(a).click();
-    const list = a.page.getByRole('dialog', { name: 'Agents' });
-    await expect(list.getByRole('heading')).toHaveText(['Agents', 'weft', 'docs']);
+    const list = a.page.getByRole('dialog', { name: 'Agents and teams' });
+    await expect(list.getByRole('heading')).toHaveText(['Agents and teams', 'weft', 'docs']);
     await expect(list.getByRole('button', { name: 'health endpoint' })).toHaveAttribute('aria-current', 'true');
     await pull(list, 200);
     await expect(list).toHaveCount(0);
@@ -159,6 +210,39 @@ test.describe('a phone’s agent', () => {
     await expect.poll(() => a.machine.of('follow').at(-1)?.agent).toBe(DOCS);
     await button(a, '‹ docs').or(button(a, '‹ weft')).first().click();
     await expect(row(a, 'fix login · claude')).toBeVisible();
+  });
+});
+
+test.describe('a phone’s quick list', () => {
+  test.skip(({ isMobile }) => !isMobile, 'a phone');
+  const list = (a: At) => a.page.getByRole('dialog', { name: 'Agents and teams' });
+
+  test('it has the agents and teams that are on; what ended or stopped is in the full list alone', async ({ begin }) => {
+    const a = await begin(base((s) => void (s.weaves.weft = [readyView(), { ...readyView(), weave: 'old-team', running: false }])));
+    await open(a);
+    await expect(row(a, 'lint pass · grok')).toBeVisible();
+    await expect(row(a, 'old team')).toBeVisible();
+    await row(a, 'health endpoint · codex').click();
+    await a.page.locator('.agent-name').click();
+    await expect(list(a)).toContainText('game research');
+    await expect(list(a)).toContainText('fix login');
+    await expect(list(a)).not.toContainText('lint pass');
+    await expect(list(a)).not.toContainText('old team');
+  });
+
+  test('a team’s name opens it too, and it goes from a team to an agent and back', async ({ begin }) => {
+    const a = await begin();
+    await open(a);
+    await row(a, 'game research').click();
+    await expect(a.page.locator('.team-rows')).toBeVisible();
+    await a.page.locator('.agent-name').click();
+    await list(a).getByRole('button', { name: 'docs links' }).click();
+    await expect(list(a)).toHaveCount(0);
+    await expect.poll(() => a.machine.of('follow').at(-1)?.agent).toBe(DOCS);
+    await a.page.locator('.agent-name').click();
+    await list(a).getByText('game research').first().click();
+    await expect(list(a)).toHaveCount(0);
+    await expect(a.page.locator('.team-rows')).toBeVisible();
   });
 });
 

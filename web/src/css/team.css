@@ -18,15 +18,16 @@
 .tree-row--team .tree-aside.needs { color: var(--fab7-amber-text); }
 .tree-row--team .tree-aside.good { color: var(--fab7-teal); }
 /* In a phone's list of agents. */
-.agents-sheet .tree-row--team { height: 36px; gap: 8px; cursor: pointer; }
+.agents-sheet .tree-row--team { height: 44px; gap: 8px; cursor: pointer; }
 .agents-sheet .tree-row--team-agent .agent-title { font-size: 13.5px; }
 .agents-sheet .tree-row--team[aria-current="true"] .tree-name { font-weight: 600; }
 
 /* A page: a phone's scrolls under its bar; a desktop's fills the pane beside the tree. */
 .team-page { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: 16px; }
 .team-page--wide { padding: 16px 24px; }
-.team-title { flex: 1; font-size: 17px !important; }
 .appbar .team-btn { flex: none; }
+/* As wide as an agent's ⋯, so a team's name stands where an agent's does. */
+.appbar-even { flex: none; width: 34px; }
 
 /* The head: what the team does, its state, Coach and Stop. */
 .team-head { display: flex; align-items: center; gap: 12px; padding-bottom: 4px; }

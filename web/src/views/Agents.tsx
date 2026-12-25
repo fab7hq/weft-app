@@ -1,5 +1,5 @@
-// On a phone, where the open agent is among every open project's agents: the header names it and
-// opens the list of them; the dots under it say where it is; a swipe on
+// On a phone, where the open agent is among every open project's agents: the header names it, as it does a team, and
+// opens the list of what is at work; the dots under it say where it is; a swipe on
 // either moves to the next or the previous one, and never scrolls the pane.
 // A team's panes sit together, the lead first, so its agents are a swipe apart.
 import { computed } from '@preact/signals';
@@ -8,10 +8,10 @@ import { useLayer } from '../layers';
 import * as m from '../machine';
 import { swap } from '../nav';
 import { tabbed } from '../panes';
-import { byTeam, teamOfAgent, teamPaneName } from '../weave';
+import { byTeam, isOn, teamOfAgent, teamPaneName } from '../weave';
 import { agentName, w } from '../words';
 import { SHAPE, TONE, standsOf } from '../stands';
-import { AgentRowBody, mineOf, openRow, rowKey } from './Tree';
+import { AgentRowBody, mineOf, openRow, rowKey, rowStands } from './Tree';
 import { TeamsRows } from './Weave';
 
 /** The agents in the order a swipe moves through them: the tab order, each team's panes together. */
@@ -53,18 +53,22 @@ export function useSwipe(machine: string, open: string) {
   };
 }
 
-/** The agent's name in the header: a tap opens the list. */
-export function AgentName({ agent, onOpen }: { agent: m.Agent | undefined; onOpen: () => void }) {
+/** The name of an agent or a team in the header, with how it stands: a tap opens the list. */
+export function NameButton({ name, stands, turbo = false, onOpen }: { name: string; stands: { shape: string; tone: string; said: string } | null; turbo?: boolean; onOpen: () => void }) {
   return (
     <button class="agent-name" type="button" aria-haspopup="dialog" onClick={onOpen}>
-      {agent && (
-        <span class={`agent-name-shape${TONE[standsOf(agent.agent).mark]}`} role="img" aria-label={standsOf(agent.agent).said}>{SHAPE[standsOf(agent.agent).mark]}</span>
-      )}
-      <span class="agent-name-text">{agent ? paneName(agent) : ''}</span>
-      {agent?.running && m.tree.value.some((p) => p.project === agent.project && p.turbo) && <span class="agent-name-turbo" aria-hidden="true">⚡</span>}
+      {stands && <span class={`agent-name-shape ${stands.tone.trim()}`} role="img" aria-label={stands.said}>{stands.shape}</span>}
+      <span class="agent-name-text">{name}</span>
+      {turbo && <span class="agent-name-turbo" aria-hidden="true">⚡</span>}
       <span class="agent-name-more" aria-hidden="true">▾</span>
     </button>
   );
+}
+
+export function AgentName({ agent, onOpen }: { agent: m.Agent | undefined; onOpen: () => void }) {
+  const { mark, said } = standsOf(agent?.agent ?? null);
+  const turbo = agent?.running === true && m.tree.value.some((p) => p.project === agent.project && p.turbo);
+  return <NameButton name={agent ? paneName(agent) : ''} stands={agent ? { shape: SHAPE[mark], tone: TONE[mark], said } : null} turbo={turbo} onOpen={onOpen} />;
 }
 
 /** A dot for each agent, in the order a swipe moves: blue the one shown, amber one waiting for you. */
@@ -78,20 +82,21 @@ export function Dots({ open }: { open: string }) {
   );
 }
 
-/** The list of agents, as the tree lists them: each project, its TEAMS with each team's agents in panes under it,
- * then its AGENTS' rows as the tree draws them, the one shown marked. A row with an agent opens it; an ended one
- * opens in History; a team's own row, its page. */
-export function AgentList({ machine, open, onClose }: { machine: string; open: string; onClose: () => void }) {
+/** The list of what is at work, as the tree lists it: each project, its TEAMS with each team's agents in panes under
+ * it, then its AGENTS' rows as the tree draws them, the one shown marked. What ended or stopped is in the tree alone.
+ * A row with an agent opens it; a team's own row, its page. `open`: the agent shown, none on a team's page. */
+export function AgentList({ machine, open, onClose }: { machine: string; open: string | null; onClose: () => void }) {
   const from = useRef<number | null>(null);
   useLayer(true, 'menu', onClose);
-  const projects = m.tree.value.filter((p) => p.agents.rows.length > 0);
+  const agentsOf = (p: m.Project) => mineOf(p).filter((s) => rowStands(s).mark !== 'ended');
+  const projects = m.tree.value.filter((p) => agentsOf(p).length > 0 || (m.weaves.value[p.project] ?? []).some(isOn));
   const pick = (p: m.Project, s: m.Session) => (onClose(), openRow(machine, p, s, (agent) => agent !== open && go(machine, agent)));
   return (
     <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div
         class="fab7-sheet agents-sheet"
         role="dialog"
-        aria-label={w('web.agents')}
+        aria-label={w('web.at_work')}
         onTouchStart={(e) => (from.current = e.touches[0]?.clientY ?? null)}
         onTouchEnd={(e) => {
           const y = e.changedTouches[0]?.clientY;
@@ -100,19 +105,19 @@ export function AgentList({ machine, open, onClose }: { machine: string; open: s
         }}
       >
         <span class="agents-handle" aria-hidden="true" />
-        <h2 class="agents-title">{w('web.agents')}</h2>
+        <h2 class="agents-title">{w('web.at_work')}</h2>
         {projects.map((p) => (
           <section key={p.project} aria-label={p.project}>
             <h3 class="tree-row tree-row--project agents-project">
               <span class="tree-name">{p.project}</span>
             </h3>
-            <TeamsRows machine={machine} project={p.project} open={open} sheet onAgent={(agent) => (onClose(), agent !== open && go(machine, agent))} />
-            {mineOf(p).length > 0 && (
+            <TeamsRows machine={machine} project={p.project} open={open ?? undefined} onSheet={onClose} onAgent={(agent) => (onClose(), agent !== open && go(machine, agent))} />
+            {agentsOf(p).length > 0 && (
               <div class="tree-section" role="none">
                 <span class="tree-section-name">{w('tree.agents')}</span>
               </div>
             )}
-            {mineOf(p).map((s) => (
+            {agentsOf(p).map((s) => (
               <button
                 key={rowKey(s)}
                 type="button"

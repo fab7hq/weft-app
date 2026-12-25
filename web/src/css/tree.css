@@ -9,6 +9,8 @@
 .tree-name { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-row--project .tree-name { font-weight: 600; }
 .tree-plus { flex: none; padding: 2px 7px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-muted); font: 400 13px var(--font-mono); cursor: pointer; border-radius: var(--weft-radius-control); }
+.tree-more-at { position: relative; flex: none; display: flex; }
+.tree-more-at > .layout-menu { min-width: 200px; font-weight: 400; }
 .tree-plus:hover { color: var(--fab7-accent); }
 .tree-aside { font: 400 11px var(--font-mono); color: var(--fab7-muted); white-space: nowrap; }
 .tree-aside.needs { color: var(--fab7-amber-text); }

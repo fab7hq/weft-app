@@ -136,6 +136,31 @@ const SCREENS: Record<string, Screen> = {
     else await at.page.locator('.agent-more').click();
     await expect(at.page.locator('.layout-menu')).toBeVisible();
   } },
+  'project-menu': { run: async (at) => {
+    await (at.wide ? agent(at) : open(at));
+    await button(at, 'More for weft').click();
+  } },
+  'project-close': { run: async (at) => {
+    await (at.wide ? agent(at) : open(at));
+    await button(at, 'More for weft').click();
+    await at.page.getByRole('menuitem', { name: 'Close weft…' }).click();
+  } },
+  'project-close-idle': { only: 'phone', sample: base((s) => {
+    s.agents = s.agents.filter((a) => a.project !== 'docs');
+    Object.assign(s.tree[1].agents.rows[0], { state: 'ended', turn: null, agent: null });
+  }), run: async (at) => {
+    await open(at);
+    await button(at, 'More for docs').click();
+    await at.page.getByRole('menuitem', { name: 'Close docs…' }).click();
+  } },
+  'quick-list': { only: 'phone', sample: base((s) => void (s.weaves.weft = [readyView()])), run: async (at) => {
+    await codex(at);
+    await at.page.locator('.agent-name').click();
+  } },
+  'quick-list-team': { only: 'phone', sample: () => withTeams(sample(), [smallGame()]), run: async (at) => {
+    await team(at);
+    await at.page.locator('.agent-name').click();
+  } },
   'eval-open': { run: async (at) => {
     await agent(at);
     await at.page.locator('.evline .send-key').click();

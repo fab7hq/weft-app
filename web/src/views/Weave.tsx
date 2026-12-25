@@ -9,12 +9,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import * as m from '../machine';
-import { type FileOf, back, forget, go, here, ofTeam, still, teamShown } from '../nav';
+import { type FileOf, back, forget, go, here, ofTeam, still, swap, teamShown } from '../nav';
 import { show } from '../panes';
 import { failed } from '../waits';
 import type { Ref } from '../viewer/kinds';
-import { type Geometry, type Need, PAGE, PANEL, PHONE, type Seg, type Team, type TeamFile, type Tone, type View, type Work, agentOfPane, earlierOf, endedOf, headOf, laneOf, linesOf, teamOf, teamRow, titleOf } from '../weave';
+import { type Geometry, type Need, PAGE, PANEL, PHONE, type Seg, type Team, type TeamFile, type Tone, type View, type Work, agentOfPane, earlierOf, endedOf, headOf, isOn, laneOf, linesOf, nextTime, teamOf, teamRow, titleOf } from '../weave';
 import { fill, w } from '../words';
+import { AgentList, NameButton } from './Agents';
 import { type Busied, useBusy } from './Busy';
 import { type Asks, Confirm } from './Confirm';
 import { Sign } from './Icon';
@@ -77,11 +78,13 @@ export const openerOf = (machine: string, project: string, wide: boolean) => (pa
   agentOfPane(m.agents.value, project, pane) ? () => openAgent(machine, project, pane, wide) : null;
 
 /** TEAMS in a project: each team, a draft too, then + New team. In the tree a team is one row, picked while its page
- * or one of its agents' panes is shown; its lead, agents and coach are on its page. In the Agents sheet each of its
- * agents in a pane has a sub-row, the lead first, that opens its pane. `only`: the teams a search found, alone. */
-export function TeamsRows({ machine, project, onAgent, open, only, sheet = false }: { machine: string; project: string; onAgent: (agent: string) => void; open?: string; only?: View[]; sheet?: boolean }) {
+ * or one of its agents' panes is shown; its lead, agents and coach are on its page. In a phone's sheet of what is at
+ * work, which `onSheet` closes, are the teams that are on, and each of its agents in a pane has a sub-row, the lead
+ * first, that opens its pane. `only`: the teams a search found, alone. */
+export function TeamsRows({ machine, project, onAgent, open, only, onSheet }: { machine: string; project: string; onAgent: (agent: string) => void; open?: string; only?: View[]; onSheet?: () => void }) {
+  const sheet = onSheet !== undefined;
   const v = here();
-  const teams = (only ?? m.weaves.value[project] ?? []).filter((view) => !sheet || (view.agents ?? []).some((a) => (a.panes ?? []).some((pane) => agentOfPane(m.agents.value, project, pane))));
+  const teams = (only ?? m.weaves.value[project] ?? []).filter((view) => !sheet || isOn(view));
   if (sheet && teams.length === 0) return null;
   const shown = open ?? (v?.name === 'agent' ? v.agent : null);
   const Row = sheet ? 'button' : 'div';
@@ -94,6 +97,8 @@ export function TeamsRows({ machine, project, onAgent, open, only, sheet = false
         const name = String(view.weave);
         const r = teamRow(view, m.link.value !== 'connected');
         const t = teamOf(view, () => null, Date.now());
+        // The sheet has the room to say what a ready team waits for.
+        const said = !sheet || t.standing !== 'ready' || r.saidTone === 'amber' || r.shape === '?' ? r.said : t.next === null ? w('team.ready') : nextTime(t.next, Date.now());
         // Its lead while its pane runs, each pane its agents work in, then its coach: one line each in the Agents sheet.
         const lead = t.rows.find((n) => n.kind === 'lead');
         const leadAgent = lead?.pane == null ? null : agentOfPane(m.agents.value, project, lead.pane);
@@ -118,10 +123,10 @@ export function TeamsRows({ machine, project, onAgent, open, only, sheet = false
         const on = page || sub.some((x) => x.agent === shown);
         return (
           <div key={name} role="none">
-            <Row type={sheet ? 'button' : undefined} class={`tree-row tree-row--team${sheet ? ' agents-row' : ''}`} role={sheet ? undefined : 'treeitem'} aria-label={titleOf(name)} aria-selected={sheet ? undefined : on} onClick={() => go({ name: 'team', machine, project, weave: name })}>
+            <Row type={sheet ? 'button' : undefined} class={`tree-row tree-row--team${sheet ? ' agents-row' : ''}`} role={sheet ? undefined : 'treeitem'} aria-label={titleOf(name)} aria-selected={sheet ? undefined : on} aria-current={sheet && page ? 'true' : undefined} onClick={() => (sheet ? (onSheet(), page || swap({ name: 'team', machine, project, weave: name })) : go({ name: 'team', machine, project, weave: name }))}>
               <span class={`team-dot ${toneClass(r.tone)}`}>{r.shape}</span>
               <span class="tree-name">{titleOf(name)}</span>
-              <span class={`tree-aside ${r.saidTone === 'amber' ? 'needs' : page && t.running && r.said === w('team.working') ? 'good' : ''}`}>{r.said}</span>
+              <span class={`tree-aside ${r.saidTone === 'amber' ? 'needs' : page && t.running && r.said === w('team.working') ? 'good' : ''}`}>{said}</span>
             </Row>
             {sheet && sub.map((x) => {
               const mine = x.agent === shown;
@@ -294,6 +299,8 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   const [sure, setSure] = useState<{ act: Asks; about?: Record<string, string>; proceed: () => Promise<string | null> } | null>(null);
   // The older work, folded away until the person opens it.
   const [earlier, setEarlier] = useState(false);
+  // A phone's list of what is at work, opened from the team's name.
+  const [list, setList] = useState(false);
   const folded = team && !earlier ? earlierOf(team) : new Set<string>();
   const change = () => go({ name: 'new_team', machine: machine.id, project, weave });
   // Continue goes on with a draft in the session that made it, where the machine can; else a new one in the app its
@@ -492,12 +499,16 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
       </div>
     );
   }
+  // A phone's name of the team opens the list, as an agent's does.
+  const named = view ? teamRow(view, m.link.value !== 'connected') : null;
   return (
     <div class="app">
       <div class="appbar">
         <button class="back" type="button" onClick={back}>{`‹ ${project}`}</button>
-        <h1 class="team-title">{team?.title ?? titleOf(weave)}</h1>
+        <span class="agent-name-at"><NameButton name={team?.title ?? titleOf(weave)} stands={named && { ...named, tone: toneClass(named.tone) }} onOpen={() => setList(true)} /></span>
+        <span class="appbar-even" aria-hidden="true" />
       </div>
+      {list && <AgentList machine={machine.id} open={null} onClose={() => setList(false)} />}
       <NotKnown />
       <div class="team-page">
         {gone && <div class="team-top">{gone}</div>}

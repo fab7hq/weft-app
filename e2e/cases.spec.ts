@@ -18,7 +18,7 @@ const rest = (weave: string) => {
 
 const NAMES: Record<string, string> = { run: 'Start', delete: 'Remove', make: 'Start' };
 const asked = (a: At) => a.machine.of('weave').map((m) => m.verb as Record<string, string>);
-const heading = (a: At, name: string) => a.page.locator('.team-head h2, .team-title').filter({ hasText: name });
+const heading = (a: At, name: string) => a.page.locator('.team-head h2, .agent-name').filter({ hasText: name });
 
 function answered(a: At, verb: string): void {
   const m = a.machine.of('weave').findLast((x) => (x.verb as { verb: string }).verb === verb)!;

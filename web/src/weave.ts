@@ -406,7 +406,7 @@ function atTime(t: Trigger): string {
 
 /** When a trigger comes next: in minutes within the hour, its time of day
  * within a day, else in days. `offset` is the distance from UTC. */
-function nextTime(next: number, now: number, offset: number): string {
+export function nextTime(next: number, now: number, offset: number = -new Date(now).getTimezoneOffset() * 60_000): string {
   const n = Math.floor((Math.max(next - now, 0) + 59_999) / 60_000);
   if (n < 60) return fill('team.next_in', { n: String(n) });
   if (n <= 1440) return fill('team.next_at', { time: clock(next + offset) });
@@ -953,6 +953,12 @@ export function teamRow(view: View, lost = false, now: number = Date.now(), offs
   if (view.making?.kind === 'change') return { shape, tone, said: w('team.changing'), saidTone: 'muted' };
   if (t.standing === 'ready') return { shape, tone, said: t.next === null ? '' : clock(t.next + offset), saidTone: 'muted' };
   return { shape, tone, said: w(t.running ? 'team.working' : 'team.stopped'), saidTone: 'muted' };
+}
+
+/** Whether a team is on: at work, testing, ready or asking; not a draft, nor one that stopped. */
+export function isOn(view: View): boolean {
+  if (view.test) return true;
+  return view.draft !== true && teamOf(view, () => null, Date.now()).standing !== 'stopped';
 }
 
 /** When a ready team runs next, as an agent's row says a time: `Today 07:00`; on another day, its date. */

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  PAGE, PANEL, type Team, headOf, type View, agentOfPane, byTeam, coachOf, earlierOf, endedOf, linesOf, makeVerb, makingOf, memberOf, needsYou, paneOfAgent, roundOf, stepsDone, summaryOf, teamOf, teamOfAgent, teamOfPane, teamPaneName,
+  PAGE, PANEL, PHONE, type Team, headOf, type View, agentOfPane, byTeam, coachOf, earlierOf, endedOf, linesOf, makeVerb, makingOf, memberOf, needsYou, paneOfAgent, roundOf, stateOfAgent, stepsDone, summaryOf, teamOf, teamOfAgent, teamOfPane, teamPaneName,
   teamRow, withWeave,
 } from '../src/weave';
 import { use } from '../src/words';
@@ -559,6 +559,40 @@ describe("a team's rows", () => {
   });
 });
 
+describe('an agent a team runs for each of many', () => {
+  const one = (n: number, more: Record<string, unknown>) => ({ kind: 'step', agent: 'analyst', name: `analyst.${n}`, app: 'Codex', for_each: 'stock', lane: n - 1, after: [], ...more });
+  const view = () => ({
+    weave: 'picks', running: true, team: { steps: [{ agent: 'analyst', for_each: 'stock' }] }, items: { r: { title: 'Today', state: 'working', steps: [] } }, cards: [], staged: [],
+    agents: [{ name: 'analyst', state: 'working', panes: [5, 6, 7] }],
+    rows: { edges: [], lanes: 3, panes: [{ agent: 'analyst', name: 'analyst.2', pane: 6, item: 'r', mark: 'working' }], rows: [
+      one(1, { mark: 'working', pane: 5, at_work: 1, items: ['r'], title: 'NVDA', sent_at: NOW - 4 * 60_000 }),
+      one(2, { mark: 'working', pane: 6, at_work: 1, items: ['r'], title: 'AMD', sent_at: NOW - 3 * 60_000, on: 'r' }),
+      one(3, { mark: 'reported', pane: 7, title: 'TSLA' }),
+    ] },
+    work: [],
+  } as Record<string, any>);
+
+  it('is a row for each: its own name, words, state and pane', () => {
+    const rows = teamAt(view()).rows.map((r) => [r.name, r.agent, r.on, r.state?.said, r.pane]);
+    expect(rows).toEqual([
+      ['analyst.1', 'analyst', 'NVDA · 4m', '● working', 5],
+      ['analyst.2', 'analyst', 'AMD · Today · 3m', '● working', 6],
+      ['analyst.3', 'analyst', 'TSLA', '✓ reported', 7],
+    ]);
+    // Where it has one line, what it does itself is what it has room for.
+    expect(teamAt(view()).rows.map((r) => [r.app, r.brief])[0]).toEqual(['Codex · ↻ for each stock', 'Codex']);
+    expect(teamPaneName(teamOfPane([view()], 6)!)).toBe('picks · analyst.2');
+  });
+
+  it('stands together on its own page: one that needs the person first, else how many work', () => {
+    const v = view();
+    expect(stateOfAgent(teamAt(v), 'analyst')?.said).toBe('● 2 working');
+    v.rows.rows[2] = one(3, { mark: 'needs_you', needs: 'failed', title: 'TSLA' });
+    expect(teamAt(v).rows[2].state?.said).toBe('■ failed');
+    expect(stateOfAgent(teamAt(v), 'analyst')?.said).toBe('■ failed');
+  });
+});
+
 describe("the rows' lines", () => {
   // The lead; scout; then analyst, pricer and listener side by side; designer waits for the three; critic's findings go
   // back to designer; then the coach.
@@ -577,6 +611,16 @@ describe("the rows' lines", () => {
   it('bends out at once to a later lane (a fork), and in at the end to an earlier one (a join)', () => {
     expect(d.slice(1, 3)).toEqual(['M18 60 L34 76 V140', 'M18 60 L50 76 V180']);
     expect(d.slice(3, 6)).toEqual(['M18 100 V220', 'M34 140 V204 L18 220', 'M50 180 V204 L18 220']);
+  });
+
+  it('stands many lanes closer together, so the names keep their place', () => {
+    const many = (n: number, g: typeof PAGE) => {
+      const row = Array.from({ length: n }, (_, lane) => ({ lane }));
+      return linesOf([{ lane: 0 }, ...row], row.map((_, i) => ({ from: 0, to: i + 1, back: false })), n, g).width;
+    };
+    expect(many(6, PAGE)).toBe(108);
+    expect(many(30, PAGE)).toBe(108);
+    expect(many(30, PHONE)).toBe(66);
   });
 
   it('draws findings going back dashed, past every lane, with an arrowhead at the earlier dot', () => {

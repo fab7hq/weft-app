@@ -13,7 +13,7 @@ import { back, forget, go, here, ofTeam, still, teamShown } from '../nav';
 import { show } from '../panes';
 import { failed } from '../waits';
 import type { Ref } from '../viewer/kinds';
-import { type Geometry, type Need, PAGE, PANEL, PHONE, type Seg, type Team, type TeamFile, type Tone, type View, type Work, agentOfPane, earlierOf, endedOf, headOf, linesOf, teamOf, teamRow, titleOf } from '../weave';
+import { type Geometry, type Need, PAGE, PANEL, PHONE, type Seg, type Team, type TeamFile, type Tone, type View, type Work, agentOfPane, earlierOf, endedOf, headOf, laneOf, linesOf, teamOf, teamRow, titleOf } from '../weave';
 import { fill, w } from '../words';
 import { type Busied, useBusy } from './Busy';
 import { type Asks, Confirm } from './Confirm';
@@ -162,7 +162,7 @@ const GEOMETRY: Record<Layout, Geometry> = { page: PAGE, panel: PANEL, phone: PH
  * lead and the coach. Each row draws its own part. */
 function Lines({ team, g, at, sketch }: { team: Team; g: Geometry; at: number; sketch: boolean }) {
   const { paths, width } = linesOf(team.rows, team.edges, team.lanes, g);
-  const x = (lane: number) => g.x0 + g.dx * lane;
+  const x = (lane: number) => g.x0 + laneOf(team.lanes, g) * lane;
   const y = (i: number) => i * g.h + g.h / 2;
   return (
     <svg class="team-lines" width={width} height={g.h} viewBox={`0 ${at * g.h} ${width} ${g.h}`} aria-hidden="true">
@@ -191,9 +191,9 @@ export function TeamRows({ team, layout, opener, onAgent, sketch = false }: { te
             <button type="button" class="team-row-name team-row-go" onClick={(e) => (e.stopPropagation(), go())}>{`${r.name} ${layout === 'phone' ? '›' : '↗'}`}</button>
           ) : <span class={`team-row-name${faint}`}>{r.name}</span>;
           // On a page what it is on has its own column; beside a pane and on a phone it ends the app line.
-          const app = <span class={`team-row-app${r.changed ? ' accent' : ''}`}>{[r.app, r.note, page ? '' : r.on].filter(Boolean).join(' · ')}</span>;
+          const app = <span class={`team-row-app${r.changed ? ' accent' : ''}`}>{[page ? r.app : r.brief, r.note, page ? '' : r.on].filter(Boolean).join(' · ')}</span>;
           const state = <span class={`team-row-state ${r.state ? toneClass(r.state.tone) : ''}`}>{(layout === 'phone' ? r.state?.phone : null) ?? r.state?.said ?? ''}</span>;
-          const open = onAgent && !r.missing ? { 'aria-label': r.name, ...opens(() => onAgent(r.name)) } : {};
+          const open = onAgent && !r.missing ? { 'aria-label': r.name, ...opens(() => onAgent(r.agent)) } : {};
           return page ? (
             <div key={i} class={`team-row team-row--${r.kind}`} {...open}>
               <span class="team-row-gut"><Lines team={team} g={g} at={i} sketch={sketch} /></span>

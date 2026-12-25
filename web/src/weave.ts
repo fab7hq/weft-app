@@ -78,9 +78,12 @@ export type Dot = 'working' | 'reported' | 'needs_you' | 'ring' | null;
 /** One of the team's rows, as every team screen draws it. */
 export interface TeamRow {
   kind: 'lead' | 'step' | 'coach';
+  /** What it is called: its agent, or `analyst.2` for one of many. */
   name: string;
-  /** Its app line: its agent app and `↻ for each …`. */
+  agent: string;
+  /** Its app line: its agent app and `↻ for each …`; `brief` leaves that out for one of many, which says its own. */
   app: string;
+  brief: string;
   /** What it says of its place: findings going back, waiting for all. */
   note: string;
   /** What it is on now: the titles of the runs it works on or decides, a queued step's run and what it comes after,
@@ -346,7 +349,7 @@ function givenOf(g: GivenTo, stopped: boolean, stoppedAt: unknown, now: number, 
       }
       case 'failed': {
         const cause = firstLine(g.cause);
-        return [said ?? title ?? w('team.failed'), 'amber', `${fill('team.failed_at', { n: String(num(g.failed) ?? 0), at: failed.at(-1) ?? '' }).trimEnd()}${cause ? `, ${cause}` : ''}`];
+        return [said ?? title ?? w('team.failed'), 'amber', `${(num(g.of) === 1 ? `${w('team.failed')} ${failed.at(-1) ?? ''}` : fill('team.failed_at', { n: String(num(g.failed) ?? 0), at: failed.at(-1) ?? '' })).trimEnd()}${cause ? `, ${cause}` : ''}`];
       }
       case 'done': {
         const done = at(g.reported_at);
@@ -369,7 +372,7 @@ function givenOf(g: GivenTo, stopped: boolean, stoppedAt: unknown, now: number, 
   const line = [s(g.app), aside].filter(Boolean).join(' · ');
   const session = s(g.session?.session);
   return {
-    agent: s(g.agent), text, tone,
+    agent: s(g.name) || s(g.agent), text, tone,
     // Each try but the last one, which the line over it says.
     asides: [line, ...failed.slice(0, tries - 1).map((x, i) => fill('team.try_failed', { n: String(i + 1), at: x }))].filter(Boolean),
     pane: num(g.pane),
@@ -642,6 +645,14 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
         return w('team.may_not_have');
     }
   };
+  // Why one of many needs the person, as its own row says it.
+  const needsOf = (why: string | null | undefined) => () =>
+    why === 'failed' ? w('team.failed')
+    : why === 'waits_for_you' ? w('team.waits')
+    : why === 'stopped_twice' ? w('team.stopped_twice_state')
+    : why === 'silent' ? fill('team.no_news', { n: silent })
+    : why === 'stopped' ? w('team.stopped')
+    : w('team.may_not_have');
   // What the lead decided last, in a test round: the newest open work that says it.
   const decided = trial ? items.map(([, i]) => s(i.said).trim()).filter(Boolean).at(-1) ?? null : null;
   const laid = view.rows ?? {};
@@ -655,14 +666,17 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
   const placed = (i: unknown) => known.findIndex((k) => k.i === i);
   const rows: TeamRow[] = known.map(({ r }): TeamRow => {
     const kind: TeamRow['kind'] = r.kind === 'lead' || r.kind === 'coach' ? r.kind : 'step';
-    const base = { kind, lane: num(r.lane) ?? 0, pane: num(r.pane), changed: r.changed === true, missing: r.missing === true };
+    const base = { kind, brief: s(r.app), lane: num(r.lane) ?? 0, pane: num(r.pane), changed: r.changed === true, missing: r.missing === true };
     const agent = s(r.agent);
+    const name = s(r.name) || agent;
+    const oneOfMany = name !== agent;
+    const needs = oneOfMany ? needsOf(r.needs) : needWord(agent);
     const app = base.missing ? w('team.being_written') : [s(r.app), r.for_each ? fill('team.for_each', { thing: s(r.for_each) }) : ''].filter(Boolean).join(' · ');
     if (kind === 'coach') {
       // The coach takes no steps: it changes the team, and has no dot.
       const last = list(view.coach?.changes).map((c) => num(c.at) ?? 0).sort((a, b) => b - a)[0];
       const state: TeamRow['state'] = coach ? { said: `● ${w(`team.${coach}`)}`, tone: 'teal' } : running ? stateOf(r.mark === 'needs_you' ? r.mark : 'idle', needWord(agent)) : null;
-      return { ...base, name: agent, app: withEffort(view, agent, app), note: '', on: last ? fill('team.coach_last', { when: dayOf(last, now, offset) }) : '', state, dot: null };
+      return { ...base, name, agent, app: withEffort(view, agent, app), brief: withEffort(view, agent, app), note: '', on: last ? fill('team.coach_last', { when: dayOf(last, now, offset) }) : '', state, dot: null };
     }
     const atWork = num(r.at_work) ?? 0;
     const queued = list(r.queued);
@@ -670,23 +684,27 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     const state: TeamRow['state'] =
       r.mark !== 'needs_you' && atWork > 1 ? { said: `● ${fill('team.n_working', { n: String(atWork) })}`, tone: 'teal', phone: `● ${atWork}` }
       : r.mark !== 'needs_you' && r.mark !== 'working' && queued.length > 0 ? { said: `◌ ${w('team.queued')}`, tone: 'muted' }
-      : stateOf(r.mark, needWord(agent));
+      : stateOf(r.mark, needs);
     const waits = queued[0];
     if (kind === 'lead') {
       const note = decided ? fill('team.decided', { said: decided }) : w(hasSteps ? 'team.hands_out' : 'team.picks');
       // While it works, it decides what comes next; between, it is ready while its team runs. It takes no steps: no dot.
       const said: TeamRow['state'] = r.mark === 'working' ? { said: `● ${w('team.deciding')}`, tone: 'teal' } : state ?? (ready ? stateOf('idle', needWord(agent)) : null);
-      return { ...base, name: agent, app, note, on: titles(r.items), state: said, dot: null };
+      return { ...base, name, agent, app, note, brief: app, on: titles(r.items), state: said, dot: null };
     }
     // At work: how long, the longest; queued: on what, after whom.
     const since = state?.tone === 'teal' ? atWorkSince(list(r.items).map((id) => view.items?.[id]), agent) : null;
-    const on = atWork === 0 && waits && state?.tone === 'muted'
+    const sent = num(r.sent_at);
+    // One of many: what it was asked itself, and for how long.
+    const on = oneOfMany
+      ? [s(r.title), r.on ? titleOfItem(r.on) : '', sent !== null ? lasted(sent, now) : '', list(waits?.after).length ? fill('team.after_agent', { agent: list(waits?.after).join(', ') }) : ''].filter(Boolean).join(' · ')
+      : atWork === 0 && waits && state?.tone === 'muted'
       ? [titleOfItem(s(waits.item)), list(waits.after).length ? fill('team.after_agent', { agent: list(waits.after).join(', ') }) : ''].filter(Boolean).join(' · ')
       : [titles(r.items), since !== null ? lasted(since, now) : ''].filter(Boolean).join(' · ');
     const after = list(r.after);
     const note = r.back ? fill('team.findings_back', { agent: s(r.back) }) : after.length > 1 ? fill('team.waits_for_all', { n: String(after.length) }) : '';
     const dot: Dot = r.mark === 'working' || r.mark === 'reported' || r.mark === 'needs_you' ? r.mark : atWork > 0 ? 'working' : 'ring';
-    return { ...base, name: agent, app, note, on, state, dot };
+    return { ...base, name, agent, app, brief: oneOfMany ? base.brief : app, note, on, state, dot };
   });
   const edges: Edge[] = list(laid.edges).map((e) => ({ from: placed(e.from), to: placed(e.to), back: e.back === true })).filter((e) => e.from >= 0 && e.to >= 0);
 
@@ -760,7 +778,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
       const needs = () => (mark === 'stopped_twice' ? w('team.stopped_twice_state') : mark === 'silent' ? fill('team.no_news', { n: silent }) : w('team.waits'));
       const asks = mark === 'stopped_twice' || mark === 'silent' || mark === 'waits_for_you' || mark === 'stopped';
       const state = stateOf(asks ? 'needs_you' : mark ?? null, needs);
-      return pane === null || state === null ? [] : [{ agent: s(p.agent), pane, item: s(p.item), state }];
+      return pane === null || state === null ? [] : [{ agent: s(p.name) || s(p.agent), pane, item: s(p.item), state }];
     }),
     work,
     decided,
@@ -865,26 +883,32 @@ export function coachOf(view: View, title: (item: string) => string | null, now:
 export interface Geometry {
   x0: number;
   dx: number;
+  /** The widest its lanes get: more of them than fit stand closer together. */
+  lanes: number;
   h: number;
   bend: number;
   gutter: number;
 }
 
 /** A team's desktop page: one-line rows. */
-export const PAGE: Geometry = { x0: 18, dx: 16, h: 40, bend: 16, gutter: 40 };
+export const PAGE: Geometry = { x0: 18, dx: 16, lanes: 80, h: 40, bend: 16, gutter: 40 };
 /** The panel beside a pane making a team: two-line rows. */
-export const PANEL: Geometry = { x0: 16, dx: 14, h: 52, bend: 16, gutter: 40 };
+export const PANEL: Geometry = { x0: 16, dx: 14, lanes: 56, h: 52, bend: 16, gutter: 40 };
 /** A phone: two-line rows. */
-export const PHONE: Geometry = { x0: 16, dx: 14, h: 56, bend: 18, gutter: 24 };
+export const PHONE: Geometry = { x0: 16, dx: 14, lanes: 40, h: 56, bend: 18, gutter: 24 };
+
+/** From one lane to the next: more of them than fit stand closer together. */
+export const laneOf = (lanes: number, g: Geometry) => Math.min(g.dx, g.lanes / Math.max(1, lanes - 1));
 
 /** The left margin of a team's rows: a path per edge, and its width. Row `i` is centred at `i·h + h/2`; a lane at
  * `x0 + dx·lane`. A step to one in its lane goes straight down; to a later lane (a fork) it bends out at once, then
  * down; to an earlier lane (a join) down, then in. Findings going back leave the row to the right, past every lane,
  * up to the earlier row and back to its dot, with an arrowhead. */
 export function linesOf(rows: { lane: number }[], edges: Edge[], lanes: number, g: Geometry): { paths: { d: string; dashed: boolean }[]; width: number } {
-  const x = (i: number) => g.x0 + g.dx * (rows[i]?.lane ?? 0);
+  const dx = laneOf(lanes, g);
+  const x = (i: number) => g.x0 + dx * (rows[i]?.lane ?? 0);
   const y = (i: number) => i * g.h + g.h / 2;
-  const last = g.x0 + g.dx * Math.max(lanes - 1, 0);
+  const last = g.x0 + dx * Math.max(lanes - 1, 0);
   let width = Math.max(g.gutter, last + 10);
   const paths = edges.filter((e) => rows[e.from] && rows[e.to]).flatMap(({ from, to, back }) => {
     const [xa, ya, xb, yb] = [x(from), y(from), x(to), y(to)];
@@ -1036,7 +1060,9 @@ export function makingOf(views: View[], made: Made[], project: string, pane: num
 /** The phone's one line of the team: what changed, when a change changed something; else what starts it and every
  * agent's row. */
 export function summaryOf(t: Team, kind: 'new' | 'change'): { line: string; changed: boolean } {
-  const named = [...t.starts.map((x) => ({ name: x.label, changed: x.changed })), ...t.rows.filter((r) => r.kind === 'lead' || r.kind === 'step')];
+  // Each agent once, whatever it runs for.
+  const agents = t.rows.filter((r, i) => (r.kind === 'lead' || r.kind === 'step') && t.rows.findIndex((x) => x.agent === r.agent) === i);
+  const named = [...t.starts.map((x) => ({ name: x.label, changed: x.changed })), ...agents.map((r) => ({ name: r.agent, changed: r.changed }))];
   const changed = kind === 'change' ? named.filter((n) => n.changed) : [];
   return { line: (changed.length ? changed : named).map((n) => n.name).join(' · '), changed: changed.length > 0 };
 }
@@ -1053,6 +1079,7 @@ export function roundOf(t: Team): { line: string; working: boolean } {
 /** A team's agent in a pane: the team, the agent, and its place in the team, the lead first. */
 export interface TeamPane {
   weave: string;
+  /** One of many by its own name: `analyst.2`. */
   agent: string;
   rank: number;
 }
@@ -1063,11 +1090,22 @@ const inOrder = (view: View): Agent[] => {
   return [...all.filter((a) => a.role === 'lead'), ...all.filter((a) => a.role !== 'lead')];
 };
 
+/** How a team's agent stands: its row's word, and for one the team runs for each of many, one that needs the person
+ * before how many are at work. */
+export function stateOfAgent(t: Team, agent: string): TeamRow['state'] {
+  const mine = t.rows.filter((r) => r.agent === agent);
+  const of = (tone: Tone) => mine.find((r) => r.state?.tone === tone);
+  const working = mine.filter((r) => r.dot === 'working').length;
+  if (!of('amber') && working > 1) return { said: `● ${fill('team.n_working', { n: String(working) })}`, tone: 'teal' };
+  return (of('amber') ?? of('teal') ?? mine.at(-1))?.state ?? null;
+}
+
 /** The team agent a project's pane is, by any of its agents' panes. */
 export function teamOfPane(views: View[], pane: number): TeamPane | null {
   for (const v of views) {
     const at = inOrder(v).findIndex((a) => list(a.panes).includes(pane));
-    if (at >= 0) return { weave: s(v.weave), agent: s(inOrder(v)[at].name), rank: at };
+    const named = list(v.rows?.panes).find((p) => num(p.pane) === pane)?.name;
+    if (at >= 0) return { weave: s(v.weave), agent: s(named) || s(inOrder(v)[at].name), rank: at };
   }
   return null;
 }

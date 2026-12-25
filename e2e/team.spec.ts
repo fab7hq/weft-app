@@ -300,6 +300,21 @@ test('a team’s agent in a pane opens from its row, with its team’s name', as
   if (!a.wide) await expect(a.page.locator('.agent-name-text')).toHaveText('game research · scout');
 });
 
+test('each agent a team runs for one of many opens from its own row, and their file from any of them', async ({ begin }) => {
+  const a = await begin(() => withTeams(sample(), [gameView()]), NOON);
+  await team(a);
+  const names = a.page.locator('.team-row-go').filter({ hasText: 'analyst' });
+  const shown = async () => (await names.allTextContents()).map((x) => x.split(' ')[0]);
+  await expect.poll(shown).toEqual(['analyst.1', 'analyst.2', 'analyst.3']);
+  await expect(button(a, 'analyst.2')).toContainText('Harbor Tycoon');
+  await button(a, 'analyst.3').click({ position: { x: 4, y: 4 } });
+  await expect(page(a)).toContainText('agents/analyst.md');
+  await (a.wide ? button(a, 'Close') : a.page.locator('.back')).click();
+  await names.filter({ hasText: 'analyst.2' }).click();
+  await expect.poll(() => a.machine.of('follow').at(-1)?.agent).toBe(`${WEFT}-31`);
+  if (a.wide) await expect(a.page.getByRole('region', { name: 'game research · analyst.2' })).toBeVisible();
+});
+
 test('an agent’s row opens its file, read only, and the way back is its team', async ({ begin }) => {
   const a = await begin(base(), NOON);
   await team(a);

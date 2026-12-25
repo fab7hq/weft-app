@@ -6,6 +6,7 @@ export type ItemState = 'open' | 'working' | 'ready' | 'done' | 'not_done' | 'se
 export type StepState = 'sending' | 'delivered' | 'not_the_ask' | 'unproven' | 'reported' | 'failed' | 'superseded' | 'stopped' | 'not_sent' | 'unconfirmed';
 export type Waits = 'agents_at_once' | 'at_work' | 'after' | 'held' | 'stopping' | 'needs_me' | 'starts_work' | 'each_step' | 'lost';
 export type Stands = 'working' | 'idle' | 'reported' | 'waits_for_you' | 'stopped_twice' | 'silent' | 'stopped';
+export type Needs = 'failed' | 'unproven' | 'waits_for_you' | 'stopped_twice' | 'silent' | 'stopped';
 export type RowKind = 'lead' | 'step' | 'coach';
 export type Mark = 'working' | 'reported' | 'not_asked' | 'idle' | 'needs_you';
 export type CardKind = 'not_sent' | 'unconfirmed' | 'unproven' | 'not_the_ask' | 'failed' | 'exited' | 'stalled' | 'not_started' | 'asks_you' | 'lead_gone' | 'watch_failed' | 'proposal' | 'coach_failed' | 'coach_off';
@@ -228,6 +229,8 @@ export interface Rows {
 export interface Row {
   kind?: RowKind | null;
   agent?: string | null;
+  /** What it is called: its agent, or `analyst.2` for one of many. */
+  name?: string | null;
   app?: string | null;
   mark?: Mark | null;
   pane?: number | null;
@@ -242,6 +245,12 @@ export interface Row {
   at_work?: number | null;
   items?: string[] | null;
   queued?: Queued[] | null;
+  /** For one of many: what it was asked, when, while it is at work, why it needs the person, and its run when more
+   * than one has some. */
+  title?: string | null;
+  sent_at?: number | null;
+  needs?: Needs | null;
+  on?: string | null;
 }
 
 export interface Queued {
@@ -259,6 +268,7 @@ export interface Edge {
 /** A running pane of one of its agents, by its newest step. */
 export interface Pane {
   agent?: string | null;
+  name?: string | null;
   pane?: number | null;
   item?: string | null;
   mark?: Stands | null;
@@ -301,6 +311,9 @@ export interface Last {
 /** An agent a run was given to, or will be. */
 export interface Given {
   agent?: string | null;
+  name?: string | null;
+  /** How many steps of its the run has. */
+  of?: number | null;
   app?: string | null;
   state?: GivenState | null;
   title?: string | null;

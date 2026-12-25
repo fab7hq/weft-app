@@ -22,6 +22,8 @@ const teamRow = (kind: string, agent: string | null, more: Record<string, unknow
   kind, agent, app: null, mark: null, pane: null, lane: kind === 'lead' ? null : 0, for_each: null, back: null, after: [], changed: false, missing: false, auto: false, ...more,
 });
 const line = (from: number, to: number, back = false) => ({ from, to, back });
+/** Each analyst's rival, its pane, and when it was asked. */
+const ANALYSTS: [string, number, number][] = [['Moonlit Farm', 10, NOW - 14 * 60_000], ['Harbor Tycoon', 11, NOW - 13 * 60_000], ['Pixel Siege', 3, NOW - 12 * 60_000]];
 /** game research at work — scout, then an analyst for each rival, a pricer and a listener side by side, a
  * designer who waits for the three, a critic whose findings go back to it, and its coach; three runs at once, and one
  * done. */
@@ -29,7 +31,7 @@ export function gameView(): Record<string, any> {
   const agents = [
     { ...teamAgent('lead', 'Claude Code', 'working', [1]), role: 'lead' },
     teamAgent('scout', 'Codex', 'working', [2]),
-    teamAgent('analyst', 'Antigravity', 'working', [3]),
+    teamAgent('analyst', 'Antigravity', 'working', [10, 11, 3]),
     { ...teamAgent('pricer', 'Grok Build', 'idle', [4]), body: PRICER },
     teamAgent('listener', 'Claude Code', 'working', [5]),
     teamAgent('designer', 'Claude Code', 'idle', []),
@@ -52,15 +54,16 @@ export function gameView(): Record<string, any> {
       rows: [
         teamRow('lead', 'lead', { app: 'Claude Code', mark: 'working', pane: 1, items: ['ask_g3'] }),
         teamRow('step', 'scout', { app: 'Codex', mark: 'working', pane: 2, at_work: 1, items: ['ask_g3'] }),
-        teamRow('step', 'analyst', { app: 'Antigravity', mark: 'working', pane: 3, for_each: 'rival', after: ['scout'], at_work: 3, items: ['ask_g1'] }),
-        teamRow('step', 'pricer', { app: 'Grok Build', mark: 'idle', pane: 4, lane: 1, after: ['scout'] }),
-        teamRow('step', 'listener', { app: 'Claude Code', mark: 'working', pane: 5, lane: 2, after: ['scout'], at_work: 1, items: ['ask_g1'] }),
-        teamRow('step', 'designer', { app: 'Claude Code', after: ['analyst', 'pricer', 'listener'], queued: [{ item: 'ask_g1', why: 'after', after: ['analyst'] }] }),
+        ...ANALYSTS.map(([rival, pane, sent], i) => teamRow('step', 'analyst', { name: `analyst.${i + 1}`, app: 'Antigravity', mark: 'working', pane, lane: i, for_each: 'rival', after: ['scout'], at_work: 1, items: ['ask_g1'], title: rival, sent_at: sent })),
+        teamRow('step', 'pricer', { app: 'Grok Build', mark: 'idle', pane: 4, lane: 3, after: ['scout'] }),
+        teamRow('step', 'listener', { app: 'Claude Code', mark: 'working', pane: 5, lane: 4, after: ['scout'], at_work: 1, items: ['ask_g1'] }),
+        teamRow('step', 'designer', { app: 'Claude Code', after: ['analyst.1', 'analyst.2', 'analyst.3', 'pricer', 'listener'], queued: [{ item: 'ask_g1', why: 'after', after: ['analyst.1', 'analyst.2', 'analyst.3', 'listener'] }] }),
         teamRow('step', 'critic', { app: 'Codex', mark: 'idle', after: ['designer'], back: 'designer' }),
         teamRow('coach', 'coach', { app: 'Claude Code', mark: 'idle' }),
       ],
-      edges: [line(1, 2), line(1, 3), line(1, 4), line(2, 5), line(3, 5), line(4, 5), line(5, 6), line(6, 5, true)],
-      lanes: 3,
+      edges: [...[2, 3, 4, 5, 6].map((i) => line(1, i)), ...[2, 3, 4, 5, 6].map((i) => line(i, 7)), line(7, 8), line(8, 7, true)],
+      lanes: 5,
+      panes: ANALYSTS.map(([, pane], i) => ({ agent: 'analyst', name: `analyst.${i + 1}`, pane, item: 'ask_g1', mark: 'working' })),
     },
     // Oldest first: WORK lists the newest first.
     items: {
@@ -168,15 +171,18 @@ export function heldView(): Record<string, any> {
   v.agents[1].state = 'idle';
   v.rows.rows[0] = { ...v.rows.rows[0], mark: null, items: [] };
   v.rows.rows[1] = { ...v.rows.rows[1], mark: 'idle', at_work: 0, items: [] };
-  v.rows.rows[2] = { ...v.rows.rows[2], mark: 'needs_you', at_work: 0 };
-  v.rows.rows[5] = { ...v.rows.rows[5], queued: [{ item: 'ask_g1', why: 'held', after: [] }] };
+  v.rows.rows[2] = { ...v.rows.rows[2], mark: 'reported', at_work: 0, items: [], sent_at: null };
+  v.rows.rows[3] = { ...v.rows.rows[3], sent_at: at(12, 22) };
+  v.rows.rows[4] = { ...v.rows.rows[4], mark: 'needs_you', needs: 'failed', at_work: 0, items: [], sent_at: null };
+  v.rows.rows[5] = { ...v.rows.rows[5], mark: 'reported' };
+  v.rows.rows[7] = { ...v.rows.rows[7], queued: [{ item: 'ask_g1', why: 'held', after: [] }] };
   v.items.ask_g1.steps = [
     { id: 'ask_g5', agent: 'analyst', pane: 3, state: 'failed', cause: 'API error 529, overloaded', sent_at: at(12, 19), why: null, reply: null },
     { id: 'ask_g6', agent: 'listener', pane: 5, state: 'delivered', sent_at: at(12, 26), why: null, reply: null },
   ];
   v.items.ask_g3.steps[0].state = 'reported';
   v.work[0] = { ...v.work[0], state: 'held', at_work: 0, stage: [[{ agent: 'scout', mark: 'done', copies: 1 }]], next: { agent: 'pricer', after: [], why: 'held' } };
-  v.work[1] = { ...v.work[1], state: 'held', at_work: 0, needs: 2, stage: [[{ agent: 'scout', mark: 'done', copies: 1 }], [{ agent: 'analyst', mark: 'done', copies: 2 }, { agent: 'analyst', mark: 'failed', copies: 1 }, { agent: 'pricer', mark: 'done', copies: 1 }, { agent: 'listener', mark: 'working', copies: 1 }]], next: { agent: 'designer', after: [], why: 'held' } };
+  v.work[1] = { ...v.work[1], state: 'held', at_work: 0, needs: 2, stage: [[{ agent: 'scout', mark: 'done', copies: 1 }], [{ agent: 'analyst', mark: 'done', copies: 1 }, { agent: 'analyst', mark: 'working', copies: 1 }, { agent: 'analyst', mark: 'failed', copies: 1 }, { agent: 'pricer', mark: 'done', copies: 1 }, { agent: 'listener', mark: 'working', copies: 1 }]], next: { agent: 'designer', after: [], why: 'held' } };
   v.cards = [
     { id: 'game-research/c-11', kind: 'asks_you', agent: 'listener', item: 'ask_g1', pane: 5, text: 'Allow it to fetch the store pages?', at: at(12, 34) },
     { id: 'game-research/c-10', kind: 'failed', item: 'ask_g1', step: 'ask_g5', pane: 3, why: 'exited', at: at(12, 31) },
@@ -202,17 +208,19 @@ export function roundView(pane: number): Record<string, any> {
 /** Each assignment of Round · Nov 30, once, with its tries. */
 const ASSIGNED = [
   { agent: 'scout', app: 'Codex', state: 'done', said: 'Found 3 rivals with news today', reported_at: at(9, 20), try: 1, session: { harness: 'codex', session: 's_scout' } },
-  { agent: 'analyst', app: 'Antigravity', state: 'failed', said: 'Wrote 2 of 3 rival reports', failed: 1, failed_at: [at(12, 31)], cause: 'API error 529', try: 1, session: { harness: 'antigravity', session: 's_analyst' } },
+  { agent: 'analyst', name: 'analyst.1', app: 'Antigravity', state: 'done', said: 'Moonlit Farm added a fishing season', of: 1, reported_at: at(9, 48), try: 1, pane: 10, session: { harness: 'antigravity', session: 's_analyst_1' } },
+  { agent: 'analyst', name: 'analyst.2', app: 'Antigravity', state: 'working', title: 'Harbor Tycoon', of: 1, sent_at: at(12, 22), try: 1, pane: 11, session: { harness: 'antigravity', session: 's_analyst_2' } },
+  { agent: 'analyst', name: 'analyst.3', app: 'Antigravity', state: 'failed', title: 'Pixel Siege', of: 1, failed: 1, failed_at: [at(12, 31)], cause: 'API error 529', try: 1, session: { harness: 'antigravity', session: 's_analyst' } },
   { agent: 'pricer', app: 'Grok Build', state: 'done', said: 'Compared the battle-pass prices', reported_at: at(10, 2), try: 1, session: { harness: 'grok', session: 's_pricer' } },
   { agent: 'listener', app: 'Claude Code', state: 'working', title: 'Reading community threads', try: 2, sent_at: at(12, 20), failed_at: [at(11, 58)], pane: 5 },
-  { agent: 'designer', app: 'Claude Code', state: 'queued', after: ['analyst', 'pricer', 'listener'] },
+  { agent: 'designer', app: 'Claude Code', state: 'queued', after: ['analyst.2', 'analyst.3', 'listener'] },
 ];
 const step = (agent: string, app: string, said: string, reported_at: number, more: Record<string, unknown> = {}) => ({ agent, app, state: 'done', said, reported_at, try: 1, session: { harness: 'codex', session: `s_${agent}` }, ...more });
 /** game research held, with what it did before: a round done, an audit it could not finish, a round reworked and
  * decided, and older ones. */
 export function waitingView(): Record<string, any> {
   const v = heldView();
-  v.work[1].stage[1][3] = { agent: 'listener', mark: 'working', copies: 1, try: 2 };
+  v.work[1].stage[1][4] = { agent: 'listener', mark: 'working', copies: 1, try: 2 };
   v.work[1].assigned = ASSIGNED.map((x) => ({ ...x }));
   const done = (agent: string, copies = 1) => ({ agent, mark: 'done', copies });
   const round = [[done('scout')], [done('analyst', 3), done('pricer'), done('listener')], [done('designer')], [done('critic')]];
@@ -291,7 +299,7 @@ function shift(x: any): void {
   if (!x || typeof x !== 'object') return;
   for (const [k, y] of Object.entries(x)) {
     if (k === 'pane' && typeof y === 'number') x[k] = y + 20;
-    else if (k === 'panes') x[k] = (y as number[]).map((n) => n + 20);
+    else if (k === 'panes' && Array.isArray(y) && y.every((n) => typeof n === 'number')) x[k] = y.map((n) => n + 20);
     else shift(y);
   }
 }
@@ -317,7 +325,7 @@ export function readyView(): Record<string, any> {
 export function coaching(s: Sample): Sample {
   const v = resting(gameView());
   v.agents[7].panes = [8];
-  v.rows.rows[7].pane = 8;
+  v.rows.rows[9].pane = 8;
   v.coach = {
     pane: 8, round: true, at: at(10, 0, 2), reads_from: at(10, 0, 2), issues: [],
     changes: [

@@ -1,6 +1,6 @@
 // One of a team's agents: how it stands, and its file, read only. It is
 // changed with Change, by the person's agent.
-import { memberOf, titleOf } from '../weave';
+import { memberOf, stateOfAgent, titleOf } from '../weave';
 import { w } from '../words';
 import { Markdown } from './Markdown';
 import { Page } from './Page';
@@ -13,7 +13,7 @@ export function TeamAgent({ project, weave, agent, wide }: { project: string; we
   const from = titleOf(weave);
   // Taken out of the team since.
   if (!a) return <Page title={agent} status={w('team.file_gone')} from={from} wide={wide} close>{null}</Page>;
-  const state = team?.rows.find((r) => r.name === agent)?.state;
+  const state = team && stateOfAgent(team, agent);
   return (
     <Page title={a.name} status={state?.said} tone={toneClass(state?.tone ?? 'plain')} aside={[wide ? from : '', a.app].filter(Boolean).join(' · ')} from={from} wide={wide} close>
       <span class="detail-label unit-label">{a.file}</span>

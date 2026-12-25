@@ -2,12 +2,13 @@
 // open it, and answers with a private link on its own address that serves
 // that one file for a few minutes.
 import * as m from '../machine';
+import type { FileOf } from '../nav';
 import { linkOfAnswer, type Opened } from './link';
 
 export type { Opened } from './link';
 
-/** A file an agent named, or one of a team's files, read with no agent. */
-export async function openLink(agent: string | null, path: string): Promise<Opened> {
-  const asked = m.request({ type: 'read', what: 'file', ...(agent ? { agent } : {}), path });
+/** The machine opens only what that agent or session named, or a team's own files. */
+export async function openLink(of: FileOf, path: string): Promise<Opened> {
+  const asked = m.request({ type: 'read', what: 'file', ...of, path });
   return linkOfAnswer(asked ? await asked : null, m.reachedAt());
 }

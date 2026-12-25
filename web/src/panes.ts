@@ -3,11 +3,12 @@
 // once, four at most. The open agent is the one the pane you are in shows.
 // The layout and the tab order are this browser's, kept in localStorage by
 // machine; another device lays out the same agents its own way.
-import { batch, computed, effect, signal } from '@preact/signals';
+import { batch, computed, effect, signal, untracked } from '@preact/signals';
 import * as L from './layout';
 import * as m from './machine';
-import { here, swap } from './nav';
+import { back, here, ofTeam, stack, swap } from './nav';
 import { failed } from './waits';
+import { type TeamPane, teamOfAgent } from './weave';
 import { w } from './words';
 
 const KEPT = 'weft.layout';
@@ -112,12 +113,61 @@ export const focusPane = (machine: string, pane: number) => change(machine, (l) 
 export const dropTab = (machine: string, agent: string, to: L.Drop) =>
   change(machine, (l) => L.drop(l, agent, to, room.value, most.value));
 
-/** Hide an agent's tab: it runs on, stays in the tree, and picking it there shows it again. With no tab left to show, the tree. */
-export function hideTab(machine: string, agent: string): void {
-  change(machine, (l) => L.hide(l, agent));
-  const v = here();
-  if (v?.name === 'agent' && v.agent === agent) swap({ name: 'tree', machine });
+type OfTeam = TeamPane & { project: string };
+
+/** The team an agent is of. */
+function teamOf(agent: string): OfTeam | null {
+  const project = m.agents.value.find((a) => a.agent === agent)?.project;
+  const t = project ? teamOfAgent(m.weaves.value, project, agent) : null;
+  return t && { ...t, project: project! };
 }
+
+/** Off the agent shown: back to its team's page it was opened from, else to its team; an agent of no team, the tree. */
+function leaveAgent(machine: string, team: OfTeam | null): void {
+  const from = stack.value[stack.value.length - 2];
+  if (team && from && ofTeam(team.project, team.weave)(from)) {
+    // Gone from view at once: an agent still shown would take its tab back.
+    swap(from);
+    back();
+  } else if (team && m.weaves.value[team.project]?.some((v) => v.weave === team.weave)) swap({ name: 'team', machine, project: team.project, weave: team.weave });
+  else swap({ name: 'tree', machine });
+}
+
+/** Hide an agent's tab: it runs on, stays in the tree, and picking it there shows it again. A team's gives its place
+ * to another of its team, the last one to its team; with no other tab left to show, the tree. */
+export function hideTab(machine: string, agent: string): void {
+  const v = here();
+  const shown = v?.name === 'agent' && v.agent === agent;
+  const team = teamOf(agent);
+  const mate = (a: string | undefined) => {
+    const t = a ? teamOf(a) : null;
+    return t !== null && t.project === team?.project && t.weave === team.weave;
+  };
+  batch(() => {
+    change(machine, (l) => L.hide(l, agent));
+    if (!shown) return;
+    const next = L.showing(L.active(layout.value));
+    if (next && (!team || mate(next))) return;
+    const other = L.order(layout.value).filter(mate).pop();
+    if (other) show(machine, other);
+    else leaveAgent(machine, team);
+  });
+}
+
+/** An agent of a team that is gone from the machine while it is shown leads to its team too. */
+let watched: { agent: string; team: OfTeam } | null = null;
+effect(() => {
+  const v = here();
+  const agent = v?.name === 'agent' ? v.agent : null;
+  // While the machine is not heard, none of its agents are known to be gone.
+  if (!agent || !m.welcomed.value) return;
+  const team = teamOf(agent);
+  if (team) watched = { agent, team };
+  if (watched?.agent !== agent || inTree.value.some((a) => a.agent === agent)) return;
+  const was = watched.team;
+  watched = null;
+  untracked(() => v?.name === 'agent' && leaveAgent(v.machine, was));
+});
 
 /** Hide several tabs at once, as a tab's menu does: each runs on. */
 export function hideTabs(machine: string, agents: string[]): void {

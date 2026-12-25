@@ -11,7 +11,7 @@ import { type AgentSession, lasted, nowOf } from '../session';
 import { comingOf, talkOf } from '../talks';
 import { fill, w } from '../words';
 import { readOf } from '../waits';
-import { go } from '../nav';
+import { type FileOf, go } from '../nav';
 import { GLYPH, nameOf, sizeWord, type Ref } from '../viewer/kinds';
 import { Request } from './Request';
 import { Coming, ReadFailed } from './Wait';
@@ -32,11 +32,11 @@ function Said({ text }: { text: string }) {
 export const SHOWN = 4;
 
 /** The files an agent's message named: one chip each, wrapping; a chip opens its file. Past the first few, one chip shows the rest, and folds them again. */
-function Files({ agent, refs }: { agent: string; refs: Ref[] }) {
+function Files({ of, refs }: { of: FileOf; refs: Ref[] }) {
   const [all, setAll] = useState(false);
   const open = (ref: Ref) => {
     const machine = m.current.value;
-    if (machine) go({ name: 'file', machine: machine.id, agent, ref });
+    if (machine) go({ name: 'file', machine: machine.id, of, ref });
   };
   const many = refs.length > SHOWN;
   const shown = many && !all ? refs.slice(0, SHOWN) : refs;
@@ -100,7 +100,7 @@ function Yours({ id, text, beside }: { id?: string; text: string; beside: string
 }
 
 /** The last thing an agent that works said leads with the circle that says so. */
-function Theirs({ row, agent, harness, works }: { row: Extract<Row, { kind: 'agent' }>; agent: string; harness: string; works: boolean }) {
+function Theirs({ row, of, harness, works }: { row: Extract<Row, { kind: 'agent' }>; of: FileOf; harness: string; works: boolean }) {
   return (
     <div class="convo-agent" data-row={row.id}>
       <div class="convo-who">
@@ -108,7 +108,7 @@ function Theirs({ row, agent, harness, works }: { row: Extract<Row, { kind: 'age
         {row.at !== null && <span class="convo-time">{clockHere(row.at)}</span>}
       </div>
       <div class="convo-text convo-md"><Markdown text={row.text} /></div>
-      {row.refs && <Files agent={agent} refs={row.refs} />}
+      {row.refs && <Files of={of} refs={row.refs} />}
     </div>
   );
 }
@@ -332,7 +332,8 @@ export function Conversation({ agent, wide, past, name }: { agent: string; wide:
     if (was?.older) void older(true);
     else setTries((n) => n + 1);
   };
-  // What the conversation does not have yet, and what stands at its end.
+  // What the conversation does not have yet, and what stands at its end: the fourth of its column in each of the three
+  // below, so that a request being answered keeps the keyboard as the conversation is read.
   const tail = s && (
     <>
       {comingOf(talk.landed, s.sending, items).map(({ message: x, sending }) => <Yours key={x.id} text={x.text} beside={sending ? w('session.sending') : clockHere(x.at)} />)}
@@ -347,7 +348,7 @@ export function Conversation({ agent, wide, past, name }: { agent: string; wide:
     return (
       <div class={wide ? 'convo convo--wide' : 'convo'}>
         <div class="convo-scroll">
-          <div class="convo-column">{failure || (s && !s.session ? null : <Coming />)}{tail}</div>
+          <div class="convo-column">{failure || (s && !s.session ? null : <Coming />)}{null}{null}{tail}</div>
         </div>
       </div>
     );
@@ -356,7 +357,7 @@ export function Conversation({ agent, wide, past, name }: { agent: string; wide:
     return (
       <div class={wide ? 'convo convo--wide' : 'convo'}>
         <div class="convo-scroll">
-          <div class="convo-column">{s ? tail : <p class="convo-unreadable">{fill('web.conversation.unreadable', { harness })}</p>}</div>
+          <div class="convo-column">{null}{null}{null}{s ? tail : <p class="convo-unreadable">{fill('web.conversation.unreadable', { harness })}</p>}</div>
         </div>
       </div>
     );
@@ -377,7 +378,7 @@ export function Conversation({ agent, wide, past, name }: { agent: string; wide:
             'kept' in row ? <KeptRow key={`${row.kept} ${row.at}`} k={row} agent={agent} />
             : row.kind === 'steps' ? <Steps key={row.id} id={row.id} steps={row.steps} wide={wide} />
             : row.kind === 'person' ? <Yours key={row.id} id={row.id} text={row.text} beside={row.at === null ? null : clockHere(row.at)} />
-            : <Theirs key={row.id} row={row} agent={agent} harness={name ?? harness} works={works && row.id === lastAgent} />,
+            : <Theirs key={row.id} row={row} of={past ? { project: past, session: agent } : { agent }} harness={name ?? harness} works={works && row.id === lastAgent} />,
           )}
           {tail}
         </div>

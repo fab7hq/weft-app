@@ -69,7 +69,7 @@ export function TabMenu({ machine, pane }: { machine: string; pane: number }) {
   ] as [string, string[]][]).filter(([, agents]) => agents.length > 0);
   return (
     <div ref={box} class="tab-menu layout-menu" role="menu" style={{ left: `${at.left}px`, top: `${at.top}px` }}>
-      <AgentItems machine={machine} agent={open.agent} shut={shut} amid={items.map(([word, agents]) => <Item key={word} act={() => (shut(), hideTabs(machine, agents))}>{w(word)}</Item>)} />
+      <AgentItems machine={machine} agent={open.agent} shut={shut} amid={items.map(([word, agents]) => <Item key={word} act={() => (shut(), word === 'tab.close' ? hideTab(machine, open.agent) : hideTabs(machine, agents))}>{w(word)}</Item>)} />
     </div>
   );
 }

@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import * as m from '../machine';
-import { back, forget, go, here, ofTeam, still, teamShown } from '../nav';
+import { type FileOf, back, forget, go, here, ofTeam, still, teamShown } from '../nav';
 import { show } from '../panes';
 import { failed } from '../waits';
 import type { Ref } from '../viewer/kinds';
@@ -52,18 +52,18 @@ function openAgent(machine: string, project: string, pane: number | null, wide: 
   else go({ name: 'agent', machine, agent });
 }
 
-/** Open a file of a team in the viewer, over the view shown: as a file the pane's agent named, or with no agent. */
-export function openFile(machine: string, agent: string | null, path: string): void {
+/** Open a file of a team in the viewer, over the view shown: as a file the pane's agent named, or as the project's. */
+export function openFile(machine: string, of: FileOf, path: string): void {
   const ref: Ref = { path, kind: path.endsWith('.md') ? 'markdown' : 'other', size: 0, modified: 0 };
-  go({ name: 'file', machine, agent, ref });
+  go({ name: 'file', machine, of, ref });
 }
 
 /** FILES of a team's page: each of its files, each opened in the viewer. */
-function TeamFiles({ machine, files }: { machine: string; files: TeamFile[] }) {
+function TeamFiles({ machine, project, files }: { machine: string; project: string; files: TeamFile[] }) {
   return (
     <div class="making-files team-files">
       {files.map((f) => (
-        <button key={f.file} type="button" class="making-file" onClick={() => openFile(machine, null, f.path)}>
+        <button key={f.file} type="button" class="making-file" onClick={() => openFile(machine, { project }, f.path)}>
           <span>{f.file}</span>
           <span class="making-file-said dim" aria-hidden="true">›</span>
         </button>
@@ -435,7 +435,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
       {team.files.length > 0 && (
         <>
           <Sec label={w('team.files_label')} />
-          <TeamFiles machine={machine.id} files={team.files} />
+          <TeamFiles machine={machine.id} project={project} files={team.files} />
         </>
       )}
       {!draft && (team.work.length > 0 || team.asks.some((n) => n.under === null)) && (

@@ -1,7 +1,7 @@
 // The files an agent named, opened from its message over the conversation:
 // each kind drawn, and what is said of one that cannot be.
 import type { Locator } from '@playwright/test';
-import { codex, expect, test, type At } from './app';
+import { button, codex, expect, open, row, test, type At } from './app';
 import * as files from './viewer-files';
 
 const name = (n: files.Named) => n.path.split('/').pop()!;
@@ -67,4 +67,22 @@ test('a file moved or deleted since says so', async ({ begin }) => {
   delete a.machine.files[files.REPORT.path];
   await codex(a);
   await expect((await show(a, files.REPORT)).getByText('out/report.md was moved or deleted.')).toBeVisible();
+});
+
+test('a file an ended session named opens, and closing comes back to that session', async ({ begin }) => {
+  const a = await begin(() => {
+    const s = files.reporting();
+    const key = Object.keys(s.conversations).find((k) => k.startsWith('grok/'))!;
+    s.conversations[key] = [...s.conversations[key], { id: '99.0', kind: 'agent', at: files.REPORT.modified, text: 'Wrote `out/report.md`.', refs: [files.REPORT] }];
+    return s;
+  });
+  a.machine.files = { ...(await files.served()), ...a.machine.files };
+  await open(a);
+  await row(a, 'History').click();
+  await row(a, 'lint pass · grok').click();
+  await drawn(await show(a, files.REPORT));
+  expect(a.machine.of('read').filter((m) => m.what === 'file').at(-1)).toMatchObject({ project: 'weft', session: expect.stringMatching(/^grok\//), path: files.REPORT.path });
+  await a.page.goBack();
+  await expect(a.page.getByRole('dialog')).toHaveCount(0);
+  await expect(button(a, 'Resume')).toBeVisible();
 });

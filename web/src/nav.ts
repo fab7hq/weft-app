@@ -44,8 +44,11 @@ export type View =
   | { name: 'team_agent'; machine: string; project: string; weave: string; agent: string }
   /** New team in a project, or Change a draft: the agent that makes it with the person. */
   | { name: 'new_team'; machine: string; project: string; weave?: string }
-  /** A file an agent pointed at, or one of a team's files (no agent), over the view it was opened from. */
-  | { name: 'file'; machine: string; agent: string | null; ref: Ref };
+  /** A file over the view it was opened from. */
+  | { name: 'file'; machine: string; of: FileOf; ref: Ref };
+
+/** Whose file it is: one an agent pointed at, or an ended session of a project (`harness/id`), or one of a project's teams. */
+export type FileOf = { agent: string } | { project: string; session?: string };
 
 /** Settings' sections, by what the person wants to do. */
 export type Section = 'general' | 'eval' | 'apps' | 'you' | 'detail';

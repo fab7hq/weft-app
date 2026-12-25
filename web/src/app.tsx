@@ -258,7 +258,7 @@ export function App() {
           <WorkingBar />
           <SealDialog wide={wide.value} />
           <UndoDialog />
-          {top?.name === 'file' && top.machine === m.id && <FileSheet key={`${top.agent} ${top.ref.path}`} agent={top.agent} fileRef={top.ref} />}
+          {top?.name === 'file' && top.machine === m.id && <FileSheet key={`${JSON.stringify(top.of)} ${top.ref.path}`} of={top.of} fileRef={top.ref} />}
         </>
       );
     }

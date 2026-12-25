@@ -4,7 +4,7 @@
 // Refresh opens it again as it is now; nothing of the file is kept.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import * as m from '../machine';
-import { back } from '../nav';
+import { type FileOf, back } from '../nav';
 import { Viewer } from '../viewer/Viewer';
 import type { Ref } from '../viewer/kinds';
 import { openLink, type Opened } from '../viewer/remote';
@@ -12,8 +12,9 @@ import { openLink, type Opened } from '../viewer/remote';
 /** A link lapses after ten minutes; one older than this is asked for again before the file is said to be gone. */
 const FRESH = 9 * 60_000;
 
-export function FileSheet({ agent, fileRef }: { agent: string | null; fileRef: Ref }) {
-  const harness = m.agents.value.find((x) => x.agent === agent)?.harness ?? '';
+export function FileSheet({ of, fileRef }: { of: FileOf; fileRef: Ref }) {
+  const harness = 'agent' in of ? (m.agents.value.find((x) => x.agent === of.agent)?.harness ?? '') : (of.session?.split('/')[0] ?? '');
+  const whose = JSON.stringify(of);
   const connected = m.link.value === 'connected';
   // Null while it is asked for; one cut off by the connection is asked again once connected.
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -24,13 +25,13 @@ export function FileSheet({ agent, fileRef }: { agent: string | null; fileRef: R
     if (!connected) return;
     let gone = false;
     setOpened(null);
-    void openLink(agent, fileRef.path).then((o) => {
+    void openLink(of, fileRef.path).then((o) => {
       if (gone) return;
       made.current = Date.now();
       setOpened(o);
     });
     return () => void (gone = true);
-  }, [agent, fileRef.path, connected, tries]);
+  }, [whose, fileRef.path, connected, tries]);
 
   const again = () => setTries((n) => n + 1);
   // Refresh asks for the file again: its link, size and time as they are now, and a new read.

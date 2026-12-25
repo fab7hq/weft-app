@@ -139,6 +139,24 @@ test('what to do instead is a no with the words after it', async ({ begin }) => 
   await expect.poll(() => a.machine.of('text').map((m) => m.text)).toEqual(['Run the tests first']);
 });
 
+for (const readable of [true, false]) {
+  test(`a request being answered keeps the keyboard as its conversation comes${readable ? '' : ', unreadable'}`, async ({ begin }) => {
+    const a = await begin(claudeIs({ asks: [permission] }, needs('asks permission')));
+    if (!readable) delete a.machine.conversations[CLAUDE];
+    const held: Record<string, unknown>[] = [];
+    a.machine.onRead = (m) => (m.what === 'conversation' ? (held.push(m), m) : null);
+    await agent(a);
+    const own = request(a).getByRole('textbox');
+    await own.pressSequentially('Run the');
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+    for (const m of held) for (const out of a.machine.conversation(m)) a.machine.send(out);
+    await expect(a.page.locator('.convo .coming, .convo [aria-busy]')).toHaveCount(0);
+    await a.page.waitForTimeout(100);
+    await a.page.keyboard.type(' tests');
+    await expect(own).toHaveValue('Run the tests');
+  });
+}
+
 test('a question answered on the machine first is gone here too', async ({ begin }) => {
   const ask = { id: 4, child: null, questions: [{ text: 'what should a failed refresh do?', many: false, options: [{ label: 'Try once more', about: '' }, { label: 'Sign out at once', about: '' }] }] };
   const a = await begin(claudeIs({ asks: [ask] }, needs('asks permission')));

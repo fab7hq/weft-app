@@ -439,6 +439,9 @@ export class FakeMachine {
       case 'file': {
         const path = String(m.path);
         const f = this.files[path];
+        // As the machine: by an agent it has, or by its project, an ended session's only when it named the file.
+        if (!m.project && !this.agents.some((a) => a.agent === m.agent)) return refused('no_agent');
+        if (m.session && !JSON.stringify(this.conversations[String(m.session)] ?? []).includes(JSON.stringify(path))) return refused('no_file');
         if (!f) return refused('no_file');
         const n = Object.keys(this.files).indexOf(path);
         return ok('file', { path, kind: f.kind, size: f.size, modified: f.modified, url: `/f/${n}/${encodeURIComponent(path.split('/').pop() ?? '')}` });

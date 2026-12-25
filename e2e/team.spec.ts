@@ -269,7 +269,7 @@ test('a draft’s page: its files open in the viewer, and Continue goes on makin
   await files.filter({ hasText: 'team.md' }).first().click();
   const viewer = a.page.getByRole('dialog', { name: 'team.md' });
   await expect(viewer).toContainText('Looks at rival games.');
-  expect(fileReads(a).at(-1)).toMatchObject({ path: '.fab7/weaves/game-research/team.md' });
+  expect(fileReads(a).at(-1)).toMatchObject({ project: 'weft', path: '.fab7/weaves/game-research/team.md' });
   expect(fileReads(a).at(-1)).not.toHaveProperty('agent');
   await viewer.getByRole('button', { name: 'Close' }).click();
   await expect(viewer).toHaveCount(0);
@@ -313,6 +313,47 @@ test('each agent a team runs for one of many opens from its own row, and their f
   await names.filter({ hasText: 'analyst.2' }).click();
   await expect.poll(() => a.machine.of('follow').at(-1)?.agent).toBe(`${WEFT}-31`);
   if (a.wide) await expect(a.page.getByRole('region', { name: 'game research · analyst.2' })).toBeVisible();
+});
+
+for (const alone of [true, false]) {
+  test(`the last of a team’s tabs closed leads to the team${alone ? '' : ', with other tabs open too'}`, async ({ begin, page: p }) => {
+    test.skip((p.viewportSize()?.width ?? 0) < 1000, 'a phone has no tabs');
+    const a = await begin(() => {
+      const s = withTeams(sample(), [gameView()]);
+      if (alone) s.agents = s.agents.filter((x) => Number(x.agent.split('-').pop()) >= 20);
+      return s;
+    }, NOON);
+    await team(a);
+    await a.page.locator('.team-row-go').filter({ hasText: 'scout' }).click();
+    const tabs = a.page.getByRole('navigation', { name: 'Tabs' }).locator('.tab', { hasText: 'game research' });
+    const shown = tabs.filter({ has: a.page.locator('[data-shown="true"]') });
+    const page = a.page.locator('.team-rows');
+    await expect(shown).toHaveCount(1);
+    for (let left = await tabs.count(); left > 0; left--) {
+      await expect(page).toHaveCount(0);
+      // By its ✕, and one by its menu.
+      const it = (await shown.count()) ? shown : tabs.first();
+      if (left === 2) {
+        await it.click({ button: 'right' });
+        await a.page.getByRole('menuitem', { name: 'Close tab', exact: true }).click();
+      } else await it.getByRole('button', { name: 'Close' }).click();
+      if (left > 1) await expect(tabs).toHaveCount(left - 1);
+    }
+    await expect(page).toBeVisible();
+    // And from there an agent opens again.
+    await a.page.locator('.team-row-go').filter({ hasText: 'scout' }).click();
+    await expect(tabs).toHaveCount(1);
+  });
+}
+
+test('a team’s agent that ends while it is read leads to its team', async ({ begin }) => {
+  const a = await begin(() => withTeams(sample(), [gameView()]), NOON);
+  await team(a);
+  await a.page.locator('.team-row-go').filter({ hasText: 'scout' }).click();
+  await expect.poll(() => a.machine.of('follow').at(-1)?.agent).toBe(`${WEFT}-22`);
+  a.machine.agents = a.machine.agents.filter((x) => x.agent !== `${WEFT}-22`);
+  a.machine.send({ type: 'agents', agents: a.machine.agents });
+  await expect(a.page.locator('.team-rows')).toBeVisible();
 });
 
 test('an agent’s row opens its file, read only, and the way back is its team', async ({ begin }) => {

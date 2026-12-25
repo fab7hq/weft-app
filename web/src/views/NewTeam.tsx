@@ -135,7 +135,7 @@ function MakingTeam({ machine, project, making, wide }: { machine: string; proje
             const path = f.path;
             if (!path) return <div key={f.file} class="making-file"><span>{f.file}</span>{said}</div>;
             return (
-              <button key={f.file} type="button" class="making-file" onClick={() => openFile(machine, agent, path)}>
+              <button key={f.file} type="button" class="making-file" onClick={() => openFile(machine, agent ? { agent } : { project }, path)}>
                 <span>{f.file}</span>
                 {said}
               </button>

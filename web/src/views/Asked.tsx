@@ -18,8 +18,8 @@ export const shown = signal<string | null>(null);
 export const evalAct = (project: unknown, eval_: unknown, act: unknown) => keyOf(`${project} ${eval_}`, String(act));
 
 /** Why a session cannot be resumed; null when it can. Its one writer runs in another program, or nothing was said in it. */
-export const mayResume = (r: { harness: string; state: string; resumable: boolean }): string | null =>
-  r.state === 'running' ? fill('why.elsewhere', { harness: r.harness }) : r.resumable ? null : w('resume.nothing');
+export const mayResume = (r: { harness: string; state: string; resumable?: boolean }): string | null =>
+  r.state === 'running' ? fill('why.elsewhere', { harness: r.harness }) : r.resumable === false ? w('resume.nothing') : null;
 
 /** Start a session again by its id, then go to its agent. */
 export async function resume(machine: string, project: string, harness: string, session: string): Promise<void> {

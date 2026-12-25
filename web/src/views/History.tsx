@@ -5,7 +5,7 @@
 import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import type { Machine } from '../api';
-import { dayOf, stamp } from '../bar';
+import { dayOf, dayTime, stamp } from '../bar';
 import * as m from '../machine';
 import { go, here, leaveHistory } from '../nav';
 import { type Ended, type Past, count, endedIn, foundIn, idOf, left, spanOf } from '../past';
@@ -147,7 +147,7 @@ export function PastSession({ machine, project, session: key, wide }: { machine:
   const team = r ? null : teamOfSession(m.weaves.value[project] ?? [], harness, session);
   return (
     <Page title={r?.title || shortId(session)} status={w(r?.state === 'running' ? 'state.running' : 'state.ended')} from={w('past.title')} wide={wide} plain
-      aside={r ? `${harness} · ${spanOf(r.started, r.at, now, offsetOf(now))}` : harness}>
+      aside={r ? `${harness} · ${r.started === undefined ? dayTime(r.at, now, offsetOf(now)) : spanOf(r.started, r.at, now, offsetOf(now))}` : harness}>
       <div class={wide ? 'agent--wide past-talk' : 'past-talk'}>
         <Conversation key={key} agent={key} past={project} wide={wide} />
       </div>

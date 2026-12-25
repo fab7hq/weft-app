@@ -65,6 +65,19 @@ test('an ended session shows its conversation; Resume brings back that one, by i
   await expect(a.page.getByText('Clean. 4 unused imports and one needless clone are gone.')).toBeVisible();
 });
 
+test('an ended session of a machine that does not say whether it goes on has Resume, and its last time alone', async ({ begin }) => {
+  const a = await begin(base((s) => {
+    const lint = s.tree[0].agents.rows[3];
+    delete lint.started;
+    delete lint.resumable;
+  }));
+  await open(a);
+  await row(a, 'lint pass · grok').click();
+  await expect(a.page.getByText('grok · Today 09:12', { exact: true })).toBeVisible();
+  await button(a, 'Resume').click();
+  await expect.poll(() => a.machine.of('start')).toEqual([expect.objectContaining({ project: 'weft', harness: 'grok', resume: LINT })]);
+});
+
 test('a session its app cannot bring back says why, with no Resume', async ({ begin }) => {
   const a = await begin(base((s) => void (s.tree[0].agents.rows[3].resumable = false)));
   await history(a);

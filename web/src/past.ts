@@ -25,9 +25,9 @@ export interface Ended {
   harness: string;
   state: 'running' | 'ended' | 'quiet';
   title: string | null;
-  started: number;
+  started?: number;
   at: number;
-  resumable: boolean;
+  resumable?: boolean;
   agent: string | null;
 }
 

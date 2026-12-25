@@ -40,10 +40,11 @@ export interface Session {
   turn: 'ready' | 'working' | 'waiting' | 'turn_ended' | null;
   /** Its latest Ask's title; null reads "no Ask yet". */
   title: string | null;
-  started: number;
+  /** Not sent for a project's own rows by Weft 0.9.0; nor is `resumable`. */
+  started?: number;
   at: number;
-  /** Whether its app can go on with it. */
-  resumable: boolean;
+  /** Whether its app can go on with it; not said, the machine answers when asked to. */
+  resumable?: boolean;
   asks: number;
   /** The tab that holds it, while a Weft pane does. */
   agent: string | null;

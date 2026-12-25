@@ -336,7 +336,7 @@ export function Conversation({ agent, wide, past, name }: { agent: string; wide:
   // below, so that a request being answered keeps the keyboard as the conversation is read.
   const tail = s && (
     <>
-      {comingOf(talk.landed, s.sending, items).map(({ message: x, sending }) => <Yours key={x.id} text={x.text} beside={sending ? w('session.sending') : clockHere(x.at)} />)}
+      {comingOf(talk.landed, s.sending, items, before.current !== null).map(({ message: x, sending }) => <Yours key={x.id} text={x.text} beside={sending ? w('session.sending') : clockHere(x.at)} />)}
       <Now s={s} />
       <Stopped s={s} />
       <Request agent={agent} />

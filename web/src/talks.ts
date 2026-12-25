@@ -86,18 +86,23 @@ export function setDraft(agent: string, draft: string): void {
  * conversation has from the person since then is these, in their order: an app
  * may keep a command in other words, and its clock may be a little behind.
  */
-export function remaining(landed: Message[], items: { kind: string; at: number | null }[]): Message[] {
+export function remaining(landed: Message[], items: Shown[]): Message[] {
   if (landed.length === 0) return landed;
   const from = landed[0].at - 2000;
   return landed.slice(items.filter((i) => i.kind === 'person' && (i.at === null || i.at >= from)).length);
 }
 
+type Shown = { kind: string; at: number | null };
+
 /**
  * What the conversation does not show yet: what its agent took, then what is
  * on its way. An app may say that it took a message only as its turn ends,
- * and have it there before.
+ * and have it there before. With `older` pages not read, the first item is as
+ * far back as `items` tells: what was taken before it is in one of those.
  */
-export function comingOf(landed: Message[], sending: Message[], items: { kind: string; at: number | null }[]): { message: Message; sending: boolean }[] {
+export function comingOf(taken: Message[], sending: Message[], items: Shown[], older = false): { message: Message; sending: boolean }[] {
+  const reach = older ? items.find((i) => i.at !== null)?.at : null;
+  const landed = taken.filter((m) => reach == null || m.at >= reach);
   const handed = sending.filter((m) => m.state === 'handed');
   const waiting = sending.filter((m) => m.state !== 'handed');
   return [...remaining([...landed, ...handed], items), ...waiting].map((message) => ({ message, sending: sending.includes(message) }));

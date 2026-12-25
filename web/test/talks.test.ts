@@ -60,6 +60,17 @@ describe('a message on its way', () => {
     expect(shown([message('one')], [message('two', 5000)], [])).toEqual([['one', false], ['two', true]]);
   });
 
+  it('is not put at the end when an older page has it', () => {
+    const taken = [message('one'), message('two', 5000), message('three', 9000)];
+    const work = { kind: 'agent', at: 8000 };
+    const shown = (items: (typeof work)[], older: boolean) => comingOf(taken, [], items, older).map((x) => x.message.id);
+    expect(shown([work], true)).toEqual(['three']);
+    expect(shown([work, { kind: 'person', at: 9000 }], true)).toEqual([]);
+    expect(shown([work], false)).toEqual(['one', 'two', 'three']);
+    // Taken after a long wait, and not told as taken yet: it is still on its way.
+    expect(comingOf([], [message('held')], [work], true)).toHaveLength(1);
+  });
+
   it('gives its words back before the draft when it could not be taken', () => {
     setDraft('a', 'and then');
     back('a', 'run the tests');

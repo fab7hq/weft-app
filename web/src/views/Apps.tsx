@@ -1,7 +1,7 @@
 // Settings' Agent apps: each app this Weft supports and how it stands on the
 // machine, with what to do there when it needs something.
 import { useEffect, useState } from 'preact/hooks';
-import { type Supported, standing } from '../apps';
+import { type Supported, standing, versionOf } from '../apps';
 import * as m from '../machine';
 import { w } from '../words';
 import { Asking } from './Wait';
@@ -28,6 +28,7 @@ export function AppsSection() {
             <span class={`set-mark set-mark--${st.tone}`} aria-hidden="true">{st.mark}</span>
             <span class="set-label">
               <span>{h.title}</span>
+              {versionOf(h) && <span class="set-version">{versionOf(h)}</span>}
               {st.what && <span class="set-what">{st.what}</span>}
             </span>
             <span class={`set-chip set-chip--${st.tone}`}>{st.word}</span>

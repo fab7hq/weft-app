@@ -8,6 +8,7 @@ import asksFirst from '../asks_first.json';
 import { useLayer } from '../layers';
 import * as m from '../machine';
 import { still, swap } from '../nav';
+import { stillOf } from '../session';
 import { does } from '../speak';
 import { setDraft, talkOf } from '../talks';
 import { during } from '../waits';
@@ -74,12 +75,14 @@ export function EndBar() {
   useLayer(s !== undefined, 'dialog', shut, '.end-bar');
   if (!agent || !s) return null;
   const asks = asksFirst.end_agent;
+  const left = stillOf(s);
   const title = fill(asks.question, { harness: s.harness });
   return (
     <div class="pending-bar pending-bar--warn end-bar" role="dialog" aria-label={title}>
       <div class="pending-head"><span class="pending-what">{title}</span></div>
       <p class="pending-why">{w(asks.what)}</p>
       {s.turn === true && <p class="pending-why ask-hint">{w('desktop.end.works')}</p>}
+      {left && <p class="pending-why ask-hint">{fill(left.one ? 'desktop.end.still_one' : 'desktop.end.still_all', { still: left.said })}</p>}
       <div class="pending-acts">
         <span class="spacer" />
         <button class="tree-act" type="button" onClick={shut}>{w('act.close')}</button>

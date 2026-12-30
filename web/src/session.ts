@@ -1,6 +1,7 @@
 // One agent's session as the machine tells it: how it runs, what it asks,
 // what is on its way to it; and how what it asks is answered, one thing at a
 // time: choose or write, then Proceed.
+import { clockHere } from './bar';
 import type { EvalLine } from './evalline';
 import { fill, w } from './words';
 
@@ -32,6 +33,9 @@ export type Doing =
   /** A tool runs: its name, and the first line of what it was given. */
   | { kind: 'tool'; tool: string; arg: string; since: number };
 
+/** What runs in a session without needing its turn: a subagent, a command left running, a wake that is set. */
+export interface Running { id: string; kind: 'agent' | 'command' | 'wake'; name: string; since: number; at?: number }
+
 export interface AgentSession {
   pane: number;
   harness: string;
@@ -40,8 +44,8 @@ export interface AgentSession {
   runs: 'untrusted' | 'starting' | 'headless' | 'opening' | 'terminal' | 'ended' | 'closed';
   /** A turn runs; null where that is not known. */
   turn: boolean | null;
-  /** Its subagents at work: they may go on after the turn that started them. */
-  children?: number;
+  /** What runs in it beside its turn. */
+  running?: Running[];
   asks: Ask[];
   /** The model in effect: an id of `models`, or a name not among them. */
   model: string;
@@ -105,6 +109,18 @@ export function asksFor(s: AgentSession): string | null {
   return ask.command ? fill('session.asks_run', { command: firstLine(ask.command) }) : fill('session.asks_use', { tool: ask.tool ?? '' });
 }
 
+/** What still runs in it with no turn, and whether that is one thing: `cargo test still runs`. */
+export function stillOf(s: AgentSession): { said: string; one: boolean } | null {
+  const all = s.running ?? [];
+  const [r] = all;
+  if (!r) return null;
+  if (all.length > 1) return { said: fill('session.still_run', { n: String(all.length) }), one: false };
+  const line = Array.from(firstLine(r.name.trim()));
+  const name = line.length > 60 ? `${line.slice(0, 60).join('').trimEnd()}…` : line.join('');
+  if (r.kind === 'wake' && r.at) return { said: fill('session.still_wakes', { time: clockHere(r.at) }), one: true };
+  return { said: name ? fill('session.still_runs', { name }) : w(r.kind === 'agent' ? 'session.still_agent' : 'session.still_command'), one: true };
+}
+
 /** The line under its last message while it starts, works or asks: its mark, its words, what a tool was given (shown
  * as code), and since when, for the seconds beside it. `tool` is the name in its words, drawn apart. */
 export interface Now { mark: 'works' | 'needs'; said: string; tool: string | null; code: string | null; since: number | null }
@@ -122,7 +138,7 @@ export function nowOf(s: AgentSession, name: string): Now | null {
     const said = asksFor(s);
     return said === null ? null : line('needs', said.charAt(0).toUpperCase() + said.slice(1));
   }
-  if (s.runs !== 'headless' || (s.turn !== true && (s.children ?? 0) === 0)) return null;
+  if (s.runs !== 'headless' || (s.turn !== true && !s.running?.some((r) => r.kind === 'agent'))) return null;
   const d = s.doing ?? null;
   switch (d?.kind) {
     case 'thinking':

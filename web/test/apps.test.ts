@@ -1,7 +1,7 @@
 // How an agent app stands is read from the machine's code, never its words.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { appsNeeding, restsFor, standing, type Supported } from '../src/apps';
+import { appsNeeding, restsFor, standing, type Supported, versionOf } from '../src/apps';
 import { use } from '../src/words';
 
 use(JSON.parse(readFileSync('web/public/words.json', 'utf8')));
@@ -15,6 +15,13 @@ describe('an agent app on a machine', () => {
     expect(standing(app('codex', 'SignedOut'))).toMatchObject({ word: 'Signed out', what: 'Signed out. Sign in on your machine.', needs: true });
     expect(standing(app('grok', 'NotFound'))).toMatchObject({ mark: '□', needs: false });
     expect(standing(app('grok', 'SomethingNew'))).toMatchObject({ mark: '?', word: 'Could not check', needs: false });
+  });
+
+  it('says its version and the one Weft was checked on, and nothing where it is not', () => {
+    const at = (version: string | null, verified: string | null) => versionOf({ ...app('claude', 'Ready'), version, verified });
+    expect(at('2.1.361', '2.1.358')).toBe('2.1.361 · verified on 2.1.358');
+    expect(at('2.1.361', null)).toBe('2.1.361');
+    expect(at(null, '2.1.358')).toBe(null);
   });
 
   it('counts those that need the person, and names what one needs', () => {

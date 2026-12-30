@@ -39,6 +39,10 @@ export function standing(h: Supported): Standing {
   }
 }
 
+/** The version of it on the machine, and the one Weft was last checked on; null when it is not there. */
+export const versionOf = (h: Supported): string | null =>
+  h.version ? (h.verified ? fill('settings.apps.version', { version: h.version, verified: h.verified }) : h.version) : null;
+
 /** The agent apps that need the person: how many, and a list's summary of them. */
 export function appsNeeding(list: Supported[] | null): { n: number; said: string } {
   const needing = (list ?? []).filter((h) => standing(h).needs);

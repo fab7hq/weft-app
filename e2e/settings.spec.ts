@@ -402,6 +402,7 @@ test('Agent apps says how each stands and what to do; never who sends', async ({
   await expect(apps).toHaveCount(4);
   await expect(apps.filter({ hasText: 'Claude Code' }).locator('.set-chip')).toHaveText('Needs an update');
   await expect(apps.filter({ hasText: 'Claude Code' })).toContainText('Update it on your machine.');
+  await expect(apps.filter({ hasText: 'Codex' }).locator('.set-version')).toHaveText('0.177.4 · verified on 0.177.4');
   await expect(apps.filter({ hasText: 'Codex' }).locator('.set-chip')).toHaveText('Signed out');
   await expect(apps.filter({ hasText: 'Antigravity' }).locator('.set-chip')).toHaveText('Ready');
   await expect(page.getByText(/you send|Weft sends/)).toHaveCount(0);

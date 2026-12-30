@@ -170,6 +170,7 @@
 .set-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--fab7-line); font-size: 15px; }
 label.set-row { cursor: pointer; }
 .set-label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.set-version { font: 400 12px var(--font-mono); color: var(--fab7-muted); }
 .set-what { font-size: 13px; color: var(--fab7-muted); }
 .set-tag { font: 11px var(--font-mono); color: var(--fab7-faint); white-space: nowrap; }
 .set-tag--beside { display: none; }

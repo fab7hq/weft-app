@@ -3,6 +3,7 @@
 // own.
 import { jobs } from './jobs';
 import * as m from './machine';
+import { stillOf } from './session';
 import { SHAPE, TONE, standsOf } from './stands';
 import { nextTime, teamOf, teamOfAgent, titleOf } from './weave';
 import { agentName, fill, w } from './words';
@@ -30,7 +31,11 @@ export function stopsOf(p: m.Project, now: number = Date.now()): Stops | null {
   for (const s of p.agents.rows) {
     if (!s.agent || s.state === 'ended' || teamOfAgent(m.weaves.value, p.project, s.agent)) continue;
     const { mark, said } = standsOf(s.agent);
-    if (mark !== 'ended') rows.push({ shape: SHAPE[mark], tone: TONE[mark], name: agentName(s), said });
+    if (mark === 'ended') continue;
+    // What it left running stops with it.
+    const session = m.sessions.value[s.agent]?.session;
+    const still = session && (mark === 'works' || mark === 'idle') ? stillOf(session) : null;
+    rows.push({ shape: SHAPE[mark], tone: TONE[mark], name: agentName(s), said: still?.said ?? said });
   }
   for (const j of Object.values(jobs.value)) {
     if (j.project !== p.project || j.kind !== 'readers' || j.end) continue;

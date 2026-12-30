@@ -2,7 +2,7 @@
 // that is answered, and its Eval line.
 import { readFileSync } from 'node:fs';
 import { beforeAll, expect, test } from 'vitest';
-import { type Answering, answerOf, answeringOf, asksFor, choose, chooses, keptOf, landed, lasted, needOf, nowOf, write, type AgentSession } from '../src/session';
+import { type Answering, answerOf, answeringOf, asksFor, choose, chooses, keptOf, landed, lasted, needOf, nowOf, stillOf, write, type AgentSession } from '../src/session';
 import { evalOf, lineSaid, ready } from '../src/evalline';
 import { use } from '../src/words';
 
@@ -25,6 +25,17 @@ test('what stops a session is said one thing at a time, the folder and its sign-
   expect(needOf(session({ asks: [run()] }))).toEqual({ is: 'ask', id: 7 });
   expect(needOf(session({ runs: 'terminal', asks: [run()] }))).toBe(null);
   expect(needOf(session({ runs: 'ended', signed_out: true }))).toBe(null);
+});
+
+test('what it left running is named, and only a subagent keeps it working', () => {
+  const runs = (kind: 'agent' | 'command' | 'wake', name = '', at?: number) => ({ id: name + kind, kind, name, since: 1, at });
+  expect(stillOf(session())).toBe(null);
+  expect(stillOf(session({ running: [runs('command', 'cargo test\n  -p login')] }))).toEqual({ said: 'cargo test still runs', one: true });
+  expect(stillOf(session({ running: [runs('agent')] }))).toEqual({ said: 'A subagent still works', one: true });
+  expect(stillOf(session({ running: [runs('wake', '', Date.UTC(2026, 0, 1, 9, 5))] }))?.said).toMatch(/^It wakes itself at \d\d:\d5$/);
+  expect(stillOf(session({ running: [runs('command', 'ls'), runs('agent')] }))).toEqual({ said: '2 things still run', one: false });
+  expect(nowOf(session({ running: [runs('command', 'ls')] }), 'claude')).toBe(null);
+  expect(nowOf(session({ running: [runs('agent')] }), 'claude')?.said).toBe('Working');
 });
 
 test('a command is allowed once, for the session, or refused, and nothing goes before it is chosen', () => {
@@ -106,7 +117,7 @@ test('the line under its messages says what its turn does, by its app\'s events,
   // The app says nothing more: Working.
   expect(said(working)?.said).toBe('Working');
   // A subagent at work after the turn ended.
-  expect(said(session({ children: 1 }))?.said).toBe('Working');
+  expect(said(session({ running: [{ id: 'c1', kind: 'agent', name: '', since: 1 }] }))?.said).toBe('Working');
   // At rest, in its own terminal, or not known: no line.
   expect(nowOf(session(), 'claude')).toBe(null);
   expect(nowOf(session({ runs: 'terminal', turn: true }), 'claude')).toBe(null);

@@ -263,6 +263,8 @@ export class FakeMachine {
   files: Record<string, Served> = {};
   /** The agents each device follows, one to each of its panes, by its socket. */
   private following = new Map<WebSocket, Set<string>>();
+  /** A conversation's key: its agent, and the subagent when it is one's. */
+  private static of = (agent: string, child?: unknown) => (typeof child === 'string' ? `${agent} ${child}` : agent);
   private sockets = new Set<WebSocket>();
 
   constructor() {
@@ -337,16 +339,18 @@ export class FakeMachine {
         } else if (m.type === 'weave') {
           for (const o of this.onWeave ? this.onWeave(m) : [{ type: 'ok', req: m.req, answer: {} }]) ws.send(JSON.stringify(o));
         } else if (m.type === 'follow') {
-          const all = [m, ...(Array.isArray(m.also) ? m.also : [])].filter((f): f is { agent: string; after?: string } => typeof f.agent === 'string');
-          this.following.set(ws, new Set(all.map((f) => f.agent)));
+          const all = [m, ...(Array.isArray(m.also) ? m.also : [])].filter((f): f is { agent: string; child?: string; after?: string } => typeof f.agent === 'string');
+          this.following.set(ws, new Set(all.map((f) => FakeMachine.of(f.agent, f.child))));
           // What was added since the page's own read comes first.
-          for (const { agent, after } of all) {
-            const items = this.conversations[agent] ?? [];
+          for (const { agent, child, after } of all) {
+            const items = this.conversations[FakeMachine.of(agent, child)] ?? [];
             const more = after === undefined ? [] : items.slice(Number(after.replace('c-', '')));
-            if (more.length) ws.send(JSON.stringify({ type: 'conversation', agent, items: pieces(more), after: `c-${items.length}` }));
+            if (more.length) ws.send(JSON.stringify({ type: 'conversation', agent, child, items: pieces(more), after: `c-${items.length}` }));
           }
         } else if (m.type === 'read') {
           ws.send(JSON.stringify(this.onRead?.(m) ?? this.read(m)));
+        } else if (m.type === 'place') {
+          ws.send(JSON.stringify(this.place(m)));
         } else if (m.type === 'text' && this.onText) {
           ws.send(JSON.stringify(this.onText(m)));
         } else if (m.type === 'resolve' && this.onResolve) {
@@ -490,8 +494,36 @@ export class FakeMachine {
     }
   }
 
+  /** What devices sent for their messages: a place's name and size, and its bytes once all of them came; `cuts`, how many are cut off first. */
+  places: { name: string; size: number; bytes: Buffer | null }[] = [];
+  cuts = 0;
+  static readonly placeAt = (n: number, name: string) => `/Users/octo/.fab7/weft/files/${n}/${name}`;
+
+  private place(m: Record<string, any>): Record<string, unknown> {
+    if (m.size > 50 * 1024 * 1024) return { type: 'error', req: m.req, code: 'too_big', message: 'a file may have 50 MB' };
+    const n = this.places.push({ name: m.name, size: m.size, bytes: null }) - 1;
+    return { type: 'ok', req: m.req, place: { url: `/u/${n}`, file: FakeMachine.placeAt(n, m.name) } };
+  }
+
+  private take(req: IncomingMessage, res: ServerResponse): void {
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'PUT, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
+    if (req.method === 'OPTIONS') return void res.writeHead(204, cors).end();
+    const place = this.places[Number(req.url!.slice(3))];
+    if (!place) return void res.writeHead(404, cors).end();
+    if (this.cuts > 0) return void (this.cuts--, req.destroy());
+    const parts: Buffer[] = [];
+    req.on('data', (part) => parts.push(part));
+    req.on('end', () => {
+      const bytes = Buffer.concat(parts);
+      if (bytes.length !== place.size) return void res.writeHead(400, cors).end();
+      place.bytes = bytes;
+      res.writeHead(204, cors).end();
+    });
+  }
+
   /** A file's link: its bytes, a range at a time, to the page's origin; one held sends what it has and never ends. */
   private serve(req: IncomingMessage, res: ServerResponse): void {
+    if (req.url?.startsWith('/u/')) return this.take(req, res);
     const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Range', 'Access-Control-Expose-Headers': 'Content-Range, Last-Modified' };
     if (req.method === 'OPTIONS') return void res.writeHead(204, cors).end();
     const n = Number(/^\/f\/(\d+)\//.exec(req.url ?? '')?.[1] ?? -1);
@@ -520,7 +552,7 @@ export class FakeMachine {
   conversation(m: Record<string, unknown>): Record<string, unknown>[] {
     // An agent's, or an ended session's by its harness and id.
     const agent = String(m.session ?? m.agent);
-    const items = this.conversations[agent];
+    const items = this.conversations[FakeMachine.of(agent, m.child)];
     if (!m.session && !this.agents.some((a) => a.agent === agent)) {
       return [{ type: 'error', req: m.req, code: 'no_agent', message: `there is no agent ${agent} here` }];
     }
@@ -531,14 +563,15 @@ export class FakeMachine {
     const cut = all.findIndex((p) => (p.part ?? 1) === (p.parts ?? 1));
     const later = all.filter((p) => (p.part ?? 1) > 1 && all.indexOf(p) < cut);
     const page = { readable: true, items: all.filter((p) => !later.includes(p)), before: start > 0 ? `c-${start}` : null, after: `c-${items.length}` };
-    return [{ type: 'ok', req: m.req, conversation: page }, ...later.map((p) => ({ type: 'conversation', agent, items: [p] }))];
+    return [{ type: 'ok', req: m.req, conversation: page }, ...later.map((p) => ({ type: 'conversation', agent, child: m.child, items: [p] }))];
   }
 
   /** The agent's file grew: every device that follows it is sent the new items. */
-  grow(agent: string, items: Item[]): void {
-    const all = (this.conversations[agent] ??= []);
+  grow(agent: string, items: Item[], child?: string): void {
+    const of = FakeMachine.of(agent, child);
+    const all = (this.conversations[of] ??= []);
     all.push(...items);
-    this.toFollowers(agent, { type: 'conversation', agent, items: pieces(items), after: `c-${all.length}` });
+    this.toFollowers(of, { type: 'conversation', agent, child, items: pieces(items), after: `c-${all.length}` });
   }
 
   /** The agent's file was replaced: every device that follows it starts over. */
@@ -550,6 +583,9 @@ export class FakeMachine {
   private toFollowers(agent: string, message: Record<string, unknown>): void {
     for (const [ws, followed] of this.following) if (followed.has(agent)) ws.send(JSON.stringify(message));
   }
+
+  /** What it takes with a message; an older Weft names none. */
+  takes: string[] | null = ['files', 'hold'];
 
   welcome() {
     return {
@@ -566,6 +602,7 @@ export class FakeMachine {
       update: this.update ? { version: this.update } : null,
       sessions: Object.entries(this.sessions).map(([agent, t]) => ({ agent, ...t })),
       ...(this.panes === undefined ? {} : { panes: this.panes }),
+      ...(this.takes ? { message: this.takes } : {}),
     };
   }
 
@@ -648,6 +685,8 @@ export interface Item {
   failed?: boolean;
   part?: number;
   parts?: number;
+  /** The files that went with a message of the person's: `now`, as each is, and none when it is gone. */
+  files?: { path: string; now?: { path: string; kind: string; size: number; modified: number } }[];
   /** The files a message named. */
   refs?: { path: string; kind: string; size: number; modified: number }[];
 }

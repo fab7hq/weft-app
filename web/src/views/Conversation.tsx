@@ -2,19 +2,23 @@
 // its app's own transcript while shown and kept nowhere, with what else
 // happened in it: requests answered, Evals done, messages on their way, what
 // stopped, and what it asks now.
+import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import * as m from '../machine';
-import { clockHere } from '../bar';
+import { whenHere } from '../bar';
 import { Markdown } from './Markdown';
 import { Held, type Item, type Laid, type Place, type Row, type Step, amid, gone, placeOf, rows, scrollFor, spans } from '../conversation';
-import { type AgentSession, lasted, nowOf } from '../session';
+import { type AgentSession, type Child, lasted, nowOf, wokeOf, type Woken } from '../session';
+import { goingFiles, theirsOf } from '../sent';
 import { comingOf, talkOf } from '../talks';
 import { type Stepped, stepClass, stepName, whole } from '../steps';
 import { fill, w } from '../words';
 import { readOf } from '../waits';
 import { type FileOf, go } from '../nav';
-import { GLYPH, nameOf, sizeWord, type Ref } from '../viewer/kinds';
+import { GLYPH, nameOf, sizeWord, type Ref, type SentFile } from '../viewer/kinds';
+import { Sign } from './Icon';
 import { Request } from './Request';
+import { SentFiles } from './SentFiles';
 import { Coming, ReadFailed } from './Wait';
 
 /** Where each agent's conversation was left on this device, while the page is open. */
@@ -61,6 +65,22 @@ function Files({ of, refs }: { of: FileOf; refs: Ref[] }) {
 
 const MARK: Record<Step['state'], string> = { done: '✓', failed: '✗', running: '', untold: '·' };
 
+/** A line that opens what is under it, and folds it again. Not a `button`: Safari picks no words from inside one, and
+ * these can be dragged over like a message's. A drag that picked some is no click. */
+function Fold({ open, act, ...rest }: { open: boolean; act: () => void; class?: string; 'data-row'?: string; children: ComponentChildren }) {
+  const click = (e: MouseEvent) => {
+    const picked = getSelection();
+    if (picked && !picked.isCollapsed && picked.containsNode(e.currentTarget as Node, true)) return;
+    act();
+  };
+  const key = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    act();
+  };
+  return <div role="button" tabIndex={0} aria-expanded={open} onClick={click} onKeyDown={key} {...rest} />;
+}
+
 /** The steps between two messages: one line, opened in place to one line each. */
 function Steps({ id, steps, wide }: { id: string; steps: Step[]; wide: boolean }) {
   const [open, setOpen] = useState(false);
@@ -68,14 +88,14 @@ function Steps({ id, steps, wide }: { id: string; steps: Step[]; wide: boolean }
   if (!open) {
     const first = steps.map((s) => `${s.tool} ${s.arg}`.trim()).join(', ');
     return (
-      <button type="button" data-row={id} class={wide ? 'convo-steps convo-steps--wide' : 'convo-steps'} aria-expanded="false" onClick={() => setOpen(true)}>
+      <Fold data-row={id} class={wide ? 'convo-steps convo-steps--wide' : 'convo-steps'} open={false} act={() => setOpen(true)}>
         <span class="convo-steps-line">{`▸ ${count} · ${first}`}</span>
-      </button>
+      </Fold>
     );
   }
   return (
     <div data-row={id} class={wide ? 'convo-steps convo-steps--open convo-steps--wide' : 'convo-steps convo-steps--open'}>
-      <button type="button" class="convo-steps-head" aria-expanded="true" onClick={() => setOpen(false)}>{`▾ ${count}`}</button>
+      <Fold class="convo-steps-head" open act={() => setOpen(false)}>{`▾ ${count}`}</Fold>
       {steps.map((s, n) => (
         <div key={n} class="convo-step" data-state={s.state}>
           {s.state === 'running' ? <span class="convo-running">{w('web.step.running')}</span> : <span class="convo-mark">{MARK[s.state]}</span>}
@@ -87,6 +107,20 @@ function Steps({ id, steps, wide }: { id: string; steps: Step[]; wide: boolean }
   );
 }
 
+/** The whole message as its app wrote it, to the clipboard. On a wide screen it shows on the message pointed at. */
+function Copy({ text }: { text: string }) {
+  // Counts what was copied: its sign is a check for a moment, from the last time.
+  const [copied, setCopied] = useState(0);
+  useEffect(() => {
+    if (!copied) return;
+    const back = setTimeout(() => setCopied(0), 1500);
+    return () => clearTimeout(back);
+  }, [copied]);
+  if (!text) return null;
+  const copy = () => navigator.clipboard.writeText(text).then(() => setCopied((n) => n + 1), () => {});
+  return <Sign icon={copied ? 'check' : 'copy'} class={copied ? 'copy-key copy-key--done' : 'copy-key'} label={w(copied ? 'copied' : 'copy')} onClick={() => void copy()} />;
+}
+
 /** What went with a step's message: how many rules, and opened, all that was sent. */
 function Sent({ text, sent }: { text: string; sent: Stepped }) {
   const [open, setOpen] = useState(false);
@@ -94,22 +128,24 @@ function Sent({ text, sent }: { text: string; sent: Stepped }) {
   const said = n === 0 ? w('steps.no_rules') : n === 1 ? w('steps.one_rule') : fill('steps.rules', { n: String(n) });
   return (
     <div class="step-sent">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{`${open ? '▾' : '▸'} ${said}`}</button>
+      <Fold class="step-sent-line" open={open} act={() => setOpen(!open)}>{`${open ? '▾' : '▸'} ${said}`}</Fold>
       {open && <pre>{whole(text, sent)}</pre>}
     </div>
   );
 }
 
-/** A message of the person's; `beside`, its time, or that it is on its way. */
-function Yours({ id, text, beside, sent }: { id?: string; text: string; beside: string | null; sent?: Stepped }) {
+/** A message of the person's; `beside`, its time, or that it is on its way. `by`: who asked, when it is not the person. */
+function Yours({ id, text, beside, sent, by, of, files }: { id?: string; text: string; beside: string | null; sent?: Stepped; by?: string; of: FileOf; files?: SentFile[] }) {
   return (
     <div class={sent ? `convo-you convo-you--step ${stepClass(sent.step)}` : 'convo-you'} data-row={id}>
       <div class="convo-who">
-        <span class="convo-you-name">{w('word.you')}</span>
+        <span class="convo-you-name">{by ?? w('word.you')}</span>
         {sent && <span class="step-name">{stepName(sent.step)}</span>}
         {beside && <span class="convo-time">{beside}</span>}
+        <Copy text={text} />
       </div>
-      <div class="convo-text"><Said text={text} /></div>
+      {text && <div class="convo-text"><Said text={text} /></div>}
+      {files && files.length > 0 && <SentFiles of={of} files={files} />}
       {sent && <Sent text={text} sent={sent} />}
     </div>
   );
@@ -121,7 +157,8 @@ function Theirs({ row, of, harness, works }: { row: Extract<Row, { kind: 'agent'
     <div class="convo-agent" data-row={row.id}>
       <div class="convo-who">
         <span class={works ? 'convo-name good' : 'convo-name'}>{works ? `● ${harness}` : harness}</span>
-        {row.at !== null && <span class="convo-time">{clockHere(row.at)}</span>}
+        {row.at !== null && <span class="convo-time">{whenHere(row.at)}</span>}
+        <Copy text={row.text} />
       </div>
       <div class="convo-text convo-md"><Markdown text={row.text} /></div>
       {row.refs && <Files of={of} refs={row.refs} />}
@@ -137,7 +174,7 @@ function Stopped({ s }: { s: AgentSession }) {
     <div class="convo-stopped" role="status">
       <div>
         <span class="bad">{fill(s.stopped !== null ? 'session.stopped_turn' : 'session.failed_turn', { harness })}</span>
-        <small>{s.stopped !== null ? fill('session.stopped_what', { at: clockHere(s.stopped) }) : s.error}</small>
+        <small>{s.stopped !== null ? fill('session.stopped_what', { at: whenHere(s.stopped) }) : s.error}</small>
       </div>
     </div>
   );
@@ -169,16 +206,30 @@ function Now({ s }: { s: AgentSession }) {
   );
 }
 
+/** Over a turn that nobody prompted: what began it. */
+function Woke({ woken }: { woken: Woken }) {
+  const { mark, tone, name, code, said } = wokeOf(woken);
+  const what = code ? <span class="mono">{name}</span> : name;
+  return (
+    <div class="convo-woke">
+      <span class={`side-mark ${tone}`} aria-hidden="true">{mark}</span>
+      <span class="convo-woke-text">{woken.kind === 'wake' ? [said, name].filter(Boolean).join(' · ') : <>{what} {said}</>}</span>
+      <span class="convo-time">{whenHere(woken.at)}</span>
+    </div>
+  );
+}
+
 /** What is kept of a conversation besides what was said in it. */
-type Kept = { at: number; kept: 'note'; text: string } | { at: number; kept: 'eval'; n: number; id: string; found: string };
+type Kept = { at: number; kept: 'note'; text: string } | (Woken & { kept: 'woken' }) | { at: number; kept: 'eval'; n: number; id: string; found: string };
 
 function KeptRow({ k, agent }: { k: Kept; agent: string }) {
   if (k.kept === 'note') return <p class="convo-note">{k.text}</p>;
+  if (k.kept === 'woken') return <Woke woken={k} />;
   const open = () => {
     const [machine, project] = [m.current.value, m.agents.value.find((a) => a.agent === agent)?.project];
     if (machine && project) go({ name: 'eval', machine: machine.id, project, eval: k.id });
   };
-  return <button class="evrec" type="button" onClick={open}>{`${w('evline.eval')} ${k.n} · ${clockHere(k.at)} · ${k.found} ›`}</button>;
+  return <button class="evrec" type="button" onClick={open}>{`${w('evline.eval')} ${k.n} · ${whenHere(k.at)} · ${k.found} ›`}</button>;
 }
 
 /** How far down the chat is, for a phone's scroll bar: the thumb's top and height, in parts of the bar. */
@@ -188,17 +239,21 @@ type Thumb = { top: number; size: number };
  * The conversation, opened at its end. Older pages come as the person
  * scrolls up; what the file adds comes while it is shown. Unread, or
  * unreadable, it says so in one line. An ended session's is read by its
- * project and its `harness/id`, which is then its `agent`.
+ * project and its `harness/id`, which is then its `agent`. With `child`, it is
+ * that subagent's of the agent, read only.
  */
-export function Conversation({ agent, wide, past, name }: { agent: string; wide: boolean; past?: string; name?: string }) {
+export function Conversation({ agent, wide, past, name, child }: { agent: string; wide: boolean; past?: string; name?: string; child?: Child }) {
+  const sub = child?.id;
+  const own = sub === undefined ? agent : `${agent} ${sub}`;
   const a = [...m.agents.value, ...m.judges.value].find((x) => x.agent === agent);
   const told = m.sessions.value[agent];
-  const s = told?.session ?? null;
+  const lead = told?.session ?? null;
+  const s = child ? null : lead;
   const talk = talkOf(agent);
-  const harness = s?.harness ?? a?.harness ?? (past ? agent.split('/')[0] : '');
-  const read = (more: Record<string, unknown> = {}) => m.request({ type: 'read', what: 'conversation', ...(past ? { project: past, session: agent } : { agent }), ...more });
-  const works = m.link.value === 'connected' && (told ? told.stands.mark === 'works' : a?.running === true && a.turn === 'working');
-  const held = useMemo(() => new Held(), [agent]);
+  const harness = lead?.harness ?? a?.harness ?? (past ? agent.split('/')[0] : '');
+  const read = (more: Record<string, unknown> = {}) => m.request({ type: 'read', what: 'conversation', ...(past ? { project: past, session: agent } : { agent, child: sub }), ...more });
+  const works = m.link.value === 'connected' && (child ? child.works : told ? told.stands.mark === 'works' : a?.running === true && a.turn === 'working');
+  const held = useMemo(() => new Held(), [own]);
   const [items, setItems] = useState<Item[]>([]);
   const [readable, setReadable] = useState<boolean | null>(null);
   // Why the first page, or an older one, could not be read; Try again reads it again.
@@ -217,7 +272,7 @@ export function Conversation({ agent, wide, past, name }: { agent: string; wide:
   // Away from its end: the button that takes it back there.
   const [away, setAway] = useState(false);
   // Where the person left this conversation, until it is shown there again.
-  const wanted = useRef<Place>(places.get(agent) ?? null);
+  const wanted = useRef<Place>(places.get(own) ?? null);
   const connected = m.link.value === 'connected';
 
   useEffect(() => {
@@ -233,7 +288,7 @@ export function Conversation({ agent, wide, past, name }: { agent: string; wide:
       const page = r.got;
       if (page.readable !== true) {
         setReadable(false);
-        m.unfollow(agent);
+        m.unfollow(agent, sub);
         return;
       }
       held.clear();
@@ -243,10 +298,10 @@ export function Conversation({ agent, wide, past, name }: { agent: string; wide:
       setItems(held.all());
       setReadable(true);
       setFailed(null);
-      if (!past && typeof page.after === 'string') m.follow(agent, page.after);
+      if (!past && typeof page.after === 'string') m.follow(agent, page.after, sub);
     };
     const stop = m.hear((msg) => {
-      if (msg.agent !== agent) return;
+      if (msg.agent !== agent || msg.child !== sub) return;
       if (msg.reset === true) return void newest();
       if (msg.readable === false) return setReadable(false);
       held.after((msg.items as Item[]) ?? []);
@@ -256,14 +311,14 @@ export function Conversation({ agent, wide, past, name }: { agent: string; wide:
     return () => {
       gone = true;
       stop();
-      m.unfollow(agent);
+      m.unfollow(agent, sub);
     };
-  }, [agent, connected, tries, s?.session]);
+  }, [own, connected, tries, lead?.session]);
 
   // Its app writes nothing of a session until something is said in it: read again as the session moves.
   useEffect(() => {
-    if (readable === false && s) setTries((n) => n + 1);
-  }, [s]);
+    if (readable === false && lead) setTries((n) => n + 1);
+  }, [lead]);
 
   // A page that failed is read again only on Try again (`retry`).
   const older = async (retry = false) => {
@@ -297,7 +352,7 @@ export function Conversation({ agent, wide, past, name }: { agent: string; wide:
     if (!el) return;
     atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
     setAway(!atEnd.current);
-    if (wanted.current === null && readable) places.set(agent, placeOf(laid(el), el.scrollTop, atEnd.current, items.at(-1)?.id));
+    if (wanted.current === null && readable) places.set(own, placeOf(laid(el), el.scrollTop, atEnd.current, items.at(-1)?.id));
     setThumb(el.scrollHeight > el.clientHeight ? { top: el.scrollTop / el.scrollHeight, size: el.clientHeight / el.scrollHeight } : null);
     if (el.scrollTop < 40) void older();
   };
@@ -352,7 +407,7 @@ export function Conversation({ agent, wide, past, name }: { agent: string; wide:
   // below, so that a request being answered keeps the keyboard as the conversation is read.
   const tail = s && (
     <>
-      {comingOf(talk.landed, s.sending, items, before.current !== null).map(({ message: x, sending }) => <Yours key={x.id} text={x.text} sent={x.sent} beside={sending ? w('session.sending') : clockHere(x.at)} />)}
+      {comingOf(talk.landed, s.sending, items, before.current !== null).map(({ message: x, sending }) => <Yours key={x.id} text={theirsOf(x)} sent={x.sent} of={{ agent }} files={goingFiles(x)} beside={sending ? w('session.sending') : whenHere(x.at)} />)}
       <Now s={s} />
       <Stopped s={s} />
       <Request agent={agent} />
@@ -373,16 +428,18 @@ export function Conversation({ agent, wide, past, name }: { agent: string; wide:
     return (
       <div class={wide ? 'convo convo--wide' : 'convo'}>
         <div class="convo-scroll">
-          <div class="convo-column">{null}{null}{null}{s ? tail : <p class="convo-unreadable">{fill('web.conversation.unreadable', { harness })}</p>}</div>
+          <div class="convo-column">{null}{null}{null}{s ? tail : child ? null : <p class="convo-unreadable">{fill('web.conversation.unreadable', { harness })}</p>}</div>
         </div>
       </div>
     );
   }
-  const kept: Kept[] = [
+  const kept: Kept[] = child ? [] : [
+    ...(lead?.woken ?? []).map((x) => ({ ...x, kept: 'woken' as const })),
     ...talk.answered.map((x) => ({ at: x.at, kept: 'note' as const, text: x.text })),
     ...(told?.evals ?? []).map((e, i) => ({ at: e.at, kept: 'eval' as const, n: i + 1, id: e.id, found: e.found })),
   ];
   const drawn = rows(items);
+  const of: FileOf = past ? { project: past, session: agent } : { agent };
   const lastAgent = drawn.filter((r) => r.kind === 'agent').at(-1)?.id;
   return (
     <div class={wide ? 'convo convo--wide' : 'convo'}>
@@ -393,8 +450,8 @@ export function Conversation({ agent, wide, past, name }: { agent: string; wide:
           {amid(drawn, kept).map((row) =>
             'kept' in row ? <KeptRow key={`${row.kept} ${row.at}`} k={row} agent={agent} />
             : row.kind === 'steps' ? <Steps key={row.id} id={row.id} steps={row.steps} wide={wide} />
-            : row.kind === 'person' ? <Yours key={row.id} id={row.id} text={row.text} sent={row.sent} beside={row.at === null ? null : clockHere(row.at)} />
-            : <Theirs key={row.id} row={row} of={past ? { project: past, session: agent } : { agent }} harness={name ?? harness} works={works && row.id === lastAgent} />,
+            : row.kind === 'person' ? <Yours key={row.id} id={row.id} text={row.text} sent={row.sent} of={of} files={row.files} by={child && fill('side.asked', { harness })} beside={row.at === null ? null : whenHere(row.at)} />
+            : <Theirs key={row.id} row={row} of={of} harness={child?.name.toLowerCase() ?? name ?? harness} works={works && row.id === lastAgent} />,
           )}
           {tail}
         </div>

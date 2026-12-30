@@ -26,6 +26,12 @@ const MODELS: Record<string, { models: { id: string; name: string }[]; model: st
   grok: { models: named('Grok 5'), model: 'grok-5', effort: null, efforts: [] },
 };
 
+/** How full claude's conversation is, and its plan's limits. */
+export const USED: Partial<Told['session']> = {
+  context: { used: 124_000, size: 200_000 },
+  limits: [{ minutes: 300, percent: 41, resets: at(16) }, { minutes: 10_080, percent: 20, resets: at(9, 0, -4) }],
+};
+
 const MARKS = { works: 'working', needs: 'asks permission', idle: 'ready', ended: 'ended', unknown: 'unknown' } as const;
 
 /** A session as its machine tells it, at rest: its turn over, nothing asked, nothing to check. */
@@ -76,6 +82,8 @@ export interface Sample {
   conversations: Record<string, Item[]>;
   weaves: Record<string, Record<string, unknown>[]>;
   away?: { before: number; ids: Record<string, number> };
+  /** What the machine takes with a message, when not all. */
+  takes?: string[] | null;
 }
 
 export function sample(): Sample {

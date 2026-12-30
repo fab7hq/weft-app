@@ -214,7 +214,7 @@ test('General names the machine, the system’s name until changed', async ({ pa
   await settings(page, info, /^General/);
   const field = page.getByRole('textbox', { name: /^Name/ });
   await expect(field).toHaveValue(system);
-  await expect(page.locator('.settings-row .settings-text > span:first-child')).toHaveText(['Appearance', 'Name', 'Start Weft at login', 'Notify me', 'Keep finished sessions']);
+  await expect(page.locator('.settings-row .settings-text > span:first-child')).toHaveText(['Appearance', 'Name', 'Start Weft at login', 'Notify me', 'Keep finished sessions', 'Keep files you send']);
 
   await field.fill('  Studio  ');
   await field.press('Enter');
@@ -255,7 +255,7 @@ test('Keep finished sessions is 3 days, a week, a month, Custom or Keep forever;
   await expect(choice).toHaveValue('7');
   await expect(choice.locator('option')).toHaveText(['3 days', 'A week', 'A month', 'Custom', 'Keep forever']);
   await expect(days).toHaveCount(0);
-  await expect(page.locator('.settings-keep')).toContainText('Older ones leave the list');
+  await expect(page.locator('.settings-keep').first()).toContainText('Older ones leave the list');
 
   await choice.selectOption({ label: 'A month' });
   await expect.poll(() => sets).toEqual([30]);
@@ -282,6 +282,18 @@ test('Keep finished sessions is 3 days, a week, a month, Custom or Keep forever;
   await expect(days).toHaveValue('12');
   const width = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(width).toBeLessThanOrEqual(0);
+  await machine.close();
+});
+
+test('Keep files you send has the same choices, for its own days', async ({ page, context }, info) => {
+  const machine = await opened(page, context);
+  machine.settings = { ...machine.settings, effective: { keep_days: 30, keep_files_days: 7 } };
+  await settings(page, info, /^General/);
+  const files = page.getByRole('combobox', { name: /^Keep files you send/ });
+  await expect(files).toHaveValue('7');
+  await files.selectOption({ label: '3 days' });
+  await expect.poll(() => machine.of('set').at(-1)).toMatchObject({ key: ['files', 'keep_days'], value: 3, scope: 'machine' });
+  await expect(page.getByRole('combobox', { name: /^Keep finished sessions/ })).toHaveValue('30');
   await machine.close();
 });
 

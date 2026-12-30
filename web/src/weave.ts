@@ -5,7 +5,7 @@
 // Nothing is decided again here: the states and the rows are the machine's.
 // And the side panel of the pane that makes or changes a team. As Weft's
 // desktop app.
-import { clock, dayOf, dayTime, shortTime } from './bar';
+import { clock, dayOf, dayTime, shortTime, nextDayTime } from './bar';
 import type { Agent, Card, Edit, Given as GivenTo, Item, Mark, Next, Run, Sent, TeamView, Trigger } from './teamview';
 import { fill, w } from './words';
 
@@ -963,14 +963,6 @@ export function isOn(view: View): boolean {
   return view.draft !== true && teamOf(view, () => null, Date.now()).standing !== 'stopped';
 }
 
-/** When a ready team runs next, as an agent's row says a time: `Today 07:00`; on another day, its date. */
-export function nextSaid(next: number, now: number, offset: number = -new Date(now).getTimezoneOffset() * 60_000): string {
-  const DAY = 24 * 60 * 60 * 1000;
-  const days = Math.floor((next + offset) / DAY) - Math.floor((now + offset) / DAY);
-  if (days === 1) return `${w('time.day_tomorrow')} ${clock(next + offset)}`;
-  return dayTime(next, days === 0 ? now : next + 2 * DAY, offset);
-}
-
 /** A team's head: how it stands, and its one act on its runs. Stop while a run of it is at work, or stopping; Start
  * while nothing is, on or off; neither for a draft, nor while what holds it waits. Ready, it says when it runs next on
  * its own. */
@@ -981,7 +973,7 @@ export function headOf(t: Team, now: number, offset: number = -new Date(now).get
     case 'working':
       return { said: `● ${w('team.working')}`, tone: 'teal', act };
     case 'ready':
-      return { said: `○ ${t.next === null ? w('team.ready') : fill('team.ready_next', { when: nextSaid(t.next, now, offset) })}`, tone: 'teal', act };
+      return { said: `○ ${t.next === null ? w('team.ready') : fill('team.ready_next', { when: nextDayTime(t.next, now, offset) })}`, tone: 'teal', act };
     case 'held':
       return { said: `■ ${w('team.held')}`, tone: 'amber', act };
     case 'stopping':

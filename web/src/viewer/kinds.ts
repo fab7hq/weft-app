@@ -17,6 +17,12 @@ export interface Ref {
   modified: number;
 }
 
+/** A file that went with a message of the person's; `now`, as it is, and none when it is no longer there. */
+export interface SentFile {
+  path: string;
+  now?: Ref;
+}
+
 /** A kind the machine may add later reads as `other`: offered, never drawn. */
 export const kindOf = (k: unknown): Kind => (KINDS.includes(k as Kind) ? (k as Kind) : 'other');
 

@@ -5,7 +5,7 @@ import { fill, w } from './words';
 import * as machine from './machine';
 import * as store from './store';
 import { AddMachine } from './views/AddMachine';
-import { Agent, InboxPage } from './views/Agent';
+import { Agent } from './views/Agent';
 import { EndBar } from './views/AgentMenu';
 import { PendingBar } from './views/Asked';
 import { EvalAsk } from './views/EvalAsk';
@@ -211,7 +211,6 @@ function Refused({ name }: { name: string }) {
 function Phone({ machine: m, view }: { machine: api.Machine; view: View }) {
   switch (view.name) {
     case 'agent': return <Agent machine={m} agent={view.agent} />;
-    case 'inbox': return <InboxPage agent={view.agent} />;
     case 'history': return <div class="app done-page"><NotKnown /><HistoryList machine={m} project={view.project} wide={false} /><FailedLine /></div>;
     default: return pageOf(view, m, false) ?? <TreePage machine={m} />;
   }

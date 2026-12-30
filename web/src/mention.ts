@@ -9,13 +9,6 @@ export function mentionAt(text: string, caret: number): Mention | null {
   return word && { from: caret - word[1].length - 1, sought: word[1] };
 }
 
-/** `@` put at the caret, a word of its own. */
-export function adding(text: string, caret: number): { text: string; caret: number } {
-  const before = text.slice(0, caret);
-  const said = before && !/\s$/.test(before) ? ' @' : '@';
-  return { text: before + said + text.slice(caret), caret: caret + said.length };
-}
-
 /** The file picked, in the place of the word it was sought by; the caret after it. */
 export function put(text: string, at: Mention, file: string): { text: string; caret: number } {
   const rest = text.slice(at.from + 1 + at.sought.length);

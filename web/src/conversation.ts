@@ -3,7 +3,7 @@
 // messages, the agent's replies, and the tool steps between two of them as
 // one group. Kept in memory while it is shown, and nowhere else.
 import type { Stepped } from './steps';
-import { type Ref, union } from './viewer/kinds';
+import { type Ref, type SentFile, union } from './viewer/kinds';
 
 /** One item, as the machine sends it. */
 export interface Item {
@@ -19,6 +19,8 @@ export interface Item {
   parts?: number;
   /** The files a message named, or the file a step wrote. */
   refs?: Ref[];
+  /** The files that went with the person's message. */
+  files?: SentFile[];
   /** What went with the person's words, sent with a step. */
   sent?: Stepped;
 }
@@ -27,10 +29,11 @@ export type Step = { tool: string; arg: string; state: 'done' | 'failed' | 'runn
 
 /** What is drawn: a message, or the steps between two messages. */
 export type Row =
-  | { kind: 'person'; id: string; text: string; at: number | null; sent?: Stepped }
+  | { kind: 'person'; id: string; text: string; at: number | null; sent?: Stepped; files?: SentFile[] }
   /** `refs`: the files the message names that are on the machine. */
   | { kind: 'agent'; id: string; text: string; at: number | null; refs?: Ref[] }
-  | { kind: 'steps'; id: string; steps: Step[] };
+  /** `at`: when its first step began. */
+  | { kind: 'steps'; id: string; steps: Step[]; at: number | null };
 
 /**
  * The items held, by id, in the file's order: a page read earlier goes
@@ -93,7 +96,7 @@ export function rows(items: Item[]): Row[] {
   const out: Row[] = [];
   for (const i of items) {
     if (i.kind === 'person' || i.kind === 'agent') {
-      if (i.text && i.kind === 'person') out.push({ kind: 'person', id: i.id, text: i.text, at: i.at, ...(i.sent && { sent: i.sent }) });
+      if (i.kind === 'person' && (i.text || i.files?.length)) out.push({ kind: 'person', id: i.id, text: i.text ?? '', at: i.at, ...(i.sent && { sent: i.sent }), ...(i.files?.length && { files: i.files }) });
       else if (i.text) out.push({ kind: 'agent', id: i.id, text: i.text, at: i.at, ...(i.refs?.length ? { refs: union([i.refs]) } : {}) });
       continue;
     }
@@ -102,7 +105,7 @@ export function rows(items: Item[]): Row[] {
     const step: Step = { tool: i.tool ?? '', arg: i.arg ?? '', state: failed === undefined ? (i.call ? 'running' : 'untold') : failed ? 'failed' : 'done' };
     let group = out.at(-1);
     if (group?.kind !== 'steps') {
-      group = { kind: 'steps', id: i.id, steps: [] };
+      group = { kind: 'steps', id: i.id, steps: [], at: i.at };
       out.push(group);
     }
     group.steps.push(step);
@@ -115,8 +118,7 @@ export function amid<T extends { at: number }>(rows: Row[], kept: T[]): (Row | T
   const left = [...kept].sort((a, b) => a.at - b.at);
   const out: (Row | T)[] = [];
   for (const row of rows) {
-    const at = 'steps' in row ? null : row.at;
-    while (at !== null && left.length && left[0].at <= at) out.push(left.shift()!);
+    while (row.at !== null && left.length && left[0].at <= row.at) out.push(left.shift()!);
     out.push(row);
   }
   return [...out, ...left];

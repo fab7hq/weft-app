@@ -3,7 +3,7 @@
 // setting is the machine's, changed there at once; every device is told.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as m from '../machine';
-import { type Choices, ENTRIES, type Entry, KEEP_CHOICES, KEEP_DAYS, KEEP_FOREVER, KEEP_KEY, type RunsOn, at, digitsOnly, effortChoices, judgesIn, keepChoice, keepDays, keepValue, machineName, modelChoices } from '../settings';
+import { type Choices, ENTRIES, type Entry, KEEP_CHOICES, KEEP_DAYS, KEEP_FOREVER, type Kept, type RunsOn, at, digitsOnly, effortChoices, judgesIn, keepChoice, keepDays, keepValue, machineName, modelChoices } from '../settings';
 import { fill, w } from '../words';
 import type { Supported } from '../apps';
 import { useSupported } from './Apps';
@@ -126,18 +126,19 @@ function keepSaid(days: number): string {
   return word ? w(word) : `${days} ${w('settings.days')}`;
 }
 
-/** Keep finished sessions: 3 days, a week, a month, Custom or Keep forever, each a number of days.
+/** How long something is kept: 3 days, a week, a month, Custom or Keep forever, each a number of days.
  * Custom shows a field of digits, kept on Enter or leaving; emptied, the machine's default applies again. */
-export function KeepSessions() {
-  const days = keepDays(m.settings.value);
+export function Keep({ of }: { of: Kept }) {
+  const id = `machine-keep-${of.key[0]}`;
+  const days = keepDays(m.settings.value, of);
   // Custom, once shown, stays: a preset value typed or told keeps the field where it was.
   const [custom, setCustom] = useState(false);
   useEffect(() => void (keepChoice(days) === 'custom' && setCustom(true)), [days]);
   const field = useSettingField(
-    () => String(keepDays(m.settings.value)),
+    () => String(keepDays(m.settings.value, of)),
     (text, said) => {
       const value = keepValue(text);
-      return value === undefined || String(value) === said ? undefined : m.setSetting(KEEP_KEY, value);
+      return value === undefined || String(value) === said ? undefined : m.setSetting(of.key, value);
     },
     digitsOnly,
   );
@@ -145,18 +146,18 @@ export function KeepSessions() {
   const pick = (v: string) => {
     if (v === 'custom') return setCustom(true);
     setCustom(false);
-    if (Number(v) !== days) void m.setSetting(KEEP_KEY, Number(v));
+    if (Number(v) !== days) void m.setSetting(of.key, Number(v));
   };
   return (
     <div class="settings-row settings-row--setting settings-keep">
-      <label class="settings-text" for="machine-keep">
-        <span>{w('settings.keep')}</span>
-        <span class="settings-sub">{w('settings.keep_what')}</span>
-        <Unsaved of={KEEP_KEY} asked={(v) => keepSaid(Number(v ?? KEEP_DAYS))} was={keepSaid(days)} />
+      <label class="settings-text" for={id}>
+        <span>{w(of.word)}</span>
+        <span class="settings-sub">{w(`${of.word}_what`)}</span>
+        <Unsaved of={of.key} asked={(v) => keepSaid(Number(v ?? KEEP_DAYS))} was={keepSaid(days)} />
       </label>
       <span class="settings-days">
         <span class="settings-pick settings-pick--boxed">
-          <select id="machine-keep" class="settings-select" value={String(choice)} onChange={(ev) => pick((ev.target as HTMLSelectElement).value)}>
+          <select id={id} class="settings-select" value={String(choice)} onChange={(ev) => pick((ev.target as HTMLSelectElement).value)}>
             {KEEP_CHOICES.map(([d, word]) => <option key={d} value={String(d)}>{w(word)}</option>)}
             <option value="custom">{w('settings.keep.custom')}</option>
             <option value={String(KEEP_FOREVER)}>{w('settings.keep.forever')}</option>
@@ -164,7 +165,7 @@ export function KeepSessions() {
         </span>
         {choice === 'custom' && (
           <>
-            <input id="machine-keep-days" class="settings-input" type="text" inputMode="numeric" pattern="[0-9]*" autocomplete="off" aria-label={w('settings.days')} {...field} />
+            <input id={`${id}-days`} class="settings-input" type="text" inputMode="numeric" pattern="[0-9]*" autocomplete="off" aria-label={w('settings.days')} {...field} />
             <span class="settings-unit">{w('settings.days')}</span>
           </>
         )}

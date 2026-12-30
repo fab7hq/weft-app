@@ -114,12 +114,14 @@ button.evline-said { cursor: pointer; }
 .evline-said { padding-left: 14px; border-left: 1px solid var(--fab7-line); min-height: 20px; }
 .mails-at { position: relative; z-index: 8; }
 .mails-at > .mails { position: absolute; left: 12px; right: 12px; bottom: 8px; border: 1px solid var(--fab7-accent); background: var(--fab7-panel); border-radius: var(--weft-radius-panel); }
-.mails-head { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 8px 0 14px; font-size: 14px; }
+.mails-at > .mails { max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; }
+.mails-head { position: sticky; top: 0; background: inherit; display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 8px 0 14px; font-size: 14px; }
 .mails-head > b { font-weight: 600; }
 .mails-head > span { color: var(--fab7-muted); }
 .mail { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; padding: 10px 14px; border-top: 1px solid var(--fab7-line); font-size: 13px; line-height: 19px; }
 .mail-mark { font-size: 11px; color: var(--fab7-muted); }
 .mail-mark.needs { color: var(--fab7-amber); }
+.mail-mark.good { color: var(--fab7-teal); }
 .mail-text { min-width: 0; }
 .mail-text > b { display: block; font-weight: 500; color: var(--fab7-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mail-text > span { display: block; font-size: 12px; color: var(--fab7-muted); }
@@ -127,7 +129,6 @@ button.evline-said { cursor: pointer; }
 .mail-text em.needs { color: var(--fab7-amber-text); }
 .mail-when { font-size: 12px; color: var(--fab7-faint); }
 .mail-acts { display: flex; gap: 6px; }
-.mails--page { flex: 1; overflow: auto; }
 .phone .mail { grid-template-columns: 14px minmax(0, 1fr) auto; align-items: start; padding: 14px 16px; font-size: 14px; }
 .phone .mail-text > b { white-space: normal; overflow-wrap: anywhere; }
 .phone .mail-text > span { margin-top: 2px; font-size: 13px; }
@@ -164,11 +165,30 @@ button.evline-said { cursor: pointer; }
 .msg-add { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 0; background: none; color: var(--fab7-text); cursor: pointer; }
 .msg-add:disabled { opacity: .45; cursor: default; }
 .phone .msg-add { width: 44px; height: 44px; }
+/* What was added to the message, over its words. */
+.msg-files { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; padding: 3px 3px 7px; }
+.msg-file { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; height: 40px; box-sizing: border-box; padding: 4px 2px 4px 6px; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-canvas); font: 400 13px var(--font-sans); }
+.msg-file > :is(svg, img) { flex: 0 0 auto; }
+.msg-file > img { width: 44px; height: 30px; object-fit: cover; border-radius: var(--weft-radius-control); }
+.msg-file > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-file--going > :not(button) { opacity: .45; }
+.composer--tall:has(.msg-files) > .message-input { grid-area: 2 / 1 / auto / -1; }
+.composer--tall:has(.msg-files) > :is(.msg-left, .msg-set, .msg-hold, .send-key) { grid-row: 3; }
 /* What opens over the field: the app's models, its efforts, the project's files. */
-.composer > .pick-menu { left: auto; right: 52px; bottom: calc(100% + 8px); width: 260px; }
-.composer > .pick-menu--effort { width: 200px; }
+.composer > .model-panel { left: auto; right: 52px; bottom: calc(100% + 8px); width: 300px; padding-bottom: 12px; }
+.model-panel > section:first-child > .ask-to-heading { border-top: 0; }
+.model-panel .ask-to-heading { margin: 0; }
+.model-panel ul { max-height: 240px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.effort-line { padding: 6px 12px 10px; font: 400 12px/18px var(--font-sans); color: var(--fab7-muted); }
+.effort-line > input { display: block; width: 100%; margin: 0 0 6px; accent-color: var(--fab7-accent); }
+.phone .effort-line > input { height: 28px; margin-bottom: 0; }
+.effort-line > div { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
+.effort-line b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--fab7-accent); }
+.use { display: grid; grid-template-columns: 1fr auto; gap: 5px 10px; padding: 5px 12px; font: 400 13px/17px var(--font-sans); }
+.use > span + span { color: var(--fab7-muted); }
+.use > i { grid-column: 1 / -1; height: 4px; border-radius: var(--weft-radius-control); background: linear-gradient(var(--fab7-accent) 0 0) 0 / var(--w) 100% no-repeat var(--fab7-line); }
 .composer > .file-menu { left: 0; right: 0; bottom: calc(100% + 8px); }
-.phone .composer > .pick-menu { left: 0; right: 0; width: auto; }
+.phone .composer > .model-panel { left: 0; right: 0; width: auto; }
 .msg-menu .file-name { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .msg-menu .ask-to-option > .file-in { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); }
 .msg-set { display: flex; align-items: center; min-width: 0; }
@@ -183,6 +203,7 @@ button.evline-said { cursor: pointer; }
 .phone .evline > .send-key { width: 50px; }
 .evline .bell-at { margin-left: 1px; }
 .inbox:not(.bell--on) { color: var(--fab7-muted); }
+.inbox.inbox--held { color: var(--fab7-text); }
 .inbox.bell--on { color: var(--fab7-amber-text); }
 .phone .evline .bell { width: 44px; height: 44px; }
 .evline-said { border-left: 0; padding-left: 4px; }
@@ -203,7 +224,16 @@ button.evline-said { cursor: pointer; }
 .phone .coach-side .team-btn { height: 44px !important; }
 .composer > .msg-set { overflow: hidden; justify-content: flex-end; }
 .composer--tall { grid-template-columns: auto 0 minmax(0, 1fr) auto; }
-.msg-pick--model { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.msg-hold { border: 1px solid var(--fab7-line-hover); padding: 0 12px; }
+.composer:not(.composer--tall):has(.msg-hold) { grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
+.composer--tall:has(.msg-hold) { grid-template-columns: auto 0 minmax(0, 1fr) auto auto; }
+.composer--tall > .msg-hold { grid-row: 2; grid-column: 4; }
+.composer--tall:has(.msg-hold) > .send-key { grid-column: 5; }
+.phone .composer:has(.msg-hold) .msg-pick--model > i { display: none; }
+.msg-pick--model { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
+.msg-pick--model > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.msg-pick--model > i { flex: none; font-size: 13px; color: var(--fab7-muted); }
+.msg-pick--model[aria-expanded="true"] > i { color: inherit; }
 .composer:not(.composer--tall) > .msg-set { max-width: 300px; }
 /* An ended session's conversation, and what a Seal covers. */
 .past-talk { flex: 1; min-height: 0; display: flex; flex-direction: column; }

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { use } from '../src/words';
-import { agentTime, dayTime, why } from '../src/bar';
+import { aheadHere, agentTime, dayTime, why } from '../src/bar';
 
 use(JSON.parse(readFileSync('web/public/words.json', 'utf8')));
 
@@ -33,6 +33,9 @@ describe('dayTime', () => {
   it("says an agent's time with its day, as the desktop app does", () => {
     const seven = 7 * 60 * MIN;
     expect(dayTime(NOON + 31 * MIN, NOON + 40 * MIN, 0)).toBe('Today 12:31');
+    expect(aheadHere(NOON + MIN, NOON)).toMatch(/^\d\d:01$/);
+    expect(aheadHere(NOON + DAY, NOON)).toMatch(/^Tomorrow \d\d:00$/);
+    expect(aheadHere(NOON + 9 * DAY, NOON)).toMatch(/^[A-Z][a-z]{2} \d+ \d\d:00$/);
     expect(dayTime(NOON + 31 * MIN, NOON + 40 * MIN, seven)).toBe('Today 19:31');
     expect(dayTime(NOON - DAY, NOON, 0)).toBe('Yesterday 12:00');
     expect(dayTime(NOON - 2 * DAY, NOON, 0)).toBe('Oct 6 12:00');

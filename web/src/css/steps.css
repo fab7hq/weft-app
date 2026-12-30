@@ -27,7 +27,7 @@
 .convo-you--step .convo-time { margin-left: auto; }
 .step-name { font-weight: 600; color: var(--step); }
 .step-sent { margin-top: 4px; }
-.step-sent > button { padding: 0; border: 0; background: none; color: var(--fab7-muted); font: 400 12px/18px var(--font-sans); cursor: pointer; }
+.step-sent-line { width: fit-content; color: var(--fab7-muted); font: 400 12px/18px var(--font-sans); cursor: pointer; }
 .step-sent > pre, .set-gets { margin: 6px 0 0; padding: 10px 12px; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-canvas); color: var(--fab7-text); font: 400 12px/19px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .set-tabs { display: flex; margin: 14px 16px 4px; }

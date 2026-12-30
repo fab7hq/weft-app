@@ -1,6 +1,6 @@
 // A machine's switches, as its settings say them.
 import { describe, expect, it } from 'vitest';
-import { KEEP_DAYS, KEEP_KEY, KEYS, digitsOnly, keepDays, keepValue, machineName, machineSwitch, type Settings } from '../src/settings';
+import { KEEP_DAYS, KEYS, SENT, SESSIONS, digitsOnly, keepDays, keepValue, machineName, machineSwitch, type Settings } from '../src/settings';
 
 const said = (machine: Record<string, unknown>): Settings => ({ machine, effective: {} });
 
@@ -106,15 +106,16 @@ describe('what judges must not do', () => {
   });
 });
 
-describe('how long ended sessions stay listed', () => {
+describe('how long ended sessions and sent files stay', () => {
   const keeping = (keep_days: unknown): Settings => ({ machine: {}, effective: { keep_days } });
 
   it('is the number the machine says applies, else its default', () => {
-    expect(keepDays(keeping(30))).toBe(30);
-    expect(keepDays(keeping(0))).toBe(0);
+    expect(keepDays(keeping(30), SESSIONS)).toBe(30);
+    expect(keepDays(keeping(0), SESSIONS)).toBe(0);
     expect(KEEP_DAYS).toBe(7);
-    for (const s of [undefined, keeping(undefined), keeping('30'), keeping(-1), keeping(2.5)]) expect(keepDays(s)).toBe(KEEP_DAYS);
-    expect(KEEP_KEY).toEqual(['sessions', 'keep_days']);
+    for (const s of [undefined, keeping(undefined), keeping('30'), keeping(-1), keeping(2.5)]) expect(keepDays(s, SESSIONS)).toBe(KEEP_DAYS);
+    expect(keepDays({ machine: {}, effective: { keep_days: 30, keep_files_days: 3 } }, SENT)).toBe(3);
+    expect([SESSIONS.key, SENT.key]).toEqual([['sessions', 'keep_days'], ['files', 'keep_days']]);
   });
 
   it('sets a whole number of days, the default again when emptied, and nothing else', () => {

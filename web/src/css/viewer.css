@@ -3,6 +3,12 @@
 /* Chips: under a message, or under the steps that wrote them; they wrap, and a long name ends in an ellipsis. */
 .convo-files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; min-width: 0; }
 .convo-file { display: flex; align-items: center; gap: 7px; max-width: 100%; min-width: 0; height: 32px; padding: 0 10px; background: var(--fab7-surface); border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); color: var(--fab7-text); font: 400 12px var(--font-mono); white-space: nowrap; cursor: pointer; }
+/* The files a message of the person's went with, as they stood in its field. */
+.sent-files { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin-top: 2px; }
+.sent-files .msg-file { padding-right: 12px; color: var(--fab7-text); }
+.sent-files button.msg-file { cursor: pointer; }
+.sent-files button.msg-file:hover { border-color: var(--fab7-line-hover); }
+.sent-files .msg-file--gone { border-style: dashed; color: var(--fab7-faint); }
 .convo-file:hover { border-color: var(--fab7-line-hover); }
 .convo-file--more { border-style: dashed; border-color: var(--fab7-line-hover); background: transparent; color: var(--fab7-muted); }
 .convo-file-glyph { flex: none; color: var(--fab7-muted); }

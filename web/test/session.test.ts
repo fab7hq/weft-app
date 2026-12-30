@@ -2,7 +2,7 @@
 // that is answered, and its Eval line.
 import { readFileSync } from 'node:fs';
 import { beforeAll, expect, test } from 'vitest';
-import { type Answering, answerOf, answeringOf, asksFor, choose, chooses, keptOf, landed, lasted, needOf, nowOf, stillOf, write, type AgentSession } from '../src/session';
+import { type Answering, answerOf, answeringOf, asksFor, childOf, choose, chooses, keptOf, landed, lasted, needOf, nowOf, runsIn, sideOf, span, stillOf, write, type AgentSession } from '../src/session';
 import { evalOf, lineSaid, ready } from '../src/evalline';
 import { use } from '../src/words';
 
@@ -25,6 +25,29 @@ test('what stops a session is said one thing at a time, the folder and its sign-
   expect(needOf(session({ asks: [run()] }))).toEqual({ is: 'ask', id: 7 });
   expect(needOf(session({ runs: 'terminal', asks: [run()] }))).toBe(null);
   expect(needOf(session({ runs: 'ended', signed_out: true }))).toBe(null);
+});
+
+test('the side pane has a part for each thing that is there, and guesses nothing its app left out', () => {
+  const now = Date.UTC(2026, 0, 1, 12);
+  expect(sideOf(session(), now)).toEqual([]);
+  const s = session({
+    running: [
+      { id: 'w', kind: 'wake', name: '', since: now },
+      { id: 'c', kind: 'command', name: '', since: now - 61_000, printed: 'ok' },
+      { id: 'a', kind: 'agent', name: '', since: now - 3_700_000, doing: { kind: 'thinking', since: now }, stops: true },
+    ],
+    done: [{ id: 'x', name: 'one', since: 0, at: 5_000 }, { id: 'y', name: 'two', since: 0, at: 5_000, how: 'stopped', said: 'half' }, { id: 'z', name: 'three', since: 0, at: 5_000, how: 'failed' }],
+    list: [{ text: 'a', is: 'done' }, { text: 'b', is: 'dropped' }, { text: 'c', is: 'to_do' }],
+  });
+  expect(runsIn(s)).toBe(2);
+  const said = sideOf(s, now).map((g) => [g.title, ...g.rows.map((r) => [r.mark, r.name, r.time, r.under, r.stop].join('|'))]);
+  expect(said).toEqual([
+    ['Sub Agents', '●|Sub agent|1 h 1 min|Thinking|a', '!|three|5 s|Failed|', '□|two|5 s|Stopped|', '□|one|5 s||'],
+    ['Commands', '●|A command|1 min|ok|'],
+    ['Waiting for', '◆|Its timer|||'],
+    ['Its list · 1 of 2', '✓|a|||', '✗|b|||', '–|c|||'],
+  ]);
+  expect([0, 59_999, 60_000, 3_600_000].map(span)).toEqual(['0 s', '59 s', '1 min', '1 h 0 min']);
 });
 
 test('what it left running is named, and only a subagent keeps it working', () => {
@@ -140,4 +163,16 @@ test('its seconds show from 3 s on', () => {
   expect(lasted(10_000, 12_999)).toBe(null);
   expect(lasted(10_000, 13_000)).toBe('3 s');
   expect(lasted(10_000, 22_400)).toBe('12 s');
+});
+
+test('a sub agent says how it stands until nothing is told of it', () => {
+  const s = session({
+    running: [{ id: 'a', kind: 'agent', name: 'Look\nround', since: 0 }, { id: 'b', kind: 'command', name: 'ls', since: 0 }],
+    done: [{ id: 'c', name: '', since: 0, at: 120_000, how: 'stopped', said: '' }, { id: 'd', name: '', since: 0, at: 120_000, said: '' }],
+  } as Partial<AgentSession>);
+  const of = (id: string) => {
+    const c = childOf(s, id, 130_000);
+    return c && [c.name, c.said, c.works];
+  };
+  expect(['a', 'b', 'c', 'd', 'e'].map(of)).toEqual([['Look', 'working · 2 min', true], null, ['Sub agent', 'stopped · 2 min', false], ['Sub agent', 'ended · 2 min', false], null]);
 });

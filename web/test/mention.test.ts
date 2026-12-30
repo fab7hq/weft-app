@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adding, mentionAt, put } from '../src/mention';
+import { mentionAt, put } from '../src/mention';
 
 describe('a file named in the message field', () => {
   it('is the word at the caret that starts with @', () => {
@@ -8,12 +8,6 @@ describe('a file named in the message field', () => {
     expect(mentionAt('a line\n@x', 9)).toEqual({ from: 7, sought: 'x' });
     expect(mentionAt('mail me@home', 12)).toBeNull();
     expect(mentionAt('@src done', 9)).toBeNull();
-  });
-
-  it('is asked for by the sign, as its own word at the caret', () => {
-    expect(adding('', 0)).toEqual({ text: '@', caret: 1 });
-    expect(adding('see this', 3)).toEqual({ text: 'see @ this', caret: 5 });
-    expect(adding('see ', 4)).toEqual({ text: 'see @', caret: 5 });
   });
 
   it('takes the place of what was typed for it', () => {

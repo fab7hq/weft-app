@@ -46,19 +46,21 @@ export function machineName(s: Settings | null, listed: string): string {
   return typeof said === 'string' && said.trim() ? said : listed;
 }
 
-/** How many days the machine keeps an ended session listed when nothing sets it. */
+/** How many days the machine keeps an ended session listed, and a file that was sent, when nothing sets it. */
 export const KEEP_DAYS = 7;
 
-/** Where the days an ended session stays listed are kept in the machine's settings. */
-export const KEEP_KEY = ['sessions', 'keep_days'];
+/** What is kept a number of days: where the machine's settings have it, where the machine says what applies, and its words. */
+export interface Kept { key: string[]; told: string; word: string }
+export const SESSIONS: Kept = { key: ['sessions', 'keep_days'], told: 'keep_days', word: 'settings.keep' };
+export const SENT: Kept = { key: ['files', 'keep_days'], told: 'keep_files_days', word: 'settings.keep_files' };
 
-/** How many days an ended session stays listed: the number the machine says applies. */
-export function keepDays(s: Settings | null): number {
-  const days = s?.effective?.keep_days;
+/** How many days it is kept: the number the machine says applies. */
+export function keepDays(s: Settings | null, of: Kept): number {
+  const days = (s?.effective as Record<string, unknown> | undefined)?.[of.told];
   return typeof days === 'number' && Number.isInteger(days) && days >= 0 ? days : KEEP_DAYS;
 }
 
-/** Keep finished sessions: the choices, each a number of days; 0 keeps them all. */
+/** How long: the choices, each a number of days; 0 keeps them all. */
 export const KEEP_CHOICES: [days: number, word: string][] = [[3, 'settings.keep.3'], [7, 'settings.keep.7'], [30, 'settings.keep.30']];
 export const KEEP_FOREVER = 0;
 

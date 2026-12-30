@@ -1,6 +1,6 @@
 // The conversation of a session: read from the machine and followed while it
 // is shown, its steps folded, and none of it kept in the browser.
-import { agent, base, button, expect, row, test, type At } from './app';
+import { agent, base, button, claudeIs, expect, row, test, type At } from './app';
 import { step, type Item } from './fake-machine';
 import { CLAUDE, CODEX, at } from './sample';
 
@@ -159,4 +159,75 @@ test('long names and words stay in place', async ({ begin }) => {
   });
   expect(over).toEqual([]);
   expect(await a.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+const written = 'It tries **once** more.\n\n```\nat = expires - 60\n```';
+const said = base((s) => {
+  s.conversations[CLAUDE] = [{ id: '0.0', kind: 'person', at: at(11, 20), text: 'Refresh the token' }, { id: '1.0', kind: 'agent', at: at(11, 21), text: written }, ...step('2.0', 'Read', 'src/login.rs', at(11, 22), false), { id: '3.0', kind: 'agent', at: at(11, 23), text: 'An hour is safe.' }];
+});
+
+test('a message’s sign copies the whole of it as its app wrote it', async ({ begin }) => {
+  const a = await begin(said);
+  await a.page.addInitScript(() => {
+    navigator.clipboard.writeText = async (text) => void ((window as unknown as { copied: string }).copied = text);
+  });
+  await agent(a);
+  const copied = () => a.page.evaluate(() => (window as unknown as { copied: string }).copied);
+  const theirs = a.page.locator('.convo-agent').first();
+  // On a phone it always shows; under a pointer, on the message pointed at.
+  const sign = theirs.getByRole('button', { name: 'Copy' });
+  await expect(sign).toHaveCSS('opacity', a.wide ? '0' : '1');
+  if (a.wide) await theirs.hover();
+  await expect(sign).toHaveCSS('opacity', '1');
+  await sign.click();
+  expect(await copied()).toBe(written);
+  // It says so for a moment.
+  await expect(theirs.getByRole('button', { name: 'Copied' })).toBeVisible();
+  await expect(sign).toBeVisible();
+  const mine = a.page.locator('.convo-you').first();
+  if (a.wide) await mine.hover();
+  await mine.getByRole('button', { name: 'Copy' }).click();
+  expect(await copied()).toBe('Refresh the token');
+});
+
+test('a turn nobody prompted says over it what began it', async ({ begin }) => {
+  const a = await begin(claudeIs({ woken: [
+    { at: at(14, 6), kind: 'command', name: 'cargo test --workspace\necho', how: 'finished' },
+    { at: at(14, 30), kind: 'wake', name: 'Look at the build again' },
+    { at: at(14, 40), kind: 'agent', name: '' },
+  ] }, {}, (s) => {
+    s.conversations[CLAUDE] = [
+      { id: '1.0', kind: 'agent', at: at(14, 2), text: 'The tests run now.' }, { id: '2.0', kind: 'agent', at: at(14, 7), text: 'All pass.' },
+      ...step('3.0', 'Read', 'src/login.rs', at(14, 31), false), { id: '4.0', kind: 'agent', at: at(14, 32), text: 'It is green.' },
+    ];
+  }));
+  await agent(a);
+  const rows = a.page.locator('.convo-column > *');
+  await expect(rows).toHaveText([/The tests run now/, /cargo test --workspace finished/, /All pass/, /Timer · Look at the build again/, /Read src/, /It is green/, /Sub agent ended/]);
+});
+
+test('words are picked over messages and steps, and a drag opens no step', async ({ begin, isMobile }) => {
+  test.skip(isMobile, 'a finger picks with the phone’s own handles');
+  const a = await begin(said);
+  await agent(a);
+  const box = async (name: string) => (await a.page.locator(name).first().boundingBox())!;
+  const [from, steps] = [await box('.convo-agent .md-p'), await box('.convo-steps')];
+  await a.page.mouse.move(from.x + 1, from.y + from.height / 2);
+  await a.page.mouse.down();
+  await a.page.mouse.move(steps.x + steps.width - 20, steps.y + steps.height / 2, { steps: 5 });
+  await a.page.mouse.up();
+  const picked = await a.page.evaluate(() => getSelection()!.toString());
+  for (const words of ['It tries once more.', 'at = expires - 60', '▸ 1 tool step · Read src/login.rs']) expect(picked).toContain(words);
+  // Dragged inside the steps' own line, it stays folded.
+  await a.page.mouse.click(from.x + 1, from.y + from.height / 2);
+  await a.page.mouse.move(steps.x + 30, steps.y + steps.height / 2);
+  await a.page.mouse.down();
+  await a.page.mouse.move(steps.x + 120, steps.y + steps.height / 2, { steps: 5 });
+  await a.page.mouse.up();
+  await expect(a.page.locator('.convo-step')).toHaveCount(0);
+  await a.page.mouse.click(from.x + 1, from.y + from.height / 2);
+  await a.page.locator('.convo-steps').first().click();
+  await expect(a.page.locator('.convo-step')).toHaveCount(1);
+  await a.page.locator('.convo-steps-head').press('Enter');
+  await expect(a.page.locator('.convo-step')).toHaveCount(0);
 });

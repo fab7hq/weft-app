@@ -1,13 +1,13 @@
 // `npm run gallery`: every screen at its card's frame, named as its card is,
 // to be looked at beside it; `SHEET=light npm run gallery` on the light sheet. Not a check: nothing here says how one looks.
 import { mkdirSync } from 'node:fs';
-import { type At, agent, base, button, claudeIs, codex, codexIs, evalPage, expect, field, inbox, item, needs, open, permission, row, team, test, works } from './app';
+import { agent, base, busy, button, claudeIs, codex, codexIs, evalPage, expect, field, filesSent, inbox, item, needs, open, permission, refreshed, row, team, test, woken, works, type At } from './app';
 import { project, sessionOf, step, steps } from './fake-machine';
 import { FAILED_VIEW, FOUND, REMOVED_VIEW, headOf } from './evals';
 import { person, signIn } from './seed';
 import { swipeLeft } from './touch';
 import * as files from './viewer-files';
-import { AGY, ASK, CLAUDE, CLAUDE_UNIT, CODEX, CHECKS, FIRST, MORE, NOW, TOOLS, WEFT, at, sample, tab, told, type Sample } from './sample';
+import { AGY, ASK, CLAUDE, CLAUDE_UNIT, CODEX, CHECKS, FIRST, MORE, NOW, TOOLS, USED, WEFT, at, sample, tab, told, type Sample } from './sample';
 import { coaching, readyView, resting, smallGame, stoppedView, waitingView, withTeams } from './teams';
 
 const OUT = process.env.SHEET === 'light' ? 'gallery-light' : 'gallery';
@@ -36,6 +36,15 @@ async function settings(at: At, section: RegExp) {
 
 const SCREENS: Record<string, Screen> = {
   workspace: { run: agent },
+  'side-pane': { sample: busy, run: async (at) => {
+    await agent(at);
+    await button(at, 'Side pane, 2 running').click();
+  } },
+  'sub-agent': { sample: busy, run: async (at) => {
+    await agent(at);
+    await button(at, 'Side pane, 2 running').click();
+    await button(at, 'Find other callers').click();
+  } },
   'workspace-empty': { sample: () => ({ ...sample(), agents: [], sessions: {}, tree: [], harnesses: [] }), run: open },
   start: { run: async (at) => {
     at.machine.apps[0].state = 'Ready';
@@ -73,9 +82,44 @@ const SCREENS: Record<string, Screen> = {
     s.tree[0].agents.rows[0].at = at(11, 31);
     s.tree[0].agents.rows[2].at = at(11, 28);
   }), run: open },
+  copy: { sample: refreshed, run: async (at) => {
+    await agent(at);
+    if (at.wide) await at.page.locator('.convo-agent').first().hover();
+  } },
+  copied: { sample: refreshed, run: async (at) => {
+    await agent(at);
+    const theirs = at.page.locator('.convo-agent').first();
+    if (at.wide) await theirs.hover();
+    await at.page.evaluate(() => void (navigator.clipboard.writeText = async () => {}));
+    await theirs.getByRole('button', { name: 'Copy' }).click();
+    await expect(theirs.getByRole('button', { name: 'Copied' })).toBeVisible();
+  } },
+  woken: { sample: woken, run: agent },
   steps: { run: async (at) => {
     await agent(at);
     await button(at, 'Steps').click();
+  } },
+  attach: { run: async (at) => {
+    await agent(at);
+    const shot = at.page.locator('.convo-you').first();
+    const opened = at.page.waitForEvent('filechooser');
+    await button(at, 'Add a file').click();
+    await (await opened).setFiles([{ name: 'Screenshot', mimeType: 'image/png', buffer: await shot.screenshot() }, { name: 'login.log', mimeType: 'text/plain', buffer: Buffer.from('401') }]);
+    await expect(at.page.locator('.msg-file--going')).toHaveCount(0);
+    await field(at).fill('The button is red here. Why?');
+  } },
+  'files-sent': { sample: filesSent(), run: async (at) => {
+    await at.page.goto('about:blank');
+    await at.page.setContent('<div style="width:88px;height:60px;background:linear-gradient(#a33 50%,#336 50%)">');
+    const bytes = await at.page.locator('div').screenshot();
+    for (const f of at.machine.conversations[CLAUDE].flatMap((i) => i.files ?? [])) if (f.now?.kind === 'image') at.machine.files[f.path] = { ...f.now, size: bytes.length, type: 'image/png', bytes };
+    await agent(at);
+    await expect(at.page.locator('.sent-files img')).toHaveCount(2);
+  } },
+  hold: { sample: claudeIs({ ...works, inbox: [{ id: 'h1', text: 'Then add a test for the second try', at: at(11, 23), state: 'held', team: false }] }), run: async (at) => {
+    await agent(at);
+    await field(at).fill('And update the notes');
+    if (at.wide) await button(at, 'Inbox 1').click();
   } },
   'steps-picked': { run: async (at) => {
     await agent(at);
@@ -88,7 +132,7 @@ const SCREENS: Record<string, Screen> = {
     s.conversations[CLAUDE].push({ id: '90.0', kind: 'person', at: at(11, 31), text: 'Make a plan for the refresh after a wake', sent: { step: 'plan', command: '/plan', rules: plan.rules.map((r) => r.text) } });
   }), run: async (at) => {
     await agent(at);
-    await at.page.locator('.step-sent > button').click();
+    await at.page.locator('.step-sent-line').click();
   } },
   'settings-steps': { run: async (at) => {
     const plan = (at.machine.settings.steps as ReturnType<typeof steps>)[1];
@@ -100,7 +144,7 @@ const SCREENS: Record<string, Screen> = {
   working: { sample: claudeIs(works, {}, (s) => {
     s.conversations[CLAUDE] = [ASK, FIRST, MORE, { id: '3.0', kind: 'agent', at: at(11, 22), text: 'Adding the second try now.' }, ...step('4.0', 'Read', 'src/login.rs', at(11, 22), false), ...step('5.0', 'Update', 'src/login.rs', at(11, 22), null)];
   }), run: agent },
-  'inbox-unsent': { sample: codexIs({ inbox: [inbox[0]] }, { stands: { mark: 'unknown', said: '1 in its inbox' } }), run: codex },
+  'inbox-unsent': { sample: codexIs({ inbox: [inbox[1]] }, { stands: { mark: 'unknown', said: '1 in its inbox' } }), run: codex },
   inbox: { sample: claudeIs({ ...works, inbox }, { stands: { mark: 'works', said: '3 in its inbox' } }, (s) => {
     s.conversations[CLAUDE] = [ASK, FIRST, MORE, { id: '3.0', kind: 'agent', at: at(11, 31), text: 'The token refreshes 60 s early now. Reading the tests next.' }];
   }), run: async (at) => {
@@ -147,14 +191,9 @@ const SCREENS: Record<string, Screen> = {
     await at.page.locator('.bell:not(.inbox)').first().click();
     await expect(at.page.locator('.notice').first()).toBeVisible();
   } },
-  model: { run: async (at) => {
+  model: { sample: claudeIs(USED), run: async (at) => {
     await agent(at);
-    await button(at, 'Model').click();
-  } },
-  effort: { run: async (at) => {
-    await agent(at);
-    await field(at).fill('Every page that needs a sign-in refreshes its token early');
-    await button(at, 'Effort').click();
+    await button(at, 'Model, effort and context').click();
   } },
   'agent-menu': { run: async (at) => {
     await agent(at);

@@ -15,9 +15,16 @@
 .convo-who { display: flex; gap: 8px; align-items: baseline; justify-content: flex-start; font: 400 11px var(--font-mono); }
 .convo-you .convo-who { justify-content: space-between; }
 .convo-you-name { font-weight: 600; color: var(--fab7-accent); text-transform: uppercase; }
-.convo-name { font-weight: 600; }
+.convo-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .convo-name.good { color: var(--fab7-teal); }
 .convo-name.needs { color: var(--fab7-amber-text); }
+/* All of a message, as its app wrote it: a finger's size on a phone, where it always shows. */
+.copy-key { flex: 0 0 auto; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 32px; margin: -9px 0 -9px auto; padding: 0; border: 0; background: none; color: var(--fab7-muted); cursor: pointer; }
+.copy-key .ic { width: 14px; height: 14px; }
+.copy-key--done { color: var(--fab7-teal); }
+.convo-time + .copy-key { margin-left: 0; }
+.convo-agent .convo-time + .copy-key { margin-left: auto; }
+.convo-you .convo-time { margin-left: auto; }
 .convo-text { font-size: 14px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .convo-time { font: 400 11px var(--font-mono); color: var(--fab7-faint); }
 .convo-code { font: 400 12px var(--font-mono); white-space: nowrap; padding: 1px 5px; background: var(--fab7-surface); border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); }
@@ -28,6 +35,12 @@
 .convo-now .good { color: var(--fab7-teal); }
 .convo-now.needs, .convo-now.needs b { color: var(--fab7-amber-text); }
 .convo-now .convo-code { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Over a turn that nobody prompted: what began it. */
+.convo-woke { align-self: stretch; display: flex; align-items: center; gap: 8px; min-width: 0; margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--fab7-line); font-size: 13px; line-height: 18px; color: var(--fab7-muted); }
+.convo-woke-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.convo-woke-text .mono { font: 400 12px var(--font-mono); }
+.convo-woke .convo-time { margin-left: auto; }
 
 /* The steps between two messages: one line, opened in place. */
 .convo-steps { align-self: stretch; min-width: 0; display: block; padding: 7px 12px 7px 14px; border: 1px solid var(--fab7-line); background: var(--fab7-panel); box-shadow: inset 2px 0 0 var(--fab7-teal); color: var(--fab7-muted); font: 400 12px/18px var(--font-mono); text-align: left; cursor: pointer; border-radius: var(--weft-radius-control); }
@@ -54,6 +67,14 @@
 .convo--wide .convo-you { padding: 12px 16px 12px 19px; }
 .convo--wide .convo-text { line-height: 21px; }
 .convo--wide .convo-steps { padding: 10px 14px 10px 16px; }
+/* Before the time there, so the time keeps its place; under the pointer only, where there is one. */
+.convo--wide .copy-key { width: 26px; height: 22px; margin-top: -4px; margin-bottom: -4px; }
+.convo--wide .convo-you .copy-key { order: 1; margin-left: auto; }
+.convo--wide .convo-you .convo-time { order: 2; margin-left: 0; }
+@media (hover: hover) {
+  .convo--wide .copy-key { opacity: 0; }
+  .convo--wide :is(.convo-you, .convo-agent):hover .copy-key, .convo--wide .copy-key:is(:focus-visible, .copy-key--done) { opacity: 1; }
+}
 .convo--wide .convo-unreadable { padding: 20px; }
 /* An agent's message drawn from its markdown: blocks a line apart, the line
    breaks it was written with kept. */

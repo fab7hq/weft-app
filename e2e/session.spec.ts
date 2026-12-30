@@ -2,7 +2,7 @@
 // not be sent, and what stays when the machine or the session goes.
 import { agent, base, button, claudeIs, codexIs, expect, field, inbox, needs, open, permission, row, test, works, type At } from './app';
 import { step } from './fake-machine';
-import { CLAUDE, CODEX, at } from './sample';
+import { CLAUDE, CODEX, at, USED } from './sample';
 
 const verbs = (a: At) => a.machine.of('session').map((m) => m.verb as Record<string, unknown>);
 const ok = (m: Record<string, unknown>, answer: unknown = {}) => [{ type: 'ok', req: m.req, answer }];
@@ -64,8 +64,8 @@ test('a file of the project is found by name and named in the message', async ({
   const a = await begin();
   await agent(a);
   await field(a).fill('Look at ');
-  await button(a, 'Add a file').click();
-  const files = a.page.getByRole('listbox', { name: 'Add a file' });
+  await field(a).pressSequentially('@');
+  const files = a.page.getByRole('listbox', { name: 'Files of the project' });
   await expect(files.getByRole('option')).toHaveCount(4);
   await field(a).pressSequentially('login');
   await expect(files.getByRole('option')).toHaveCount(2);
@@ -77,10 +77,98 @@ test('a file of the project is found by name and named in the message', async ({
   expect(a.machine.of('text')).toHaveLength(0);
 });
 
+test('files go up as they are added, a large picture made smaller, and their message waits for them', async ({ begin }) => {
+  const a = await begin();
+  await agent(a);
+  const chips = a.page.locator('.msg-file');
+  // A picture as a phone's camera makes them, made in the page.
+  const photo = Buffer.from(await a.page.evaluate(async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 3000, height: 4000 });
+    c.getContext('2d')!.fillRect(0, 0, 1500, 4000);
+    const blob = await new Promise<Blob>((done) => c.toBlob((b) => done(b!), 'image/png'));
+    return [...new Uint8Array(await blob.arrayBuffer())];
+  }));
+  a.machine.cuts = 1;
+  const opened = a.page.waitForEvent('filechooser');
+  await button(a, 'Add a file').click();
+  await (await opened).setFiles([{ name: 'photo.png', mimeType: 'image/png', buffer: photo }, { name: 'login.log', mimeType: 'text/plain', buffer: Buffer.from('words') }]);
+  await field(a).fill('The button is red here. Why?');
+  await expect(chips).toHaveText(['photo.png', 'login.log']);
+  await expect(button(a, 'Send')).toBeEnabled();
+  expect(a.machine.places.map((p) => p.name)).toEqual(expect.arrayContaining(['photo.jpg', 'login.log']));
+  const jpeg = a.machine.places.find((p) => p.name === 'photo.jpg')!.bytes!;
+  const size = await a.page.evaluate(async (bytes) => {
+    const image = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
+    return [image.width, image.height];
+  }, [...jpeg]);
+  expect(size).toEqual([1500, 2000]);
+
+  // Taken off, it does not go; a message that did not go has its files back.
+  await button(a, 'Remove login.log').click();
+  const refuse = (m: Record<string, unknown>) => ({ type: 'error', req: m.req, code: 'not_running', message: '' });
+  a.machine.onText = refuse;
+  await button(a, 'Send').click();
+  await expect(field(a)).toHaveValue('The button is red here. Why?');
+  await expect(chips).toHaveText(['photo.png']);
+  a.machine.onText = null as never;
+  await button(a, 'Send').click();
+  await expect(chips).toHaveCount(0);
+  const at = a.machine.places.findIndex((p) => p.name === 'photo.jpg');
+  await expect.poll(() => a.machine.of('text').at(-1)).toMatchObject({ text: 'The button is red here. Why?', files: [`/Users/octo/.fab7/weft/files/${at}/photo.jpg`] });
+
+  // Until the conversation has it, it shows with its file, as it was in the field.
+  const sent = a.page.locator('.convo-you', { hasText: 'The button is red here. Why?' });
+  a.machine.told(CLAUDE, { sending: [{ id: 'm9', text: 'The button is red here. Why?', at: Date.now(), state: 'handed', team: false, files: [`/Users/octo/.fab7/weft/files/${at}/photo.jpg`] }] });
+  await expect(sent.locator('.msg-file')).toHaveText('photo.jpg');
+  await expect(sent.locator('.msg-file img')).toHaveCount(1);
+  a.machine.told(CLAUDE, { sending: [] });
+
+  // It goes with no words too.
+  await (async () => {
+    const again = a.page.waitForEvent('filechooser');
+    await button(a, 'Add a file').click();
+    await (await again).setFiles([{ name: 'login.log', mimeType: 'text/plain', buffer: Buffer.from('words') }]);
+  })();
+  await expect(button(a, 'Send')).toBeEnabled();
+  await button(a, 'Send').click();
+  await expect.poll(() => a.machine.of('text').at(-1)).toMatchObject({ text: '', files: [expect.stringContaining('login.log')] });
+});
+
+test('a file is pasted or dropped; words copied with a picture of them are words, and what does not arrive is said', async ({ begin }) => {
+  const a = await begin();
+  await agent(a);
+  const chips = a.page.locator('.msg-file');
+  const give = (on: string, event: 'paste' | 'drop', files: string[], text?: string) => a.page.evaluate(({ on, event, files, text }) => {
+    const data = new DataTransfer();
+    for (const name of files) data.items.add(new File(['x'], name, { type: name.endsWith('.png') ? 'image/png' : 'text/plain' }));
+    if (text) data.setData('text/plain', text);
+    const init = { bubbles: true, cancelable: true };
+    document.querySelector(on)!.dispatchEvent(event === 'paste' ? new ClipboardEvent('paste', { ...init, clipboardData: data }) : new DragEvent('drop', { ...init, dataTransfer: data }));
+  }, { on, event, files, text });
+  await give('.message-input', 'paste', ['image.png']);
+  await expect(chips).toHaveText(['Screenshot']);
+  await give('.message-input', 'paste', ['image.png'], 'words of a document');
+  await give('.message-input', 'paste', ['notes.txt'], 'notes.txt');
+  await give('.pane-wrap', 'drop', ['a.csv']);
+  await expect(chips).toHaveText(['Screenshot', 'notes.txt', 'a.csv']);
+  await button(a, 'Remove Screenshot').click();
+  await button(a, 'Remove notes.txt').click();
+  await button(a, 'Remove a.csv').click();
+
+  // The browser itself tries a dropped connection again.
+  a.machine.cuts = 99;
+  await field(a).fill('Look');
+  await give('.pane-wrap', 'drop', ['b.csv']);
+  await expect(button(a, 'Send')).toBeDisabled();
+  await expect(a.page.getByText('b.csv: Did not arrive')).toBeVisible();
+  await expect(chips).toHaveCount(0);
+  await expect(button(a, 'Send')).toBeEnabled();
+});
+
 test('the file chosen stays chosen, and a list put away stays away, when the machine answers late', async ({ begin }) => {
   const a = await begin();
   await agent(a);
-  const files = a.page.getByRole('listbox', { name: 'Add a file' });
+  const files = a.page.getByRole('listbox', { name: 'Files of the project' });
   const held: Record<string, unknown>[] = [];
   a.machine.onRead = (m) => (m.what === 'files' && m.q === 'login' ? (held.push(m), { type: 'held' }) : null);
   const answerLate = async () => {
@@ -178,7 +266,7 @@ test('trust is asked on the machine: Proceed reads its answer again, and nothing
 
 test('the inbox: a message is sent again only when the person says so, edited into the field, or deleted once confirmed', async ({ begin }) => {
   const a = await begin(claudeIs({ ...works, inbox: structuredClone(inbox) }));
-  a.machine.onSession = (m) => ok(m, (m.verb as { act?: string }).act === 'edit' ? { text: 'Now run the login tests' } : {});
+  a.machine.onSession = (m) => ok(m, (m.verb as { act?: string }).act === 'edit' ? { text: 'Now run the login tests', files: ['/Users/octo/.fab7/weft/files/x/shot.png'] } : {});
   await agent(a);
   await a.page.waitForTimeout(500);
   expect(a.machine.of('text')).toHaveLength(0);
@@ -197,8 +285,44 @@ test('the inbox: a message is sent again only when the person says so, edited in
   await expect(sure).toHaveCount(0);
   await mail('login tests').getByRole('button', { name: 'Back to the message field' }).click();
   await expect.poll(() => verbs(a)).toEqual([{ verb: 'inbox', id: 'm2', act: 'send' }, { verb: 'inbox', id: 'm3', act: 'delete' }, { verb: 'inbox', id: 'm1', act: 'edit' }]);
-  if (!a.wide) await a.page.getByRole('button', { name: '‹ fix login' }).click();
   await expect(field(a)).toHaveValue('Now run the login tests');
+});
+
+test('a message is held until the agent finishes, and waits in the inbox as nothing to see to', async ({ begin }) => {
+  const a = await begin(claudeIs(works));
+  await agent(a);
+  await expect(button(a, 'Hold')).toHaveCount(0);
+  await field(a).fill('Then add a test');
+  await button(a, 'Hold').click();
+  await expect.poll(() => a.machine.of('text').map(({ text, hold }) => ({ text, hold }))).toEqual([{ text: 'Then add a test', hold: true }]);
+  await expect(field(a)).toHaveValue('');
+  await expect(button(a, 'Hold')).toHaveCount(0);
+  // As the machine says it: in the inbox, with no count on its sign.
+  a.machine.told(CLAUDE, { inbox: [{ id: 'h1', text: 'Then add a test', at: 0, state: 'held', team: false }] });
+  const sign = button(a, 'Inbox 1');
+  await expect(sign).toHaveText('');
+  await sign.click();
+  const mail = a.page.locator('.mail');
+  await expect(mail).toContainText('Goes when claude finishes');
+  await mail.getByRole('button', { name: 'Send now' }).click();
+  await expect.poll(() => verbs(a)).toEqual([{ verb: 'inbox', id: 'h1', act: 'send' }]);
+});
+
+test('nothing is held for an agent that is ready', async ({ begin }) => {
+  const a = await begin();
+  await agent(a);
+  await field(a).fill('Go on');
+  await expect(button(a, 'Send')).toBeEnabled();
+  await expect(button(a, 'Hold')).toHaveCount(0);
+});
+
+test('an older Weft is offered neither Hold nor a file', async ({ begin }) => {
+  const a = await begin(claudeIs(works, {}, (s) => (s.takes = null)));
+  await agent(a);
+  await field(a).fill('Go on');
+  await expect(button(a, 'Send')).toBeEnabled();
+  await expect(button(a, 'Hold')).toHaveCount(0);
+  await expect(button(a, 'Add a file')).toBeDisabled();
 });
 
 test('a turn is stopped by the running sign, and a message can be written while it runs', async ({ begin }) => {
@@ -211,18 +335,25 @@ test('a turn is stopped by the running sign, and a message can be written while 
   await expect.poll(() => verbs(a)).toEqual([{ verb: 'cancel' }]);
 });
 
-test('the model and its effort are the app’s own lists; a pick goes to its session', async ({ begin }) => {
-  const a = await begin();
+test('the model and its effort are the app’s own; a pick goes to its session', async ({ begin }) => {
+  const a = await begin(claudeIs(USED));
   await agent(a);
-  await button(a, 'Model').click();
+  const model = button(a, 'Model, effort and context');
+  await expect(model).toHaveText('Opus 5.5high62%');
+  await model.click();
   const list = a.page.locator('.composer').getByRole('listbox');
   await expect(list.getByRole('option')).toHaveText(['Opus 5.5', 'Sonnet 5.5', 'Haiku 5.5', 'Fable 5.2']);
   await a.page.keyboard.press('Escape');
   await expect(list).toHaveCount(0);
-  await button(a, 'Model').click();
+  await model.click();
   await list.getByRole('option', { name: 'Haiku 5.5' }).click();
-  await button(a, 'Effort').click();
-  await list.getByRole('option', { name: 'max' }).click();
+  await expect(list).toHaveCount(0);
+  await model.click();
+  await expect(a.page.locator('.use')).toHaveText(['This conversation62% full', '5-hour limit41% · resets 16:00', 'Week20% · resets Friday']);
+  const effort = a.page.getByRole('slider', { name: 'Effort' });
+  await expect(effort).toHaveAttribute('aria-valuetext', 'high');
+  await effort.focus();
+  await a.page.keyboard.press('End');
   await expect.poll(() => verbs(a)).toEqual([{ verb: 'pick', model: 'haiku-5.5', effort: null }, { verb: 'pick', model: null, effort: 'max' }]);
 });
 

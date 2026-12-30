@@ -1,7 +1,7 @@
 // One agent's session as the machine tells it: how it runs, what it asks,
 // what is on its way to it; and how what it asks is answered, one thing at a
 // time: choose or write, then Proceed.
-import { clockHere } from './bar';
+import { aheadHere, clockHere } from './bar';
 import type { Stepped } from './steps';
 import type { EvalLine } from './evalline';
 import { fill, w } from './words';
@@ -26,7 +26,7 @@ export interface Ask {
   also?: Record<string, unknown>;
   for_session?: boolean;
 }
-export interface Message { id: string; text: string; at: number; state: 'waiting' | 'handed' | 'not_sent' | 'unconfirmed'; team: boolean; sent?: Stepped }
+export interface Message { id: string; text: string; at: number; state: 'held' | 'waiting' | 'handed' | 'not_sent' | 'unconfirmed'; team: boolean; sent?: Stepped; files?: string[] }
 /** What its turn does, by its app's own events: none while the app says nothing more. `since`, in milliseconds. */
 export type Doing =
   | { kind: 'thinking'; since: number }
@@ -35,7 +35,24 @@ export type Doing =
   | { kind: 'tool'; tool: string; arg: string; since: number };
 
 /** What runs in a session without needing its turn: a subagent, a command left running, a wake that is set. */
-export interface Running { id: string; kind: 'agent' | 'command' | 'wake'; name: string; since: number; at?: number }
+export interface Running {
+  id: string;
+  kind: 'agent' | 'command' | 'wake';
+  name: string;
+  since: number;
+  /** When a wake comes, where the app says it. */
+  at?: number;
+  /** What a subagent does now. */
+  doing?: Doing;
+  /** The last line a command printed. */
+  printed?: string;
+  /** Its app can stop this one alone. */
+  stops?: boolean;
+}
+/** A subagent whose work is over: `how` is missing where its app says only that. */
+export interface Done { id: string; name: string; since: number; at: number; how?: 'finished' | 'stopped' | 'failed'; said?: string }
+/** A step of the agent's own list of what it is to do. */
+export interface Listed { text: string; is: 'to_do' | 'now' | 'done' | 'dropped' }
 
 export interface AgentSession {
   pane: number;
@@ -47,12 +64,22 @@ export interface AgentSession {
   turn: boolean | null;
   /** What runs in it beside its turn. */
   running?: Running[];
+  /** The subagents that are done, the last at the end. */
+  done?: Done[];
+  /** What began each turn that nobody prompted. */
+  woken?: Woken[];
+  /** Its own list, where it keeps one. */
+  list?: Listed[];
   asks: Ask[];
   /** The model in effect: an id of `models`, or a name not among them. */
   model: string;
   models: Named[];
   effort: string | null;
   efforts: Named[];
+  /** How much of the model's context its conversation takes, in tokens. */
+  context?: { used: number; size: number } | null;
+  /** How much of the plan's limits is used, of 100, and when each starts again. */
+  limits?: { minutes: number; percent: number; resets: number | null }[];
   signed_out: boolean;
   hooks_to_review: number;
   /** The project's MCP servers with no answer yet: it runs without them. */
@@ -70,6 +97,9 @@ export interface AgentSession {
   /** What its turn does now. */
   doing?: Doing | null;
 }
+
+/** Why the agent began a turn that nobody prompted: what came or ended; `how` null where its app does not say it. */
+export interface Woken { at: number; kind: 'agent' | 'command' | 'wake'; name: string; how?: 'finished' | 'stopped' | 'failed' | null }
 
 /** A session, how a list says it stands, and what it asks of the person, as the machine says them. */
 export interface Told {
@@ -100,6 +130,21 @@ export function needsYou(s: AgentSession): boolean {
 }
 
 const firstLine = (text: string) => text.split('\n')[0] ?? '';
+
+const WOKE = {
+  finished: { mark: '✓', tone: 'good', said: 'woken.finished' },
+  failed: { mark: '!', tone: 'warn', said: 'woken.failed' },
+  stopped: { mark: '□', tone: '', said: 'woken.stopped' },
+  over: { mark: '□', tone: '', said: 'woken.over' },
+};
+
+/** The line of what began a turn that nobody prompted: its mark, what it is, and what became of it. */
+export function wokeOf(x: Woken): { mark: string; tone: string; name: string; code: boolean; said: string } {
+  const name = firstLine(x.name.trim());
+  if (x.kind === 'wake') return { mark: '◆', tone: 'pending', name, code: false, said: w('woken.timer') };
+  const { mark, tone, said } = WOKE[x.how ?? 'over'];
+  return { mark, tone, name: name || w(x.kind === 'command' ? 'side.command' : 'side.agent'), code: x.kind === 'command' && name !== '', said: w(said) };
+}
 
 /** What only the person can help it on with, as a list says it after its name: `asks to run cargo publish`. */
 export function asksFor(s: AgentSession): string | null {
@@ -153,6 +198,67 @@ export function nowOf(s: AgentSession, name: string): Now | null {
     default:
       return line('works', w('session.now_working'));
   }
+}
+
+/** One line of the side pane: its mark, its name (a command's as code), its time, what is said under it, and what stops it. */
+export interface SideRow { key: string; mark: string; tone: 'good' | 'pending' | 'warn' | ''; name: string; code: boolean; time: string; under: string; stop: string | null; /** The subagent it is, whose conversation it opens. */ agent?: string }
+export interface SideGroup { title: string; rows: SideRow[] }
+
+/** The number on its button: the subagents and commands that run now. */
+export const runsIn = (s: AgentSession): number => (s.running ?? []).filter((r) => r.kind !== 'wake').length;
+
+/** How long something took or takes: `40 s`, `4 min`, `1 h 5 min`. */
+export function span(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  if (s < 60) return fill('session.now_seconds', { n: String(s) });
+  const min = Math.floor(s / 60);
+  return min < 60 ? fill('side.minutes', { n: String(min) }) : fill('side.hours', { h: String(Math.floor(min / 60)), n: String(min % 60) });
+}
+
+function doingSaid(d: Doing | undefined): string {
+  if (!d) return '';
+  if (d.kind === 'tool') return `${d.tool} ${d.arg}`.trim();
+  return w(d.kind === 'thinking' ? 'session.now_thinking' : 'session.now_writing');
+}
+
+const ENDS = { finished: ['✓', ''], stopped: ['□', ''], failed: ['!', 'warn'], unsaid: ['□', ''] } as const;
+const STEPS = { done: ['✓', ''], now: ['●', 'good'], to_do: ['–', ''], dropped: ['✗', ''] } as const;
+
+/** What the side pane shows of a session, a part with nothing in it left out. */
+export function sideOf(s: AgentSession, now: number): SideGroup[] {
+  const of = (kind: Running['kind']) => (s.running ?? []).filter((r) => r.kind === kind);
+  const line = (r: Running, none: string): SideRow => ({
+    key: r.id, mark: '●', tone: 'good', name: firstLine(r.name.trim()) || w(none), code: false, time: span(now - r.since), under: '', stop: r.stops ? r.id : null,
+  });
+  const works = of('agent').map((r) => ({ ...line(r, 'side.agent'), under: doingSaid(r.doing), agent: r.id }));
+  const over = [...(s.done ?? [])].reverse().map((d): SideRow => {
+    const [mark, tone] = ENDS[d.how ?? 'unsaid'];
+    const said = d.how === 'stopped' ? w('side.stopped') : d.said || (d.how === 'failed' ? w('side.failed') : '');
+    return { key: d.id, mark, tone, name: firstLine(d.name.trim()) || w('side.agent'), code: false, time: span(d.at - d.since), under: said, stop: null, agent: d.id };
+  });
+  const commands = of('command').map((r) => ({ ...line(r, 'side.command'), code: r.name.trim() !== '', under: r.printed ?? '' }));
+  const waits = of('wake').map((r): SideRow => ({ ...line(r, 'side.timer'), mark: '◆', tone: 'pending', time: r.at ? aheadHere(r.at, now) : '' }));
+  const list = s.list ?? [];
+  const steps = list.map((l, n): SideRow => ({ key: `step ${n}`, mark: STEPS[l.is][0], tone: STEPS[l.is][1], name: l.text, code: false, time: '', under: '', stop: null }));
+  const kept = list.filter((l) => l.is !== 'dropped');
+  const title = fill('side.list', { n: String(kept.filter((l) => l.is === 'done').length), of: String(kept.length) });
+  return [
+    { title: w('side.agents'), rows: [...works, ...over] },
+    { title: w('side.commands'), rows: commands },
+    { title: w('side.waits'), rows: waits },
+    { title, rows: steps },
+  ].filter((g) => g.rows.length > 0);
+}
+
+/** A subagent of a session: what it is called, how it stands, and whether it works. */
+export interface Child { id: string; name: string; said: string; works: boolean }
+
+export function childOf(s: AgentSession, id: string, now: number): Child | null {
+  const of = (name: string, key: string, ms: number, works: boolean): Child => ({ id, name: firstLine(name.trim()) || w('side.agent'), said: fill(key, { time: span(ms) }), works });
+  const r = (s.running ?? []).find((x) => x.kind === 'agent' && x.id === id);
+  if (r) return of(r.name, 'side.is_working', now - r.since, true);
+  const d = [...(s.done ?? [])].reverse().find((x) => x.id === id);
+  return d ? of(d.name, `side.is_${d.how ?? 'over'}`, d.at - d.since, false) : null;
 }
 
 /** How long it has been at it, as its line says it: whole seconds, from 3 s on; nothing before. */

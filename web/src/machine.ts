@@ -152,6 +152,8 @@ export const sessions = signal<Record<string, Told>>({});
 const waiting = new Map<number, (m: Record<string, unknown>) => void>();
 /** The most agents the machine shows a device at once: `welcome`'s `panes`. */
 export const panes = signal(1);
+/** What the machine takes with a message, by `welcome`'s `message`: `files`, and `hold` until the agent finishes. */
+export const takes = signal<string[]>([]);
 /** Pendings answered elsewhere, for a sheet that was showing one. */
 export const resolved = signal<{ id: string; yes: boolean } | null>(null);
 
@@ -220,6 +222,7 @@ export function close(): void {
   unreachable.value = false;
   update.value = null;
   panes.value = 1;
+  takes.value = [];
   jobs.value = {};
   settings.value = null;
   unsaved.value = null;
@@ -353,6 +356,7 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       vapid.value = (msg.vapid as string | null) ?? null;
       update.value = (msg.update as { version?: string } | null)?.version ?? null;
       panes.value = typeof msg.panes === 'number' ? msg.panes : 1;
+      takes.value = (msg.message as string[] | undefined) ?? [];
       link.value = 'connected';
       welcomed.value = true;
       refusal.value = null;
@@ -639,22 +643,23 @@ export function hear(heard: (msg: Record<string, unknown>) => void): () => void 
   return () => hearing.delete(heard);
 }
 
-/** The agents whose conversation this device shows, one to each of its panes, each from the cursor its page gave. */
-const following = new Map<string, string>();
+/** The conversations this device shows, one to each of its panes, each from the cursor its page gave: an agent's, or one of its subagents'. */
+const following = new Map<string, { agent: string; child?: string; after: string }>();
+const followed = (agent: string, child?: string) => (child === undefined ? agent : `${agent} ${child}`);
 
-/** Follow an agent's conversation from a cursor, beside those its other panes follow. */
-export function follow(agent: string, after: string): void {
-  following.set(agent, after);
+/** Follow a conversation from a cursor, beside those the other panes follow. */
+export function follow(agent: string, after: string, child?: string): void {
+  following.set(followed(agent, child), { agent, after, ...(child !== undefined && { child }) });
   sendFollow();
 }
 
-/** Follow this agent's conversation no more; the other panes' stay followed. */
-export function unfollow(agent: string): void {
-  if (following.delete(agent)) sendFollow();
+/** Follow this conversation no more; the other panes' stay followed. */
+export function unfollow(agent: string, child?: string): void {
+  if (following.delete(followed(agent, child))) sendFollow();
 }
 
 function sendFollow(): void {
-  const [first, ...also] = [...following].map(([agent, after]) => ({ agent, after }));
+  const [first, ...also] = [...following.values()];
   send(first ? { type: 'follow', ...first, ...(also.length > 0 && { also }) } : { type: 'follow', agent: null });
 }
 

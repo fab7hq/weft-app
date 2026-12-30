@@ -11,14 +11,15 @@ import { type Asks, Confirm } from './Confirm';
 import { useLayer } from '../layers';
 import * as m from '../machine';
 import { back, go, reset, swap, type Section } from '../nav';
-import { ENTRIES, HOW_HARD, type HowHard, KEYS, ROLES, howHard, judgesIn, machineName, machineSwitch, offersOf } from '../settings';
+import { ENTRIES, HOW_HARD, type HowHard, KEYS, ROLES, SENT, SESSIONS, howHard, judgesIn, machineName, machineSwitch, offersOf } from '../settings';
 import { type Appearance, appearance, setAppearance } from '../theme';
 import { fill, w } from '../words';
 import { Mark } from './Tree';
 import * as push from '../push';
 import * as store from '../store';
+import { forgetAdded } from '../added';
 import { forget } from '../talks';
-import { KeepSessions, MachineName, RoleRow, Row, useSettings } from './MachineSettings';
+import { Keep, MachineName, RoleRow, Row, useSettings } from './MachineSettings';
 import { AppsSection, useSupported } from './Apps';
 import { EvalNever, Head } from './Never';
 import { StepsSection } from './Steps';
@@ -102,12 +103,14 @@ async function leave(how: Leave) {
     await store.clear('macs');
     await store.clear('devices');
     forget();
+    forgetAdded();
     m.close();
     return location.assign('/');
   }
   if (how === 'delete') await api.deleteAccount();
   else await api.signOut(how === 'everywhere');
   forget();
+  forgetAdded();
   m.close();
   location.assign('/');
 }
@@ -250,15 +253,16 @@ function AppearanceRow() {
   );
 }
 
-/** General: the machine's name, Start Weft at login, Notify me and how long
- * finished sessions stay. */
+/** General: the machine's name, Start Weft at login, Notify me, and how long
+ * finished sessions and the files that were sent stay. */
 function General({ machine }: { machine: api.Machine }) {
   return (
     <>
       <MachineName listed={machine.name} />
       <LoginRow />
       <NotifyRow />
-      <KeepSessions />
+      <Keep of={SESSIONS} />
+      <Keep of={SENT} />
     </>
   );
 }

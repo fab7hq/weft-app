@@ -15,6 +15,7 @@ import { SHAPE, TONE, standsOf } from '../stands';
 import { teamOfAgent, teamPaneName } from '../weave';
 import { w } from '../words';
 import { AgentItems, Item, keepFocus } from './AgentMenu';
+import { SideKey } from './Side';
 
 /** A pane's title: a team agent's is `<team> · <agent>`, any other's `<project> · <harness>`. */
 export function tabTitle(a: m.Agent): string {
@@ -189,8 +190,9 @@ export function Tabs({ machine, pane, current, controls = true, loose = null }: 
           </div>
         )}
       </nav>
-      {/* Split, the layout is once above the panes. */}
+      {/* Split, these are once above the panes, for the one you are in. */}
       {controls && <LayoutMenu machine={machine} pane={pane.id} />}
+      {controls && front && <SideKey agent={front} pane={pane.id} />}
       <TabMenu machine={machine} pane={pane.id} />
     </div>
   );

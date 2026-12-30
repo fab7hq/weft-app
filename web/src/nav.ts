@@ -9,8 +9,6 @@ export type View =
   | { name: 'machines' }
   | { name: 'tree'; machine: string }
   | { name: 'agent'; machine: string; agent: string }
-  /** A phone's inbox of an agent's session. */
-  | { name: 'inbox'; machine: string; agent: string }
   /** A project's ended sessions, and its Evals with how each came out. */
   | { name: 'history'; machine: string; project: string }
   /** An ended session, as `harness/id`: its conversation, and Resume. */

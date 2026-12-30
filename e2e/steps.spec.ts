@@ -70,7 +70,6 @@ test('a message edited out of the inbox has its step again', async ({ begin }) =
   await agent(a);
   await a.page.locator('.bell.inbox').click();
   await button(a, 'Back to the message field').click();
-  if (!a.wide) await a.page.getByRole('button', { name: /^‹/ }).first().click();
   await expect(field(a)).toHaveValue('Build it');
   await expect(said(a)).toHaveText('Implement');
 });

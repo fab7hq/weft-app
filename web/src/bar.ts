@@ -41,6 +41,20 @@ export function dayTime(at: number, now: number, offset: number): string {
   return year === new Date(now + offset).getUTCFullYear() ? `${date} ${time}` : `${date} ${year} ${time}`;
 }
 
+/** A time to come with its day: `Today 07:00`, `Tomorrow 07:00`, or its date, `Dec 26 07:00`. */
+export function nextDayTime(at: number, now: number, offset: number): string {
+  const days = Math.floor((at + offset) / DAY) - Math.floor((now + offset) / DAY);
+  if (days === 1) return `${w('time.day_tomorrow')} ${clock(at + offset)}`;
+  return dayTime(at, days === 0 ? now : at + 2 * DAY, offset);
+}
+
+/** A time to come, on this device's clock, as short as it can be: its time of day when it is today, else with its day. */
+export function aheadHere(at: number, now: number): string {
+  const offset = -new Date(now).getTimezoneOffset() * 60_000;
+  const today = Math.floor((at + offset) / DAY) === Math.floor((now + offset) / DAY);
+  return today ? clock(at + offset) : nextDayTime(at, now, offset);
+}
+
 /** Its day alone: `Today`, `Yesterday`, `Nov 28`. */
 export function dayOf(at: number, now: number, offset: number): string {
   const said = dayTime(at, now, offset);
@@ -52,6 +66,9 @@ export function shortTime(at: number, now: number, offset: number): string {
   const today = Math.floor((now + offset) / DAY) <= Math.floor((at + offset) / DAY);
   return today ? clock(at + offset) : dayTime(at, now, offset);
 }
+
+/** When something of a conversation was, on this device's clock. */
+export const whenHere = (at: number): string => shortTime(at, Date.now(), -new Date(at).getTimezoneOffset() * 60_000);
 
 /** An agent's time with its day, on this device's clock; nothing when it has none. */
 export function agentTime(at: number, now: number = Date.now()): string {

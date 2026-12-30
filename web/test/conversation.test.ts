@@ -28,6 +28,7 @@ describe('a conversation', () => {
           { tool: 'Ran', arg: 'ls', state: 'done' },
           { tool: 'Bash', arg: 'sleep 30', state: 'running' },
         ],
+        at: 1,
       },
       { kind: 'agent', id: '5', text: 'done', at: 1 },
     ]);
@@ -37,7 +38,7 @@ describe('a conversation', () => {
     const held = new Held();
     held.after([outcome('1', false), say('9', 'agent', 'ok')]);
     held.before([say('0', 'person', 'go'), step('1', 'Read', 'a.rs')]);
-    expect(rows(held.all())[1]).toEqual({ kind: 'steps', id: '1', steps: [{ tool: 'Read', arg: 'a.rs', state: 'done' }] });
+    expect(rows(held.all())[1]).toEqual({ kind: 'steps', id: '1', steps: [{ tool: 'Read', arg: 'a.rs', state: 'done' }], at: 1 });
   });
 
   it('a message in parts is held whole once every part is in, in part order', () => {

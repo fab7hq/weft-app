@@ -14,6 +14,7 @@ import { Foot } from './Foot';
 import { HistoryList } from './History';
 import { MenuButton } from './Settings';
 import { pageOf } from './pages';
+import { SideKey, reading } from './Side';
 import { HeaderPills, Strips } from './Status';
 import { LayoutMenu, TabName, Tabs, dropped, tabTitle } from './Tabs';
 import { Mark, TreeList, Woven } from './Tree';
@@ -79,7 +80,7 @@ function PaneBox({ machine, pane, many, open }: { machine: Machine; pane: L.Pane
     >
       {agent ? (
         // A press anywhere in a pane makes it the pane you are in.
-        <AgentPane key={agent} machine={machine} agent={agent} onPick={() => (focusPane(machine.id, pane.id), show(machine.id, agent))} head={head} />
+        <AgentPane key={agent} machine={machine} agent={agent} pane={pane.id} onPick={() => (focusPane(machine.id, pane.id), show(machine.id, agent))} head={head} />
       ) : head}
       {here && (
         <div class={`drop-zone drop-zone--${'edge' in here ? here.side : 'middle'}`} aria-hidden="true">
@@ -128,6 +129,7 @@ function Agents({ machine, open }: { machine: Machine; open: string }) {
             {focused && <> {w('panes.active')} <span class="split-focused">{`${tabTitle(focused)}${turbo ? ' ⚡' : ''}`}</span></>}
           </span>
           <LayoutMenu machine={machine.id} pane={active.id} />
+          <SideKey agent={front(open)} pane={active.id} />
         </div>
       )}
       {many ? <div class="panes-grid"><Level machine={machine} node={l.root} open={open} /></div> : <PaneBox machine={machine} pane={active} many={false} open={open} />}
@@ -145,7 +147,7 @@ function front(open: string): string {
 }
 
 export function Wide({ login, machine, view }: { login: string; machine: Machine; view: View }) {
-  const agent = view.name === 'agent' || view.name === 'inbox' ? view.agent : null;
+  const agent = view.name === 'agent' ? view.agent : null;
   const inFront = agent && front(agent);
   const beside = agent !== null || !['tree', 'history', 'settings'].includes(view.name);
   // On an Eval's page, the agent whose work it read.
@@ -178,8 +180,8 @@ export function Wide({ login, machine, view }: { login: string; machine: Machine
         <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           <NotKnown />
           {agent ? <Agents machine={machine} open={agent} /> : pageOf(view, machine, true) ?? <Woven />}
-          {/* One foot, for the agent in front. */}
-          {inFront && <Foot key={inFront} agent={inFront} wide />}
+          {/* One foot, for the agent in front. A subagent opened in its place takes no words. */}
+          {inFront && !reading(inFront, L.active(layout.value).id) && <Foot key={inFront} agent={inFront} wide />}
         </main>
       </div>
     </div>

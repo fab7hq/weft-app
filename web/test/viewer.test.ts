@@ -381,7 +381,7 @@ describe('chips', () => {
     ];
     const r = rows(items);
     expect(r[0]).toEqual({ kind: 'person', id: '0', text: 'read `notes.md`', at: 1 });
-    expect(r[1]).toEqual({ kind: 'steps', id: '1', steps: [{ tool: 'Write', arg: 'out/report.md', state: 'done' }] });
+    expect(r[1]).toEqual({ kind: 'steps', id: '1', steps: [{ tool: 'Write', arg: 'out/report.md', state: 'done' }], at: 1 });
   });
 
   it('keep a file’s first place and its newest size', () => {

@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { bindActs } from './acting';
 import { App } from './app';
 import { initTheme } from './theme';
+import { keepPage } from './views/Foot';
 import { load } from './words';
 import './tokens.css';
 import './fab7.css';
@@ -23,6 +24,7 @@ import './css/session.css';
 import './css/steps.css';
 
 bindActs();
+keepPage();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }

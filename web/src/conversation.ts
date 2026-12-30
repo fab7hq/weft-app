@@ -2,6 +2,7 @@
 // what Conversation draws: the person's
 // messages, the agent's replies, and the tool steps between two of them as
 // one group. Kept in memory while it is shown, and nowhere else.
+import type { Stepped } from './steps';
 import { type Ref, union } from './viewer/kinds';
 
 /** One item, as the machine sends it. */
@@ -18,13 +19,15 @@ export interface Item {
   parts?: number;
   /** The files a message named, or the file a step wrote. */
   refs?: Ref[];
+  /** What went with the person's words, sent with a step. */
+  sent?: Stepped;
 }
 
 export type Step = { tool: string; arg: string; state: 'done' | 'failed' | 'running' | 'untold' };
 
 /** What is drawn: a message, or the steps between two messages. */
 export type Row =
-  | { kind: 'person'; id: string; text: string; at: number | null }
+  | { kind: 'person'; id: string; text: string; at: number | null; sent?: Stepped }
   /** `refs`: the files the message names that are on the machine. */
   | { kind: 'agent'; id: string; text: string; at: number | null; refs?: Ref[] }
   | { kind: 'steps'; id: string; steps: Step[] };
@@ -90,7 +93,7 @@ export function rows(items: Item[]): Row[] {
   const out: Row[] = [];
   for (const i of items) {
     if (i.kind === 'person' || i.kind === 'agent') {
-      if (i.text && i.kind === 'person') out.push({ kind: 'person', id: i.id, text: i.text, at: i.at });
+      if (i.text && i.kind === 'person') out.push({ kind: 'person', id: i.id, text: i.text, at: i.at, ...(i.sent && { sent: i.sent }) });
       else if (i.text) out.push({ kind: 'agent', id: i.id, text: i.text, at: i.at, ...(i.refs?.length ? { refs: union([i.refs]) } : {}) });
       continue;
     }

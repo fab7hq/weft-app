@@ -44,7 +44,7 @@ export const tab = (agent: string, projectName: string, harness: string, turn: A
 const TITLES: Record<string, string> = { claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity', grok: 'Grok Build' };
 /** The agent apps a project can start. */
 export const starts = (name: string): Start[] =>
-  ['claude', 'codex', 'antigravity', 'grok'].map((harness) => ({ project: name, harness, title: TITLES[harness], review: harness === 'antigravity' ? null : '/review' }));
+  ['claude', 'codex', 'antigravity', 'grok'].map((harness) => ({ project: name, harness, title: TITLES[harness] }));
 
 const say = (id: string, kind: 'person' | 'agent', when: number, text: string): Item => ({ id, kind, at: when, text });
 export const ASK = say('0.0', 'person', at(11, 20), 'Refresh the token before it expires, not after');
@@ -75,6 +75,7 @@ export interface Sample {
   reads: Reads;
   conversations: Record<string, Item[]>;
   weaves: Record<string, Record<string, unknown>[]>;
+  away?: { before: number; ids: Record<string, number> };
 }
 
 export function sample(): Sample {

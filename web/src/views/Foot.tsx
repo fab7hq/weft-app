@@ -11,6 +11,7 @@ import { adding, mentionAt, put } from '../mention';
 import { go } from '../nav';
 import { type AgentSession, type Message as Mail, type Named, takes } from '../session';
 import { does, edit, say } from '../speak';
+import { stepClass } from '../steps';
 import { setDraft, talkOf } from '../talks';
 import { own } from '../textkeys';
 import { titleOf } from '../weave';
@@ -21,11 +22,13 @@ import { askEval, evalOpens } from './EvalAsk';
 import { Confirm } from './Confirm';
 import { Icon, Running, Sign } from './Icon';
 import { makingOfAgent } from './NewTeam';
+import { Ring, RingKey } from './Ring';
 import { FailedLine, useNow } from './Wait';
 
 /** What is open over a session's foot. */
-const open = signal<{ agent: string; menu: 'inbox' | 'model' | 'effort' } | null>(null);
-const toggle = (agent: string, menu: 'inbox' | 'model' | 'effort') => (open.value = open.value?.agent === agent && open.value.menu === menu ? null : { agent, menu });
+type Menu = 'inbox' | 'model' | 'effort' | 'steps';
+const open = signal<{ agent: string; menu: Menu } | null>(null);
+const toggle = (agent: string, menu: Menu) => (open.value = open.value?.agent === agent && open.value.menu === menu ? null : { agent, menu });
 
 /** A list over the foot, open. A press in the confirmation over it is not elsewhere. */
 const useShut = (on: boolean, inside: string) => useLayer(on, 'menu', () => (open.value = null), `${inside}, .sure-backdrop`);
@@ -151,7 +154,7 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
   const a = m.agents.value.find((x) => x.agent === agent);
   const s = m.sessions.value[agent]?.session ?? null;
   const connected = m.link.value === 'connected';
-  const draft = talkOf(agent).draft;
+  const { draft, step } = talkOf(agent);
   const field = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const harness = s?.harness ?? a?.harness ?? '';
@@ -160,10 +163,10 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
   const menu = open.value?.agent === agent ? open.value.menu : null;
   const send = (e: Event) => {
     e.preventDefault();
-    const text = talkOf(agent).draft;
+    const { draft: text, step } = talkOf(agent);
     if (!text.trim() || !connected) return;
-    setDraft(agent, '');
-    void say(agent, text);
+    setDraft(agent, '', null);
+    void say(agent, text, step);
   };
   // The files the `@` word at the caret names, as the machine finds them;
   // `moved`, the one the keys went to since the last letter, the first until then.
@@ -232,7 +235,7 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
     const seen = new ResizeObserver(fit);
     seen.observe(f);
     return () => seen.disconnect();
-  }, [draft, wide, s?.model, s?.effort]);
+  }, [draft, wide, s?.model, s?.effort, step]);
   const name = to ?? (wide ? `${a?.project.split('/').pop() ?? ''} · ${harness}` : harness);
   const picks = s && (
     <span class="msg-set">
@@ -242,13 +245,17 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
   );
   return (
     <div class={wide ? 'message-foot message-foot--wide' : 'message-foot'}>
-      <form class="composer" ref={form} onSubmit={send}>
+      <form class={step ? `composer composer--step ${stepClass(step)}` : 'composer'} ref={form} onSubmit={send}>
+        {menu === 'steps' && <Ring picked={step} pick={(to) => setDraft(agent, draft, to)} shut={() => (open.value = null)} />}
         {s && menu === 'model' && <Pick agent={agent} menu="model" head={fill('composer.models', { harness })} list={s.models} now={s.model} />}
         {s && menu === 'effort' && <Pick agent={agent} menu="effort" head={fill('composer.efforts', { model: called(s.models, s.model) })} list={s.efforts} now={s.effort} />}
         {files && <Files found={files.found} chosen={chosen} pick={choose} />}
-        <Sign icon="add" label={w('composer.add')} class="msg-add" disabled={!connected} onMouseDown={(e) => e.preventDefault()} onClick={() => field.current && write(adding(field.current.value, field.current.selectionStart))} />
+        <span class="msg-left">
+          <RingKey picked={step} open={menu === 'steps'} press={() => toggle(agent, 'steps')} />
+          <Sign icon="add" label={w('composer.add')} class="msg-add" disabled={!connected} onMouseDown={(e) => e.preventDefault()} onClick={() => field.current && write(adding(field.current.value, field.current.selectionStart))} />
+        </span>
         <textarea ref={field} rows={1} class="message-input" aria-label={fill('composer.placeholder', { to: name })} placeholder={fill('composer.placeholder', { to: name })} value={draft}
-          onInput={(e) => (setDraft(agent, (e.target as HTMLTextAreaElement).value), look())} onKeyDown={onKey} onBlur={shut} />
+          onInput={(e) => (menu === 'steps' && (open.value = null), setDraft(agent, (e.target as HTMLTextAreaElement).value), look())} onKeyDown={onKey} onBlur={shut} />
         {picks}
         {stops ? <Running label={w('session.stop_turn')} stop={() => void does(agent, { verb: 'cancel' })} />
           : <button class="send-key" type="submit" aria-label={w('composer.send')} title={w('composer.send')} disabled={!connected} onMouseDown={(e) => e.preventDefault()}><Icon name="play" /></button>}

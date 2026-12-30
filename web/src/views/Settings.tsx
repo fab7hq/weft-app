@@ -1,5 +1,5 @@
 // Settings, grouped by what the person wants to do: the open
-// machine's General, Eval and Agent apps, then the account and its
+// machine's General, Steps, Eval and Agent apps, then the account and its
 // detail. A desktop lists the sections beside the one shown; a phone lists
 // them, each opening its page. While projects' own settings stop, what that
 // changes stands under Eval's until the person proceeds. And the desktop's ☰
@@ -21,6 +21,8 @@ import { forget } from '../talks';
 import { KeepSessions, MachineName, RoleRow, Row, useSettings } from './MachineSettings';
 import { AppsSection, useSupported } from './Apps';
 import { EvalNever, Head } from './Never';
+import { StepsSection } from './Steps';
+import { Switch } from './Switch';
 import { Unsaved } from './Unsaved';
 import { Coming, NotSaved } from './Wait';
 import { NotKnown } from './Note';
@@ -45,18 +47,6 @@ function usePush(): [on: boolean, said: string | null, toggle: () => Promise<voi
     else setOn(true);
   };
   return [on, said, toggle];
-}
-
-/** The switch the cards draw, kept a checkbox for whoever reads the page. */
-function Switch({ id, on, toggle }: { id: string; on: boolean; toggle: () => void }) {
-  return (
-    <span class="switch">
-      <input id={id} type="checkbox" checked={on} onChange={toggle} class="switch-input" />
-      <span class="switch-track" aria-hidden="true">
-        <span class="switch-knob" />
-      </span>
-    </span>
-  );
 }
 
 /** Why notifications did not turn on. */
@@ -158,6 +148,7 @@ export function MenuButton({ login }: { login: string }) {
 /** The sections of the open machine, in their order, and their names. */
 const SECTIONS: [Section, string][] = [
   ['general', 'settings.general'],
+  ['steps', 'settings.steps'],
   ['eval', 'settings.eval'],
   ['apps', 'settings.apps'],
 ];
@@ -419,7 +410,7 @@ function Shown({ section, login, machine }: { section: Section; login: string; m
       {section === 'general' && <AppearanceRow />}
       {off && <p class="set-save set-save--no set-offline" role="alert"><span aria-hidden="true">■</span><span>{fill('settings.offline', { machine: machineName(s, machine.name) })}</span></p>}
       <fieldset class="set-fields" disabled={off}>
-        {section === 'apps' ? <AppsSection /> : !s ? !off && <Coming /> : section === 'general' ? <General machine={machine} /> : <EvalSection />}
+        {section === 'apps' ? <AppsSection /> : !s ? !off && <Coming /> : section === 'general' ? <General machine={machine} /> : section === 'steps' ? <StepsSection /> : <EvalSection />}
       </fieldset>
     </>
   );
@@ -463,6 +454,7 @@ function Summaries({ open }: { open: (s: Section) => void }) {
   return (
     <>
       <ListRow word={w('settings.general')} onClick={() => open('general')} />
+      <ListRow word={w('settings.steps')} onClick={() => open('steps')} />
       <ListRow word={w('settings.eval')} said={s ? w(`desktop.settings.${hard}`) : ''} onClick={() => open('eval')} />
       <ListRow word={w('settings.apps')} said={apps.said} warn={apps.n > 0} onClick={() => open('apps')} />
     </>

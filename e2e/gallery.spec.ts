@@ -2,7 +2,7 @@
 // to be looked at beside it; `SHEET=light npm run gallery` on the light sheet. Not a check: nothing here says how one looks.
 import { mkdirSync } from 'node:fs';
 import { type At, agent, base, button, claudeIs, codex, codexIs, evalPage, expect, field, inbox, item, needs, open, permission, row, team, test, works } from './app';
-import { project, sessionOf, step } from './fake-machine';
+import { project, sessionOf, step, steps } from './fake-machine';
 import { FAILED_VIEW, FOUND, REMOVED_VIEW, headOf } from './evals';
 import { person, signIn } from './seed';
 import { swipeLeft } from './touch';
@@ -73,6 +73,30 @@ const SCREENS: Record<string, Screen> = {
     s.tree[0].agents.rows[0].at = at(11, 31);
     s.tree[0].agents.rows[2].at = at(11, 28);
   }), run: open },
+  steps: { run: async (at) => {
+    await agent(at);
+    await button(at, 'Steps').click();
+  } },
+  'steps-picked': { run: async (at) => {
+    await agent(at);
+    await button(at, 'Steps').click();
+    await at.page.getByRole('menuitemradio', { name: 'Plan' }).click();
+    await field(at).fill('Make a plan for the refresh after a wake');
+  } },
+  'steps-sent': { sample: base((s) => {
+    const plan = steps()[1];
+    s.conversations[CLAUDE].push({ id: '90.0', kind: 'person', at: at(11, 31), text: 'Make a plan for the refresh after a wake', sent: { step: 'plan', command: '/plan', rules: plan.rules.map((r) => r.text) } });
+  }), run: async (at) => {
+    await agent(at);
+    await at.page.locator('.step-sent > button').click();
+  } },
+  'settings-steps': { run: async (at) => {
+    const plan = (at.machine.settings.steps as ReturnType<typeof steps>)[1];
+    plan.rules[2].on = false;
+    plan.changed = true;
+    await settings(at, /^Steps/);
+    await at.page.getByRole('combobox', { name: 'Agent apps' }).selectOption('grok');
+  } },
   working: { sample: claudeIs(works, {}, (s) => {
     s.conversations[CLAUDE] = [ASK, FIRST, MORE, { id: '3.0', kind: 'agent', at: at(11, 22), text: 'Adding the second try now.' }, ...step('4.0', 'Read', 'src/login.rs', at(11, 22), false), ...step('5.0', 'Update', 'src/login.rs', at(11, 22), null)];
   }), run: agent },
@@ -111,9 +135,11 @@ const SCREENS: Record<string, Screen> = {
     await codex(at);
   } },
   notifications: { sample: () => {
-    const s = withTeams(claudeIs({ asks: [permission], eval: { is: 'works' } }, { ...needs('asks permission'), asks_for: 'asks to run cargo publish --dry-run' })(), [waitingView()]);
-    s.sessions[CODEX] = told(CODEX, 'codex', { signed_out: true }, { ...needs('asks to sign in'), asks_for: 'signed out' });
-    s.sessions[`${WEFT}-25`] = told(`${WEFT}-25`, 'claude', { asks: [permission] }, { ...needs('asks permission'), asks_for: 'asks to open store.example.com' });
+    const s = withTeams(claudeIs({ asks: [permission], eval: { is: 'works' } }, { ...needs('asks permission'), question: 'Run cargo publish --dry-run?' })(), [waitingView()]);
+    s.sessions[CODEX] = told(CODEX, 'codex', { signed_out: true }, { ...needs('asks to sign in'), question: 'Sign in to Codex again?' });
+    s.sessions[`${WEFT}-25`] = told(`${WEFT}-25`, 'claude', { asks: [permission] }, { ...needs('asks permission'), question: 'Open store.example.com?' });
+    s.away = { before: at(9, 30), ids: {} };
+    s.tree[0].ended_evals = [{ eval: 'evl_1', unit: 'session:s', state: 'done', title: '2 to look at', at: at(11, 26), harness: 'antigravity', session: 'readme fix' }];
     return s;
   }, run: async (at) => {
     if (at.wide) await agent(at);

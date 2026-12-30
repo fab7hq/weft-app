@@ -11,6 +11,9 @@ const ICON = {
   set: <><path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6" /><circle cx="10" cy="5" r="1.5" /><circle cx="6" cy="11" r="1.5" /></>,
   stop: <rect x="4" y="4" width="8" height="8" rx="1" fill="currentColor" />,
   add: <path d="M8 3v10M3 8h10" />,
+  agent: <path d="M2.5 3.5h11v7.5H7l-3 2.5V11H2.5z" />,
+  team: <><circle cx="8" cy="3.8" r="1.8" /><circle cx="3.6" cy="12" r="1.8" /><circle cx="12.4" cy="12" r="1.8" /><path d="M7.1 5.4l-2.6 5M8.9 5.4l2.6 5" /></>,
+  eval: <><circle cx="7" cy="7" r="4.5" /><path d="M10.3 10.3l3.2 3.2" /></>,
   inbox: <path d="M2.5 9l2-5.5h7l2 5.5v3.5h-11zM2.5 9h3.2c.3 1 1.2 1.6 2.3 1.6S10 10 10.3 9h3.2" />,
 };
 export type IconName = keyof typeof ICON;

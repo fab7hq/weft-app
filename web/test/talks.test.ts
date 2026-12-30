@@ -98,3 +98,15 @@ it('forgets every draft when the person leaves', () => {
   expect([talkOf('b').draft, kept.size]).toEqual(['', 0]);
   vi.unstubAllGlobals();
 });
+
+describe('a step picked for the message', () => {
+  it('stays with its words until they go, and comes back with them', () => {
+    setDraft('a', 'Move the parser', 'plan');
+    setDraft('a', 'Move the parser out');
+    expect(talkOf('a')).toMatchObject({ draft: 'Move the parser out', step: 'plan' });
+    setDraft('a', '', null);
+    expect(talkOf('a')).toMatchObject({ draft: '', step: null });
+    back('a', 'Move the parser out', 'plan');
+    expect(talkOf('a')).toMatchObject({ draft: 'Move the parser out', step: 'plan' });
+  });
+});

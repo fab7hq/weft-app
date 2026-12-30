@@ -85,6 +85,25 @@ export interface Project {
   reopened?: number | null;
   /** AGENTS: every running session, then the last 3 ended; `earlier` counts the rest. */
   agents: { running: number; ended: number; rows: Session[]; earlier: number };
+  /** Each unit's newest Eval, once it ended with nothing decided on it. */
+  ended_evals?: EndedEval[];
+}
+
+/** An Eval that ended, as the bell tells of it: the unit it read (`session:<id>`, `item:<id>`), and whose session. */
+export interface EndedEval {
+  eval: string;
+  unit: string;
+  state: 'done' | 'failed';
+  title: string;
+  at: number;
+  harness: string | null;
+  session: string | null;
+}
+
+/** Which of the bell's notifications were put away, on any device: each by its id, and every one up to `before`. */
+export interface Away {
+  before: number;
+  ids: Record<string, number>;
 }
 
 /** A harness a project can start. */
@@ -92,8 +111,6 @@ export interface Start {
   project: string;
   harness: string;
   title: string;
-  /** What a person types for the app's own review, when it has one. */
-  review?: string | null;
 }
 
 export interface Pending {
@@ -124,6 +141,8 @@ export const agents = signal<Agent[]>([]);
 /** The judges the machine started for its Evals, which are no agents. */
 export const judges = signal<Agent[]>([]);
 export const tree = signal<Project[]>([]);
+/** Null on a machine that keeps none: its bell tells only what asks. */
+export const away = signal<Away | null>(null);
 export const harnesses = signal<Start[]>([]);
 export const pendings = signal<Pending[]>([]);
 export const vapid = signal<string | null>(null);
@@ -326,6 +345,7 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       ({ agents: agents.value, judges: judges.value } = apart((msg.agents as Agent[]) ?? []));
       tree.value = (msg.tree as Project[]) ?? [];
       sessions.value = Object.fromEntries(((msg.sessions as ({ agent: string } & Told)[]) ?? []).map((t) => [t.agent, t]));
+      away.value = (msg.notices as Away | null) ?? null;
       harnesses.value = (msg.harnesses as Start[]) ?? [];
       pendings.value = (msg.pendings as Pending[]) ?? [];
       // Each open project's are said again after it.
@@ -384,6 +404,9 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       break;
     case 'session':
       heardSession(String(msg.agent), msg as unknown as Told);
+      break;
+    case 'notices':
+      away.value = msg.away as Away;
       break;
     case 'tree':
       tree.value = msg.tree as Project[];
@@ -536,6 +559,13 @@ export function request(message: Record<string, unknown>): Asked | null {
   }
   noted(type, asked);
   return asked;
+}
+
+/** Notifications opened or cleared here: gone on every device, and here at once. */
+export function putAway(notices: { id: string; at: number }[]): void {
+  if (!away.value || notices.length === 0) return;
+  const now = notices.map((n): [string, number] => [n.id, n.at]);
+  if (send({ type: 'act', act: 'put_away', notices: now })) away.value = { ...away.value, ids: { ...away.value.ids, ...Object.fromEntries(now) } };
 }
 
 /** The machine's settings, asked of it. */

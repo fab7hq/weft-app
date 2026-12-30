@@ -2,6 +2,7 @@
 // Settings' switches shows. Nothing here is kept: the machine is asked again.
 
 import type { Named } from './session';
+import type { StepSet } from './steps';
 
 /** What an agent app said it can run on: the model and effort it starts on, and every model with its efforts. */
 export interface Offers {
@@ -18,6 +19,8 @@ export interface Settings {
    * as they stop. */
   retired?: unknown[];
   what_stops?: { name: string; said: string }[];
+  /** The ring's four steps, in its order. */
+  steps?: StepSet[];
   /** By the harness's name. */
   models?: Record<string, Offers>;
 }

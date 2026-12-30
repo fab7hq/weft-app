@@ -2,7 +2,7 @@
 // the one opened last, and the keyboard goes back to what opened it.
 import { useLayoutEffect, useRef } from 'preact/hooks';
 
-export interface Layer { kind: 'menu' | 'dialog'; shut: () => void }
+export interface Layer { kind: 'menu' | 'dialog'; shut: (by?: 'escape') => void }
 
 const layers: Layer[] = [];
 
@@ -24,7 +24,7 @@ export function shutAll(): void {
 /** Close what was opened last; whether there was one. */
 export function escape(): boolean {
   const top = layers.at(-1);
-  top?.shut();
+  top?.shut('escape');
   return top !== undefined;
 }
 
@@ -36,14 +36,14 @@ if (typeof document !== 'undefined') {
 }
 
 /** Open while `on`. A press outside `inside` closes it too; a menu also goes with the window's keys and with the page. */
-export function useLayer(on: boolean, kind: Layer['kind'], shut: () => void, inside?: string): void {
+export function useLayer(on: boolean, kind: Layer['kind'], shut: Layer['shut'], inside?: string): void {
   const last = useRef(shut);
   last.current = shut;
   useLayoutEffect(() => {
     if (!on) return;
     const from = document.activeElement;
     const close = () => last.current();
-    const gone = opened({ kind, shut: close });
+    const gone = opened({ kind, shut: (by) => last.current(by) });
     const press = (e: Event) => inside && !(e.target as Element).closest?.(inside) && close();
     addEventListener('pointerdown', press);
     if (kind === 'menu') {

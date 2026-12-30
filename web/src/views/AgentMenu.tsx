@@ -1,6 +1,6 @@
-// What a person rarely needs for an agent: a new session of its app, the
-// app's own review, and ending it. On a desktop it is its tab's right-click
-// menu, with closing tabs; on a phone, the header's ⋯.
+// What a person rarely needs for an agent: a new session of its app, and
+// ending it. On a desktop it is its tab's right-click menu, with closing
+// tabs; on a phone, the header's ⋯.
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
@@ -10,7 +10,6 @@ import * as m from '../machine';
 import { still, swap } from '../nav';
 import { stillOf } from '../session';
 import { does } from '../speak';
-import { setDraft, talkOf } from '../talks';
 import { during } from '../waits';
 import { fill, w } from '../words';
 
@@ -27,13 +26,6 @@ async function another(machine: string, a: m.Agent): Promise<void> {
   if (answer?.type === 'ok' && answer.agent && here()) swap({ name: 'agent', machine, agent: String(answer.agent) });
 }
 
-/** The app's own review, put in the message field for the person to finish and send. */
-function review(agent: string, typed: string): void {
-  const held = talkOf(agent).draft;
-  setDraft(agent, `${typed} ${held}`);
-  document.querySelector<HTMLTextAreaElement>('.message-input')?.focus();
-}
-
 export const Item = ({ act, children }: { act: () => void; children: ComponentChildren }) => <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={act}>{children}</button>;
 
 /** An agent's own items, `amid` between them; a judge, or an agent with no session of its own, has none. */
@@ -47,7 +39,6 @@ export function AgentItems({ machine, agent, shut, amid }: { machine: string; ag
   return (
     <>
       {app && <Item act={pick(() => void another(machine, a))}>{fill('tab.new_session', { harness: a.harness })}</Item>}
-      {app?.review && s.runs === 'headless' && <Item act={pick(() => review(agent, app.review!))}>{fill('tab.review', { harness: app.title })}</Item>}
       {amid && <><hr />{amid}</>}
       {runs && <><hr /><Item act={pick(() => (ending.value = agent))}>{fill('tab.end', { harness: a.harness })}</Item></>}
     </>

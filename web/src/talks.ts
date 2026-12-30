@@ -4,6 +4,7 @@
 // in this browser, so a page opened again has it.
 import { signal } from '@preact/signals';
 import { type AgentSession, type Answering, type Message, answeringOf, choose, landed, write as written } from './session';
+import { type Step, stepOf } from './steps';
 
 export interface Talk {
   answering: Answering | null;
@@ -12,12 +13,16 @@ export interface Talk {
   /** What its agent took, until its conversation has it. */
   landed: Message[];
   draft: string;
+  /** The step picked for it. */
+  step: Step | null;
 }
 
 const KEPT = 'weft.drafts';
-const NONE: Talk = { answering: null, answered: [], landed: [], draft: '' };
+const NONE: Talk = { answering: null, answered: [], landed: [], draft: '', step: null };
 
-function keptDrafts(): Record<string, string> {
+type Draft = Pick<Talk, 'draft' | 'step'>;
+/** As kept: the words alone, or with their step. */
+function keptDrafts(): Record<string, string | Draft> {
   try {
     return JSON.parse(localStorage.getItem(KEPT) ?? '{}');
   } catch {
@@ -25,7 +30,8 @@ function keptDrafts(): Record<string, string> {
   }
 }
 
-const start = () => Object.fromEntries(Object.entries(keptDrafts()).map(([agent, draft]) => [agent, { ...NONE, draft }]));
+const read = (kept: string | Draft): Draft => (typeof kept === 'string' ? { draft: kept, step: null } : { draft: String(kept?.draft ?? ''), step: stepOf(kept?.step) });
+const start = () => Object.fromEntries(Object.entries(keptDrafts()).map(([agent, kept]) => [agent, { ...NONE, ...read(kept) }]));
 const talks = signal<Record<string, Talk>>(start());
 
 export const talkOf = (agent: string): Talk => talks.value[agent] ?? NONE;
@@ -64,18 +70,20 @@ export const write = (agent: string, part: number, text: string, many: boolean) 
 /** Put away: its agent still waits. */
 export const close = (agent: string) => change(agent, (a) => ({ ...a, closed: true }));
 
-/** Back with the person: the request put away, or the words of a message that did not go, before what the field holds. */
-export function back(agent: string, words?: string): void {
+/** Back with the person: the request put away, or the words of a message that did not go, before what the field holds, with its step. */
+export function back(agent: string, words?: string, step: Step | null = null): void {
   if (words === undefined) return change(agent, (a) => ({ ...a, closed: false }));
   const held = talkOf(agent).draft;
-  setDraft(agent, held ? `${words}\n${held}` : words);
+  setDraft(agent, held ? `${words}\n${held}` : words, step ?? undefined);
 }
 
-export function setDraft(agent: string, draft: string): void {
-  set(agent, { draft });
+/** What the field holds; its step stays when none is told. */
+export function setDraft(agent: string, draft: string, step: Step | null = talkOf(agent).step): void {
+  set(agent, { draft, step });
   try {
     const { [agent]: _, ...others } = keptDrafts();
-    localStorage.setItem(KEPT, JSON.stringify(draft ? { ...others, [agent]: draft } : others));
+    const kept = step ? { draft, step } : draft;
+    localStorage.setItem(KEPT, JSON.stringify(kept ? { ...others, [agent]: kept } : others));
   } catch {
     // A private window keeps it for this page only.
   }

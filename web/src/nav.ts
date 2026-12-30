@@ -51,7 +51,7 @@ export type View =
 export type FileOf = { agent: string } | { project: string; session?: string };
 
 /** Settings' sections, by what the person wants to do. */
-export type Section = 'general' | 'eval' | 'apps' | 'you' | 'detail';
+export type Section = 'general' | 'steps' | 'eval' | 'apps' | 'you' | 'detail';
 
 export const stack = signal<View[]>([]);
 

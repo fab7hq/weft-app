@@ -153,6 +153,8 @@ export interface Work {
   given: Given[];
   /** What its team said of it at its end: its result, or why it has none. */
   said: Said | null;
+  /** When it said so, in milliseconds. */
+  readyAt: number | null;
   /** The Eval of the result it has now, and of each it had before, newest first. */
   now: ItemEval | null;
   before: (ItemEval & { when: string })[];
@@ -535,7 +537,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
     asks.push({
       id: s(st.id), kind: 'staged', at: num(st.at) ?? 0, when: time(st.at),
       title: fill('team.staged_title', { step }), about: st.why === 'not_started' ? fill('team.staged_not_started', { agent: s(st.agent) }) : lost ? fill('team.staged_without', { agents: lost }) : w('team.staged_about'), lost: lost !== '' || st.why === 'not_started', step,
-      item, pane: null, text, act: 'send', dismiss: false, read: st.read === true, type: 'staged', who: null, agent: null, bell: w('team.staged_title_short'), under: null, owner: { agent: s(st.agent) },
+      item, pane: null, text, act: 'send', dismiss: false, read: st.read === true, type: 'staged', who: null, agent: null, bell: w('notice.team_step'), under: null, owner: { agent: s(st.agent) },
     });
   }
   for (const c of cards) {
@@ -739,7 +741,7 @@ export function teamOf(view: View, title: (item: string) => string | null, now: 
       files: typeof i.files === 'number' ? i.files : null,
       given: list(x.assigned).map((g) => givenOf(g, x.state === 'stopped', i.stopped_at, now, offset)),
       said: over && s(i.said) ? { by: leadName ?? s(agents[0]?.name), when: time(i.ready_at), text: s(i.said) } : null,
-      now: evals?.now ?? null, before: list(evals?.before).map((e) => ({ ...e, when: time(e.at) })),
+      readyAt: num(i.ready_at), now: evals?.now ?? null, before: list(evals?.before).map((e) => ({ ...e, when: time(e.at) })),
     };
   });
 

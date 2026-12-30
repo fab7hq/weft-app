@@ -155,7 +155,7 @@ button.evline-said { cursor: pointer; }
 .composer:focus-within, .composer:focus-within { border-color: var(--fab7-accent); }
 .composer > .message-input { width: 100%; padding: 0 6px; border: 0; background: none; font: 400 14px/20px var(--font-sans); max-height: 120px; }
 .composer--tall > .message-input { grid-row: 1; grid-column: 1 / -1; box-sizing: content-box; width: auto; padding: 7px 9px 8px; }
-.composer--tall > .msg-add { grid-row: 2; grid-column: 1; }
+.composer--tall > .msg-left { grid-row: 2; grid-column: 1; }
 .composer--tall > .msg-set { grid-row: 2; grid-column: 3; }
 .composer--tall > .send-key { grid-row: 2; grid-column: 4; }
 .composer > .send-key { width: 42px; height: 34px; }

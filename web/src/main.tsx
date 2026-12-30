@@ -20,6 +20,7 @@ import './css/viewer.css';
 import './css/team.css';
 import './css/notices.css';
 import './css/session.css';
+import './css/steps.css';
 
 bindActs();
 if ('serviceWorker' in navigator) {

@@ -9,6 +9,7 @@ import { Markdown } from './Markdown';
 import { Held, type Item, type Laid, type Place, type Row, type Step, amid, gone, placeOf, rows, scrollFor, spans } from '../conversation';
 import { type AgentSession, lasted, nowOf } from '../session';
 import { comingOf, talkOf } from '../talks';
+import { type Stepped, stepClass, stepName, whole } from '../steps';
 import { fill, w } from '../words';
 import { readOf } from '../waits';
 import { type FileOf, go } from '../nav';
@@ -86,15 +87,30 @@ function Steps({ id, steps, wide }: { id: string; steps: Step[]; wide: boolean }
   );
 }
 
-/** A message of the person's; `beside`, its time, or that it is on its way. */
-function Yours({ id, text, beside }: { id?: string; text: string; beside: string | null }) {
+/** What went with a step's message: how many rules, and opened, all that was sent. */
+function Sent({ text, sent }: { text: string; sent: Stepped }) {
+  const [open, setOpen] = useState(false);
+  const n = sent.rules.length;
+  const said = n === 0 ? w('steps.no_rules') : n === 1 ? w('steps.one_rule') : fill('steps.rules', { n: String(n) });
   return (
-    <div class="convo-you" data-row={id}>
+    <div class="step-sent">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{`${open ? '▾' : '▸'} ${said}`}</button>
+      {open && <pre>{whole(text, sent)}</pre>}
+    </div>
+  );
+}
+
+/** A message of the person's; `beside`, its time, or that it is on its way. */
+function Yours({ id, text, beside, sent }: { id?: string; text: string; beside: string | null; sent?: Stepped }) {
+  return (
+    <div class={sent ? `convo-you convo-you--step ${stepClass(sent.step)}` : 'convo-you'} data-row={id}>
       <div class="convo-who">
         <span class="convo-you-name">{w('word.you')}</span>
+        {sent && <span class="step-name">{stepName(sent.step)}</span>}
         {beside && <span class="convo-time">{beside}</span>}
       </div>
       <div class="convo-text"><Said text={text} /></div>
+      {sent && <Sent text={text} sent={sent} />}
     </div>
   );
 }
@@ -336,7 +352,7 @@ export function Conversation({ agent, wide, past, name }: { agent: string; wide:
   // below, so that a request being answered keeps the keyboard as the conversation is read.
   const tail = s && (
     <>
-      {comingOf(talk.landed, s.sending, items, before.current !== null).map(({ message: x, sending }) => <Yours key={x.id} text={x.text} beside={sending ? w('session.sending') : clockHere(x.at)} />)}
+      {comingOf(talk.landed, s.sending, items, before.current !== null).map(({ message: x, sending }) => <Yours key={x.id} text={x.text} sent={x.sent} beside={sending ? w('session.sending') : clockHere(x.at)} />)}
       <Now s={s} />
       <Stopped s={s} />
       <Request agent={agent} />
@@ -377,7 +393,7 @@ export function Conversation({ agent, wide, past, name }: { agent: string; wide:
           {amid(drawn, kept).map((row) =>
             'kept' in row ? <KeptRow key={`${row.kept} ${row.at}`} k={row} agent={agent} />
             : row.kind === 'steps' ? <Steps key={row.id} id={row.id} steps={row.steps} wide={wide} />
-            : row.kind === 'person' ? <Yours key={row.id} id={row.id} text={row.text} beside={row.at === null ? null : clockHere(row.at)} />
+            : row.kind === 'person' ? <Yours key={row.id} id={row.id} text={row.text} sent={row.sent} beside={row.at === null ? null : clockHere(row.at)} />
             : <Theirs key={row.id} row={row} of={past ? { project: past, session: agent } : { agent }} harness={name ?? harness} works={works && row.id === lastAgent} />,
           )}
           {tail}

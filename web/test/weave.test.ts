@@ -338,7 +338,7 @@ describe('a team', () => {
     const view = delivery();
     view.cards.push({ id: 'delivery/c-3', kind: 'lead_gone', at: at(30, 11, 22) }, { id: 'delivery/c-7', kind: 'watch_failed', watch: 'tools/board', why: 'no', at: at(30, 10) });
     expect(teamAt(view).asks.map((n) => [n.type, n.who, n.bell, n.at])).toEqual([
-      ['staged', 'promoter', 'Next step waits for your yes', at(30, 11, 40)],
+      ['staged', 'promoter', 'Send the next step?', at(30, 11, 40)],
       ['lead_gone', 'lead', 'Stopped and could not restart', at(30, 11, 22)],
       ['watch_failed', null, 'Watching tools/board failed', at(30, 10)],
       ['exited', 'builder', 'Stopped twice', at(29, 18, 2)],

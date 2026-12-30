@@ -1,0 +1,55 @@
+/* The steps: the ring over the message field, a message sent with one, and
+   Settings' Steps. Each step has its own colour everywhere. */
+.step-1 { --step: var(--step-1); }
+.step-2 { --step: var(--step-2); }
+.step-3 { --step: var(--step-3); }
+.step-4 { --step: var(--step-4); }
+.msg-left { display: inline-flex; align-items: center; flex: none; }
+.composer.composer--step, .composer.composer--step:focus-within { border-color: var(--step); }
+.ring-key { color: var(--fab7-muted); }
+.ring-key--on path { opacity: .4; }
+.ring-key--on path.on { stroke: var(--step); opacity: 1; }
+.ring-said { padding: 0 6px 0 2px; font: 500 13px/18px var(--font-sans); color: var(--step); white-space: nowrap; }
+.ring { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 20; width: 164px; height: 164px; }
+.ring > svg { display: block; width: 100%; height: 100%; }
+.ring-disc { fill: var(--fab7-surface); stroke: var(--fab7-line-hover); }
+.ring-step { cursor: pointer; outline: none; }
+.ring-part { fill: color-mix(in srgb, var(--step) 13%, var(--fab7-surface)); }
+.ring-step:hover .ring-part { fill: color-mix(in srgb, var(--step) 34%, var(--fab7-surface)); }
+.ring-step:focus-visible .ring-part { stroke: var(--fab7-accent); stroke-width: 2; }
+.ring-sign { fill: none; stroke: var(--step); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.ring-step[aria-checked="true"] .ring-part { fill: var(--step); }
+.ring-step[aria-checked="true"] .ring-sign { stroke: var(--fab7-void); }
+.ring-name { font: 500 12.5px var(--font-sans); fill: var(--fab7-text); }
+
+.convo-you.convo-you--step { box-shadow: inset 3px 0 0 var(--step); }
+.convo-you--step .convo-who { justify-content: flex-start; }
+.convo-you--step .convo-time { margin-left: auto; }
+.step-name { font-weight: 600; color: var(--step); }
+.step-sent { margin-top: 4px; }
+.step-sent > button { padding: 0; border: 0; background: none; color: var(--fab7-muted); font: 400 12px/18px var(--font-sans); cursor: pointer; }
+.step-sent > pre, .set-gets { margin: 6px 0 0; padding: 10px 12px; border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); background: var(--fab7-canvas); color: var(--fab7-text); font: 400 12px/19px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.set-tabs { display: flex; margin: 14px 16px 4px; }
+.set-tabs > button { flex: 1 1 auto; height: 44px; margin-left: -1px; padding: 0 4px; border: 1px solid var(--fab7-line); background: none; color: var(--fab7-text); font: 400 13px var(--font-sans); cursor: pointer; }
+.set-tabs > button:first-child { margin-left: 0; }
+.set-tabs > button[aria-selected="true"] { position: relative; border-color: var(--step); background: var(--fab7-selected); color: var(--step); font-weight: 600; }
+.set-rule > .set-label { overflow-wrap: anywhere; line-height: 19px; }
+.set-label--off { color: var(--fab7-faint); }
+.settings-input.set-rule-field { flex: 1; max-width: none; font-size: 16px; }
+.set-command { flex: 1 1 0; min-width: 0; box-sizing: border-box; height: 34px; padding: 0 10px; border: 1px solid var(--fab7-line-hover); border-radius: var(--weft-radius-control); background: var(--fab7-surface); color: var(--fab7-text); font: 400 16px var(--font-mono); }
+.set-only { margin: 0; padding: 8px 16px; font-size: 13px; color: var(--fab7-amber-text); }
+.set-gets { margin: 6px 16px 0; }
+.set-gets > b { font-weight: 400; color: var(--step); }
+.set-gets > i { padding: 1px 6px; border: 1px dashed var(--fab7-line-hover); border-radius: var(--weft-radius-control); font-style: normal; color: var(--fab7-muted); }
+.set-reset { padding: 12px 16px; }
+.set-fields:disabled .set-command { opacity: .45; }
+@media (min-width: 768px) {
+  .set-tabs { margin: 14px 0 4px; }
+  .set-tabs > button { flex: none; height: auto; padding: 7px 14px; }
+  .settings-input.set-rule-field { font-size: 14px; }
+  .set-command { font-size: 13px; }
+  .set-only { padding: 8px 0; }
+  .set-gets { margin: 6px 0 0; }
+  .set-reset { padding: 12px 0; }
+}

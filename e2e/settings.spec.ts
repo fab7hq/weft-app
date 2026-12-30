@@ -39,7 +39,7 @@ test('a phone\'s Settings lists the machine\'s sections, each with what it holds
   await expect(page.getByRole('combobox', { name: 'Machines' })).toHaveValue(/.+/);
   await expect(page.locator('.set-list .fab7-group')).toHaveText(['You']);
   const rows = page.locator('.set-list-row');
-  await expect(rows).toHaveText([/^General/, /^EvalBalanced›$/, /^Agent apps■ 2 asking/, /^Accountocto/]);
+  await expect(rows).toHaveText([/^General/, /^Steps/, /^EvalBalanced›$/, /^Agent apps■ 2 asking/, /^Accountocto/]);
   // An agent starts from a project's +, not from here.
   await expect(page.getByRole('button', { name: 'Start an agent', exact: true })).toHaveCount(0);
   // A row opens its page, and Back comes back.
@@ -93,7 +93,7 @@ test('☰ at the top right opens the menu under it: the machines, Settings… an
   await menu.getByRole('button', { name: 'Settings…' }).click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   const list = page.getByRole('navigation', { name: 'Settings' });
-  await expect(list.getByRole('button')).toHaveText(['General', 'Eval', 'Agent apps■ 2', 'Account']);
+  await expect(list.getByRole('button')).toHaveText(['General', 'Steps', 'Eval', 'Agent apps■ 2', 'Account']);
   await expect(list.getByRole('button', { name: 'General' })).toHaveAttribute('aria-current', 'page');
   await page.getByRole('button', { name: '‹ Back' }).click();
   await page.getByRole('button', { name: 'Menu' }).click();

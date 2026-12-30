@@ -3,6 +3,7 @@
 // records every message, and lets a test drop, refuse and hang connections,
 // change its epoch and version, wait on an update, and send what the machine
 // would.
+import type { StepSet } from '../web/src/steps';
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer, type Server } from 'node:https';
@@ -86,8 +87,6 @@ export interface Start {
   project: string;
   harness: string;
   title: string;
-  /** What a person types for the app's own review. */
-  review?: string | null;
 }
 
 /** An Ask of earlier work. */
@@ -177,6 +176,26 @@ export function page<T>(rows: T[], after: unknown, id: (r: T) => string): { rows
   return { rows: rows.slice(start, end), next: end < rows.length ? id(rows[end - 1]) : null };
 }
 
+/** The commands Codex takes with no terminal. */
+const ONLY = ['/plan', '/goal', '/review'];
+
+/** The four steps as they are shipped. */
+export function steps(): StepSet[] {
+  const set = (step: StepSet['step'], commands: [string, string, string, string], ...rules: string[]): StepSet => ({
+    step, rules: rules.map((text) => ({ text, on: true })), changed: false,
+    commands: Object.fromEntries(['claude', 'codex', 'grok', 'antigravity'].map((h, i) => [h, { command: commands[i] }])),
+  });
+  const all = [
+    set('brainstorm', ['', '', '', '/grill-me'], 'Change no file.', 'Ask me first where a wrong guess would be costly.', 'Look for what would prove you wrong, and say what you found.'),
+    set('plan', ['/plan', '/plan', '/plan', '/plan'], 'Once I approve the plan, write it to plans/<name>/plan.md and stop. Building it is a later request.', 'Say for each step what done means, as a check that can be run.', 'Start from the simplest version that works end to end, and grow it.'),
+    set('implement', ['/goal', '/goal', '/goal', '/goal'], 'Do one step at a time.', 'Show each check as it runs, with its result.', 'When a check fails, fix the code, never the check.'),
+    set('review', ['/code-review', '/review', '/code-review', ''], 'Report only. Change no file.', 'Say first what makes the result wrong.', 'Leave out style.'),
+  ];
+  all[2].commands.claude.adds = 'Planning is over: change what the work needs.';
+  all[3].commands.codex.adds = 'Review the changes that are not committed, unless I name something else.';
+  return all;
+}
+
 export class FakeMachine {
   /** The remote protocol's version `weft remote` speaks. */
   static readonly VERSION = 3;
@@ -230,6 +249,8 @@ export class FakeMachine {
   onSkip: ((m: Record<string, unknown>) => Record<string, unknown>[]) | null = null;
   /** Each project's teams, as weftd's view of each (`weave.state`), said after a welcome with its templates. */
   weaves: Record<string, Record<string, unknown>[]> = {};
+  /** Which notifications were put away; null, a machine that keeps none. */
+  away: { before: number; ids: Record<string, number> } | null = null;
   /** The templates a new team can be written from, by project. */
   templates: Record<string, string[]> = {};
   /** How a team's verb (`weave`) is answered; else `ok` with an empty answer. */
@@ -292,6 +313,9 @@ export class FakeMachine {
           // An act the connection dropped under: this machine heard of none unless a test says.
           const o = this.onBecame?.(m) ?? { type: 'error', code: 'unknown_act_id', message: 'no such act' };
           ws.send(JSON.stringify({ ...o, req: m.req }));
+        } else if (m.type === 'act' && m.act === 'put_away') {
+          this.away = { ...this.away!, ids: { ...this.away!.ids, ...Object.fromEntries(m.notices) } };
+          this.send({ type: 'notices', away: this.away });
         } else if (m.type === 'act' && (m.act === 'dismiss' || m.act === 'close') && !this.onAct) {
           // A reopened project dismissed, or one closed: it goes on the machine.
           this.tree = (this.tree ?? treeOf(this.agents)).filter((p) => p.project !== m.project);
@@ -352,6 +376,7 @@ export class FakeMachine {
       } },
     },
     effective: {},
+    steps: steps(),
   };
 
   /** The files of every project, by name. */
@@ -378,8 +403,22 @@ export class FakeMachine {
     if (m.what === 'harnesses') {
       return ok(this.apps);
     }
+    if (m.type === 'set') this.setStep(m.key as string[], m.value);
     if (m.type === 'retire') this.settings = { ...this.settings, retired: [], what_stops: [] };
     return ok(this.settings);
+  }
+
+  /** A step's rules or one app's command changed, or all of it as it was shipped. */
+  private setStep([table, id, part, app]: string[], value: unknown): void {
+    if (table !== 'steps') return;
+    this.settings = { ...this.settings, steps: (this.settings.steps as StepSet[]).map((s) => {
+      if (s.step !== id) return s;
+      if (!part) return steps().find((x) => x.step === id)!;
+      if (part === 'rules') return { ...s, rules: value as StepSet['rules'], changed: true };
+      const command = value as string;
+      const only = app === 'codex' && command && !ONLY.includes(command) ? { only: ONLY } : {};
+      return { ...s, commands: { ...s.commands, [app]: { command, ...only } }, changed: true };
+    }) };
   }
 
   /** A fake machine, listening. */
@@ -522,6 +561,7 @@ export class FakeMachine {
       agents: this.agents,
       tree: this.tree ?? treeOf(this.agents),
       harnesses: this.harnesses,
+      ...(this.away ? { notices: this.away } : {}),
       pendings: this.pendings,
       update: this.update ? { version: this.update } : null,
       sessions: Object.entries(this.sessions).map(([agent, t]) => ({ agent, ...t })),

@@ -2,6 +2,7 @@
 // what is on its way to it; and how what it asks is answered, one thing at a
 // time: choose or write, then Proceed.
 import { clockHere } from './bar';
+import type { Stepped } from './steps';
 import type { EvalLine } from './evalline';
 import { fill, w } from './words';
 
@@ -25,7 +26,7 @@ export interface Ask {
   also?: Record<string, unknown>;
   for_session?: boolean;
 }
-export interface Message { id: string; text: string; at: number; state: 'waiting' | 'handed' | 'not_sent' | 'unconfirmed'; team: boolean }
+export interface Message { id: string; text: string; at: number; state: 'waiting' | 'handed' | 'not_sent' | 'unconfirmed'; team: boolean; sent?: Stepped }
 /** What its turn does, by its app's own events: none while the app says nothing more. `since`, in milliseconds. */
 export type Doing =
   | { kind: 'thinking'; since: number }
@@ -75,6 +76,8 @@ export interface Told {
   session: AgentSession;
   stands: { mark: 'works' | 'needs' | 'idle' | 'ended' | 'unknown'; said: string };
   asks_for: string | null;
+  /** What it asks, as the bell says it: `Run cargo publish?`. */
+  question?: string | null;
   /** The Evals done of it, in their order: when, and what each found. */
   evals: { id: string; at: number; found: string }[];
 }

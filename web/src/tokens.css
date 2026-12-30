@@ -44,6 +44,12 @@
   --weft-radius-control: 4px;    /* Buttons, inputs, tags, keycaps, segments */
   --weft-radius-panel: 6px;      /* Menus, popovers, sheets */
   --weft-step-ease: 100ms steps(2, end);
+
+  /* The steps, around the ring from its top. */
+  --step-1: #e1d473;
+  --step-2: #8dd692;
+  --step-3: #bda5f1;
+  --step-4: #ef93bc;
 }
 
 /* The light sheet: the same tokens, on white. */
@@ -78,6 +84,11 @@
   --fab7-orange: #c2590a;
   --fab7-danger: #c82829;
   --fab7-danger-bg: #fceaea;
+
+  --step-1: #837600;
+  --step-2: #398141;
+  --step-3: #7453ae;
+  --step-4: #b0457b;
 }
 
 :root[data-theme="light"] .set-chip--ok { border-color: #9ed8d3; }

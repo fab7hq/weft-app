@@ -20,7 +20,7 @@ export interface Item {
   refs?: Ref[];
 }
 
-export type Step = { tool: string; arg: string; state: 'done' | 'failed' | 'running' };
+export type Step = { tool: string; arg: string; state: 'done' | 'failed' | 'running' | 'untold' };
 
 /** What is drawn: a message, or the steps between two messages. */
 export type Row =
@@ -83,7 +83,7 @@ export class Held {
   }
 }
 
-/** The rows these items draw: each step settled by its own entry or by an outcome naming its call. */
+/** The rows these items draw: each step settled by its own entry or by an outcome naming its call; one with neither has an end its app does not tell. */
 export function rows(items: Item[]): Row[] {
   const outcome = new Map<string, boolean>();
   for (const i of items) if (i.kind === 'outcome' && i.call) outcome.set(i.call, Boolean(i.failed));
@@ -96,7 +96,7 @@ export function rows(items: Item[]): Row[] {
     }
     if (i.kind !== 'step') continue;
     const failed = i.failed ?? (i.call ? outcome.get(i.call) : undefined);
-    const step: Step = { tool: i.tool ?? '', arg: i.arg ?? '', state: failed === undefined ? 'running' : failed ? 'failed' : 'done' };
+    const step: Step = { tool: i.tool ?? '', arg: i.arg ?? '', state: failed === undefined ? (i.call ? 'running' : 'untold') : failed ? 'failed' : 'done' };
     let group = out.at(-1);
     if (group?.kind !== 'steps') {
       group = { kind: 'steps', id: i.id, steps: [] };

@@ -39,6 +39,7 @@
 .convo-step-arg { flex: 1 1 0; min-width: 0; color: var(--fab7-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .convo-mark { color: var(--fab7-teal); }
 .convo-step[data-state="failed"] .convo-mark { color: var(--fab7-danger); }
+.convo-step[data-state="untold"] .convo-mark { color: var(--fab7-muted); }
 .convo-running { padding: 0 6px; border: 1px solid var(--fab7-line); font-size: 11px; line-height: 16px; color: var(--fab7-muted); border-radius: var(--weft-radius-control); }
 
 /* While the agent waits: one amber line, its way to Terminal. */

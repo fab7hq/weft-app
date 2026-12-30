@@ -85,14 +85,20 @@ export function setDraft(agent: string, draft: string): void {
  * What its agent took that its conversation does not show yet. What the
  * conversation has from the person since then is these, in their order: an app
  * may keep a command in other words, and its clock may be a little behind.
+ * One without times has those that its last ones are, by their words.
  */
 export function remaining(landed: Message[], items: Shown[]): Message[] {
   if (landed.length === 0) return landed;
-  const from = landed[0].at - 2000;
-  return landed.slice(items.filter((i) => i.kind === 'person' && (i.at === null || i.at >= from)).length);
+  const persons = items.filter((i) => i.kind === 'person');
+  if (persons.every((i) => i.at !== null)) return landed.slice(persons.filter((i) => i.at! >= landed[0].at - 2000).length);
+  // `/plan` and the like may be kept without the command.
+  const last = (n: number) => persons.slice(-n).every((i, at) => landed[at].text.trim().endsWith((i.text ?? '').trim()));
+  let shown = Math.min(persons.length, landed.length);
+  while (shown > 0 && !last(shown)) shown--;
+  return landed.slice(shown);
 }
 
-type Shown = { kind: string; at: number | null };
+type Shown = { kind: string; at: number | null; text?: string };
 
 /**
  * What the conversation does not show yet: what its agent took, then what is

@@ -58,7 +58,7 @@ function Files({ of, refs }: { of: FileOf; refs: Ref[] }) {
   );
 }
 
-const MARK: Record<Step['state'], string> = { done: '✓', failed: '✗', running: '' };
+const MARK: Record<Step['state'], string> = { done: '✓', failed: '✗', running: '', untold: '·' };
 
 /** The steps between two messages: one line, opened in place to one line each. */
 function Steps({ id, steps, wide }: { id: string; steps: Step[]; wide: boolean }) {

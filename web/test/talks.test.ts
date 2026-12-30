@@ -50,6 +50,15 @@ describe('a message on its way', () => {
     expect(remaining(landed, [said(0), said(5000)])).toEqual([]);
   });
 
+  it('stays until a conversation without times has its words', () => {
+    const landed = [message('/plan fix it'), message('go on', 5000)];
+    const said = (...texts: string[]) => texts.map((text) => ({ kind: 'person', at: null, text }));
+    const left = (...texts: string[]) => remaining(landed, said(...texts)).map((x) => x.id);
+    expect(left('hello', 'and then')).toEqual(['/plan fix it', 'go on']);
+    expect(left('hello', 'fix it')).toEqual(['go on']);
+    expect(left('hello', 'fix it', 'go on')).toEqual([]);
+  });
+
   it('is shown once when the conversation has it before its agent says that it took it', () => {
     const waiting: Message = { ...message('next', 1500), state: 'waiting' };
     const said = { kind: 'person', at: 1200 };

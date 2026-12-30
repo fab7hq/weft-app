@@ -25,6 +25,14 @@
 .convo-time + .copy-key { margin-left: 0; }
 .convo-agent .convo-time + .copy-key { margin-left: auto; }
 .convo-you .convo-time { margin-left: auto; }
+/* One its agent does not have: its edge says how it stands, and under it why and what to do. */
+.convo-you.convo-you[data-state="unconfirmed"] { box-shadow: inset 3px 0 0 var(--fab7-amber-text); }
+.convo-you.convo-you[data-state="not_sent"] { box-shadow: inset 3px 0 0 var(--fab7-danger); }
+.msg-state { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.msg-state > span { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 400 13px/18px var(--font-sans); color: var(--fab7-muted); }
+.msg-state b { font-weight: 600; color: var(--fab7-text); }
+[data-state="unconfirmed"] > .msg-state b { color: var(--fab7-amber-text); }
+[data-state="not_sent"] > .msg-state b { color: var(--fab7-danger); }
 .convo-text { font-size: 14px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .convo-time { font: 400 11px var(--font-mono); color: var(--fab7-faint); }
 .convo-code { font: 400 12px var(--font-mono); white-space: nowrap; padding: 1px 5px; background: var(--fab7-surface); border: 1px solid var(--fab7-line); border-radius: var(--weft-radius-control); }

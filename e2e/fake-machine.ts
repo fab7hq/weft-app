@@ -585,7 +585,7 @@ export class FakeMachine {
   }
 
   /** What it takes with a message; an older Weft names none. */
-  takes: string[] | null = ['files', 'hold'];
+  takes: string[] | null = ['files'];
 
   welcome() {
     return {

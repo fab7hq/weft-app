@@ -152,7 +152,7 @@ export const sessions = signal<Record<string, Told>>({});
 const waiting = new Map<number, (m: Record<string, unknown>) => void>();
 /** The most agents the machine shows a device at once: `welcome`'s `panes`. */
 export const panes = signal(1);
-/** What the machine takes with a message, by `welcome`'s `message`: `files`, and `hold` until the agent finishes. */
+/** What the machine takes with a message, by `welcome`'s `message`: `files`. */
 export const takes = signal<string[]>([]);
 /** Pendings answered elsewhere, for a sheet that was showing one. */
 export const resolved = signal<{ id: string; yes: boolean } | null>(null);

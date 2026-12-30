@@ -6,7 +6,7 @@ import { agentTime } from './bar';
 import * as m from './machine';
 import { answerOf, keptOf } from './session';
 import { type Step, stepOf } from './steps';
-import { answeredNow, back, close, heardOf, talkOf } from './talks';
+import { answeredNow, answers, back, heardOf, talkOf } from './talks';
 import { failed } from './waits';
 
 let told: Record<string, m.Told> = {};
@@ -25,10 +25,10 @@ export async function does(agent: string, verb: Record<string, unknown>): Promis
   return null;
 }
 
-/** A message: the field is free at once, and has the words and the files back if they could not be taken. `hold`: it goes when the agent finishes. */
-export async function say(agent: string, text: string, step: Step | null = null, added: Added[] = [], hold = false): Promise<void> {
+/** A message: the field is free at once, and has the words and the files back if they could not be taken. */
+export async function say(agent: string, text: string, step: Step | null = null, added: Added[] = []): Promise<void> {
   failed.value = null;
-  const r = m.answered(await m.request({ type: 'text', agent, text, ...(step && { step }), ...(added.length > 0 && { files: added.map((a) => a.file) }), ...(hold && { hold }) }));
+  const r = m.answered(await m.request({ type: 'text', agent, text, ...(step && { step }), ...(added.length > 0 && { files: added.map((a) => a.file) }) }));
   if (!('why' in r)) return;
   failed.value = r.why;
   back(agent, text, step);
@@ -40,11 +40,11 @@ export async function say(agent: string, text: string, step: Step | null = null,
 export async function proceed(agent: string): Promise<string | null> {
   const s = m.sessions.value[agent]?.session;
   const a = talkOf(agent).answering;
-  if (!s || !a || a.closed) return null;
+  if (!s || !a || a.sent) return null;
   if (a.need.is !== 'ask') return (await does(agent, { verb: 'resume' })) ? null : failed.value;
   const answer = answerOf(a, s);
   if (!answer) return null;
-  close(agent);
+  answers(agent);
   if (!(await does(agent, answer.verb))) {
     back(agent);
     return failed.value;
@@ -56,7 +56,7 @@ export async function proceed(agent: string): Promise<string | null> {
   return null;
 }
 
-/** Take a message out of the inbox, back into the field. */
+/** Take back a message its agent does not have, into the field. */
 export async function edit(agent: string, id: string): Promise<void> {
   const answer = await does(agent, { verb: 'inbox', id, act: 'edit' });
   if (typeof answer?.text !== 'string') return;

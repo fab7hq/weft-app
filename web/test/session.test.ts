@@ -2,7 +2,7 @@
 // that is answered, and its Eval line.
 import { readFileSync } from 'node:fs';
 import { beforeAll, expect, test } from 'vitest';
-import { type Answering, answerOf, answeringOf, asksFor, childOf, choose, chooses, keptOf, landed, lasted, needOf, nowOf, runsIn, sideOf, span, stillOf, write, type AgentSession } from '../src/session';
+import { type Answering, answerOf, answeringOf, asksFor, childOf, choose, chooses, keptOf, landed, lasted, needOf, nowOf, runsIn, sideOf, span, stillOf, write, type AgentSession, whyOf } from '../src/session';
 import { evalOf, lineSaid, ready } from '../src/evalline';
 import { use } from '../src/words';
 
@@ -101,12 +101,23 @@ test('every question is answered before any goes, by its options or the personâ€
   expect(answerOf(a, s)!.verb.picked).toEqual([['Blue'], ['Neither']]);
 });
 
-test('a message its agent took is shown until the conversation has it; one back in the inbox is not', () => {
+test('a message its agent took is shown until the conversation has it; one it may not have is not', () => {
   const m = (id: string) => ({ id, text: id, at: 5, state: 'handed' as const, team: false });
   const was = session({ sending: [m('a'), m('b'), m('c')] });
   const now = session({ sending: [m('c')], inbox: [{ ...m('b'), state: 'unconfirmed' }] });
   expect(landed(was, now).map((x) => x.id)).toEqual(['a']);
   expect(landed(was, session({ ...now, runs: 'ended' }))).toEqual([]);
+});
+
+test('a message that is not with its agent says why, and when one that waits goes', () => {
+  const x = (state: 'waiting' | 'not_sent' | 'unconfirmed', gone?: string) => ({ id: 'a', text: 'a', at: 5, state, team: false, ...(gone && { gone }) });
+  const ask = { id: 1, child: null, tool: 'Bash', input: {} };
+  expect(whyOf(session(), x('unconfirmed'))).toBe('claude may have it');
+  expect(whyOf(session(), x('not_sent', 'colours.png'))).toBe('colours.png is gone');
+  expect(whyOf(session(), x('not_sent'))).toBe('claude could not take it');
+  expect(whyOf(session({ runs: 'terminal' }), x('waiting'))).toBe('goes when claudeâ€™s terminal closes');
+  expect(whyOf(session({ runs: 'ended' }), x('waiting'))).toBe('goes when claude runs again');
+  expect(whyOf(session({ asks: [ask] }), x('waiting'))).toBe('goes once you answer claude');
 });
 
 test('the Eval line says what there is to check, and opens the Eval it is about', () => {

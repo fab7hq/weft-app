@@ -1,6 +1,6 @@
 // A session from this device: what is sent, what its agent asks, what could
 // not be sent, and what stays when the machine or the session goes.
-import { agent, base, button, claudeIs, codexIs, expect, field, inbox, needs, open, permission, row, test, works, type At } from './app';
+import { agent, base, button, claudeIs, codexIs, expect, field, inbox, needs, open, permission, row, test, works, type At, waits, codex } from './app';
 import { step } from './fake-machine';
 import { CLAUDE, CODEX, at, USED } from './sample';
 
@@ -205,16 +205,42 @@ test('a permission: choosing sends nothing, Proceed answers it once, as it was c
   await expect(request(a)).toHaveCount(0);
 });
 
-test('Close answers nothing: the agent still waits, and the bell brings it back', async ({ begin }) => {
-  const a = await begin(claudeIs({ asks: [permission] }, { ...needs('asks permission'), asks_for: 'asks to run cargo publish' }));
+test('a question cannot be put away nor written past: its field is off and keeps the draft, and its turn can be stopped', async ({ begin }) => {
+  const a = await begin();
   await agent(a);
-  await request(a).getByRole('button', { name: 'Close' }).click();
-  await expect(request(a)).toHaveCount(0);
-  expect(verbs(a)).toEqual([]);
-  if (!a.wide) await a.page.getByRole('button', { name: '‹ weft' }).click();
-  await button(a, /^Notifications/).click();
-  await a.page.getByRole('button', { name: /cargo publish/ }).first().click();
+  await field(a).fill('Then push');
+  a.machine.told(CLAUDE, { asks: [permission], turn: true }, needs('asks permission'));
   await expect(request(a)).toBeVisible();
+  await expect(request(a).getByRole('button')).toHaveText(['Proceed']);
+  await expect(field(a)).toBeDisabled();
+  await expect(field(a)).toHaveValue('Then push');
+  await expect(a.page.locator('.composer')).toContainText('Answer claude first');
+  for (const name of ['Steps', 'Add a file']) await expect(button(a, name)).toBeDisabled();
+  await button(a, 'The agent works. Stop everything it runs').click();
+  await expect.poll(() => verbs(a)).toEqual([{ verb: 'cancel' }]);
+  expect(a.machine.of('text')).toHaveLength(0);
+  a.machine.told(CLAUDE, { asks: [], turn: false }, { stands: { mark: 'idle', said: 'ready' } });
+  await expect(field(a)).toBeEnabled();
+  await expect(field(a)).toHaveValue('Then push');
+});
+
+test('an agent that asks keeps no other from a message', async ({ begin }) => {
+  const a = await begin(claudeIs({ asks: [permission], turn: true }, needs('asks permission')));
+  await codex(a);
+  await field(a).fill('Go on');
+  await button(a, 'Send').click();
+  await expect.poll(() => a.machine.of('text').map((x) => x.text)).toEqual(['Go on']);
+});
+
+test('a question is there again when its answer was not taken', async ({ begin }) => {
+  const a = await begin(claudeIs({ asks: [permission], turn: true }, needs('asks permission')));
+  a.machine.onSession = (x) => [{ type: 'error', req: x.req, code: 'failed' }];
+  await agent(a);
+  await request(a).getByRole('radio', { name: /once/ }).click();
+  await request(a).getByRole('button', { name: 'Proceed' }).click();
+  await expect.poll(() => verbs(a)).toHaveLength(1);
+  await expect(request(a)).toBeVisible();
+  await expect(request(a).getByRole('radio', { name: /once/ })).toBeChecked();
 });
 
 test('what to do instead is a no with the words after it', async ({ begin }) => {
@@ -264,64 +290,47 @@ test('trust is asked on the machine: Proceed reads its answer again, and nothing
   await expect.poll(() => verbs(a)).toEqual([{ verb: 'resume' }]);
 });
 
-test('the inbox: a message is sent again only when the person says so, edited into the field, or deleted once confirmed', async ({ begin }) => {
+test('what its agent does not have stands in the conversation: sent again only by the person, edited into the field, or deleted once confirmed', async ({ begin }) => {
   const a = await begin(claudeIs({ ...works, inbox: structuredClone(inbox) }));
-  a.machine.onSession = (m) => ok(m, (m.verb as { act?: string }).act === 'edit' ? { text: 'Now run the login tests', files: ['/Users/octo/.fab7/weft/files/x/shot.png'] } : {});
+  a.machine.onSession = (m) => ok(m, (m.verb as { act?: string }).act === 'edit' ? { text: 'Use the colours of this picture', files: ['/Users/octo/.fab7/weft/files/x/shot.png'] } : {});
   await agent(a);
   await a.page.waitForTimeout(500);
   expect(a.machine.of('text')).toHaveLength(0);
   expect(verbs(a)).toEqual([]);
-  await button(a, 'Inbox 3').click();
-  const mail = (text: string) => a.page.locator('.mail', { hasText: text });
-  await expect(mail('Linux steps')).toContainText('Unconfirmed');
-  await mail('Linux steps').getByRole('button', { name: 'Send again' }).click();
+  const mine = (text: string) => a.page.locator('.convo-you', { hasText: text });
+  await expect(mine('account page')).toContainText('? Unconfirmed · claude may have it');
+  await expect(mine('of this picture')).toContainText('! Not sent · colours.png is gone');
+  await mine('account page').getByRole('button', { name: 'Send again' }).click();
   // Delete asks first: Cancel keeps it, Delete takes it out.
-  await mail('3 rivals').getByRole('button', { name: 'Delete' }).click();
+  await expect(mine('3 rivals').getByRole('button', { name: 'Send again' })).toBeEnabled();
+  await mine('3 rivals').getByRole('button', { name: 'Delete' }).click();
   const sure = a.page.getByRole('dialog', { name: 'Delete this message?' });
   await sure.getByRole('button', { name: 'Cancel' }).click();
   await expect(sure).toHaveCount(0);
-  await mail('3 rivals').getByRole('button', { name: 'Delete' }).click();
+  await mine('3 rivals').getByRole('button', { name: 'Delete' }).click();
   await sure.getByRole('button', { name: 'Delete' }).click();
   await expect(sure).toHaveCount(0);
-  await mail('login tests').getByRole('button', { name: 'Back to the message field' }).click();
+  await mine('of this picture').getByRole('button', { name: 'Edit' }).click();
   await expect.poll(() => verbs(a)).toEqual([{ verb: 'inbox', id: 'm2', act: 'send' }, { verb: 'inbox', id: 'm3', act: 'delete' }, { verb: 'inbox', id: 'm1', act: 'edit' }]);
-  await expect(field(a)).toHaveValue('Now run the login tests');
+  await expect(field(a)).toHaveValue('Use the colours of this picture');
 });
 
-test('a message is held until the agent finishes, and waits in the inbox as nothing to see to', async ({ begin }) => {
-  const a = await begin(claudeIs(works));
+test('a message that waits says when it goes, and can be taken back', async ({ begin }) => {
+  const a = await begin(claudeIs({ runs: 'terminal', inbox: [structuredClone(waits)] }));
   await agent(a);
-  await expect(button(a, 'Hold')).toHaveCount(0);
-  await field(a).fill('Then add a test');
-  await button(a, 'Hold').click();
-  await expect.poll(() => a.machine.of('text').map(({ text, hold }) => ({ text, hold }))).toEqual([{ text: 'Then add a test', hold: true }]);
-  await expect(field(a)).toHaveValue('');
-  await expect(button(a, 'Hold')).toHaveCount(0);
-  // As the machine says it: in the inbox, with no count on its sign.
-  a.machine.told(CLAUDE, { inbox: [{ id: 'h1', text: 'Then add a test', at: 0, state: 'held', team: false }] });
-  const sign = button(a, 'Inbox 1');
-  await expect(sign).toHaveText('');
-  await sign.click();
-  const mail = a.page.locator('.mail');
-  await expect(mail).toContainText('Goes when claude finishes');
-  await mail.getByRole('button', { name: 'Send now' }).click();
-  await expect.poll(() => verbs(a)).toEqual([{ verb: 'inbox', id: 'h1', act: 'send' }]);
+  const mine = a.page.locator('.convo-you', { hasText: 'second try' });
+  await expect(mine).toContainText('○ Waiting · goes when claude’s terminal closes');
+  await expect(mine.getByRole('button', { name: 'Send again' })).toHaveCount(0);
+  await expect(mine.getByRole('button', { name: 'Edit' })).toBeEnabled();
+  a.machine.told(CLAUDE, { runs: 'ended' }, { stands: { mark: 'ended', said: 'ended' } });
+  await expect(mine).toContainText('goes when claude runs again');
 });
 
-test('nothing is held for an agent that is ready', async ({ begin }) => {
-  const a = await begin();
-  await agent(a);
-  await field(a).fill('Go on');
-  await expect(button(a, 'Send')).toBeEnabled();
-  await expect(button(a, 'Hold')).toHaveCount(0);
-});
-
-test('an older Weft is offered neither Hold nor a file', async ({ begin }) => {
+test('an older Weft is offered no file', async ({ begin }) => {
   const a = await begin(claudeIs(works, {}, (s) => (s.takes = null)));
   await agent(a);
   await field(a).fill('Go on');
   await expect(button(a, 'Send')).toBeEnabled();
-  await expect(button(a, 'Hold')).toHaveCount(0);
   await expect(button(a, 'Add a file')).toBeDisabled();
 });
 
@@ -331,7 +340,7 @@ test('a turn is stopped by the running sign, and a message can be written while 
   await field(a).fill('And the tests');
   await expect(button(a, 'Send')).toBeEnabled();
   await field(a).fill('');
-  await button(a, 'The agent works. Stop this turn').click();
+  await button(a, 'The agent works. Stop everything it runs').click();
   await expect.poll(() => verbs(a)).toEqual([{ verb: 'cancel' }]);
 });
 
@@ -357,7 +366,7 @@ test('the model and its effort are the app’s own; a pick goes to its session',
   await expect.poll(() => verbs(a)).toEqual([{ verb: 'pick', model: 'haiku-5.5', effort: null }, { verb: 'pick', model: null, effort: 'max' }]);
 });
 
-test('an ended session is read, and Resume brings back its draft, its inbox and its conversation', async ({ begin }) => {
+test('an ended session is read, and Resume brings back its draft, its messages and its conversation', async ({ begin }) => {
   const a = await begin(claudeIs({ inbox: [structuredClone(inbox[0])] }));
   await agent(a);
   await field(a).fill('half a thought');
@@ -369,7 +378,7 @@ test('an ended session is read, and Resume brings back its draft, its inbox and 
   await expect.poll(() => verbs(a)).toEqual([{ verb: 'resume' }]);
   a.machine.told(CLAUDE, { runs: 'headless' }, { stands: { mark: 'idle', said: 'idle' } });
   await expect(field(a)).toHaveValue('half a thought');
-  await expect(button(a, 'Inbox 1')).toBeVisible();
+  await expect(a.page.locator('.msg-state')).toHaveCount(1);
 });
 
 test('the machine goes and comes back: the draft stays, nothing can be sent meanwhile, and nothing is sent by itself', async ({ begin }) => {

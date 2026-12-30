@@ -30,11 +30,11 @@ const signAt = (i: number) => point(C - 9, 59, 90 * i - 90);
 const arc = (i: number) => `M${point(11, 7.6, 90 * i - 122)}A7.6 7.6 0 0 1 ${point(11, 7.6, 90 * i - 58)}`;
 
 /** The ring, small: the step picked is in its colour. Open, it is ✕. */
-export function RingKey({ picked, open, press }: { picked: Step | null; open: boolean; press: () => void }) {
+export function RingKey({ picked, open, off, press }: { picked: Step | null; open: boolean; off: boolean; press: () => void }) {
   const label = w(open ? 'steps.close' : 'steps.title');
   return (
     <>
-      <button class={picked && !open ? 'msg-add ring-key ring-key--on' : 'msg-add ring-key'} type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open}
+      <button class={picked && !open ? 'msg-add ring-key ring-key--on' : 'msg-add ring-key'} type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} disabled={off}
         onMouseDown={(e) => e.preventDefault()} onClick={press}>
         {open ? <Icon name="close" /> : (
           <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true">

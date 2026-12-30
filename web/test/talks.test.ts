@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentSession, Message } from '../src/session';
-import { back, close, comingOf, forget, heardOf, pick, remaining, reset, setDraft, talkOf, write } from '../src/talks';
+import { back, answers, comingOf, forget, heardOf, pick, remaining, reset, setDraft, talkOf, write } from '../src/talks';
 import { use } from '../src/words';
 
 beforeAll(() => use(JSON.parse(readFileSync('web/public/words.json', 'utf8'))));
@@ -28,13 +28,13 @@ describe('what an agent asks', () => {
     expect(talkOf('a').answering).toBeNull();
   });
 
-  it('is put away by Close and answers nothing', () => {
+  it('is there again, as it was chosen, when its answer was not taken', () => {
     heardOf('a', null, session({ asks: [ask(4)] }));
     write('a', 0, 'the tests first', false);
-    close('a');
-    expect(talkOf('a').answering).toMatchObject({ closed: true, own: ['the tests first'] });
+    answers('a');
+    expect(talkOf('a').answering).toMatchObject({ sent: true, own: ['the tests first'] });
     back('a');
-    expect(talkOf('a').answering).toMatchObject({ closed: false, own: ['the tests first'] });
+    expect(talkOf('a').answering).toMatchObject({ sent: false, own: ['the tests first'] });
   });
 });
 

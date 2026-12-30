@@ -48,7 +48,7 @@ export function took(agent: string): Added[] {
 }
 /** Back in the field, with a message that did not go. */
 export const giveBack = (agent: string, files: Added[]): void => void (files.length && set(agent, [...files, ...addedTo(agent)]));
-/** The files of a message taken out of the inbox. */
+/** The files of a message taken back. */
 export const addedAt = (paths: unknown): Added[] =>
   (Array.isArray(paths) ? paths : []).filter((p): p is string => typeof p === 'string').map((file) => ({ id: ++last, name: file.split('/').pop() ?? file, shown: null, file }));
 /** The person leaves, or a test starts: nothing held. */

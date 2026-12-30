@@ -18,7 +18,6 @@ const ICON = {
   eval: <><circle cx="7" cy="7" r="4.5" /><path d="M10.3 10.3l3.2 3.2" /></>,
   side: <><rect x="1.5" y="2.5" width="13" height="11" rx="2" /><path d="M10 2.5v11" /></>,
   file: <path d="M4 1.5h5l3 3v10H4zM9 1.5v3h3" />,
-  inbox: <path d="M2.5 9l2-5.5h7l2 5.5v3.5h-11zM2.5 9h3.2c.3 1 1.2 1.6 2.3 1.6S10 10 10.3 9h3.2" />,
 };
 export type IconName = keyof typeof ICON;
 

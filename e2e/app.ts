@@ -81,11 +81,13 @@ export const team = async (at: At, name = 'game research') => {
 
 
 export const permission = { id: 1, child: null, tool: 'Bash', input: {}, command: 'cargo publish --dry-run', for_session: true };
+/** What an agent does not have: one it may have, a team's and the person's not sent, and one that waits. */
 export const inbox = [
-  { id: 'm1', text: 'Now run the login tests', at: at(11, 30), state: 'held' as const, team: false },
-  { id: 'm2', text: 'Add the Linux steps to the readme', at: at(11, 28), state: 'unconfirmed' as const, team: false },
+  { id: 'm2', text: 'Now show it on the account page', at: at(11, 26), state: 'unconfirmed' as const, team: false },
+  { id: 'm1', text: 'Use the colours of this picture', at: at(11, 27), state: 'not_sent' as const, team: false, gone: 'colours.png' },
   { id: 'm3', text: 'scout: 3 rivals shipped a patch today, notes attached', at: at(11, 19), state: 'not_sent' as const, team: true },
 ];
+export const waits = { id: 'm4', text: 'Then add a test for the second try', at: at(11, 28), state: 'waiting' as const, team: false };
 /** Three messages with files: one that is gone, a picture and a file, and a picture alone. */
 export const filesSent = (folder = '/Users/octo/.fab7/weft/files') => {
   const file = (name: string, kind?: string) => ({ path: `${folder}/${name}`, ...(kind && { now: { path: `${folder}/${name}`, kind, size: 401, modified: NOW } }) });

@@ -8,14 +8,16 @@ import * as m from '../machine';
 import { whenHere } from '../bar';
 import { Markdown } from './Markdown';
 import { Held, type Item, type Laid, type Place, type Row, type Step, amid, gone, placeOf, rows, scrollFor, spans } from '../conversation';
-import { type AgentSession, type Child, lasted, nowOf, wokeOf, type Woken } from '../session';
+import { type AgentSession, type Child, lasted, type Message, nowOf, whyOf, wokeOf, type Woken } from '../session';
 import { goingFiles, theirsOf } from '../sent';
+import { does, edit } from '../speak';
 import { comingOf, talkOf } from '../talks';
 import { type Stepped, stepClass, stepName, whole } from '../steps';
 import { fill, w } from '../words';
 import { readOf } from '../waits';
 import { type FileOf, go } from '../nav';
 import { GLYPH, nameOf, sizeWord, type Ref, type SentFile } from '../viewer/kinds';
+import { Confirm } from './Confirm';
 import { Sign } from './Icon';
 import { Request } from './Request';
 import { SentFiles } from './SentFiles';
@@ -135,9 +137,9 @@ function Sent({ text, sent }: { text: string; sent: Stepped }) {
 }
 
 /** A message of the person's; `beside`, its time, or that it is on its way. `by`: who asked, when it is not the person. */
-function Yours({ id, text, beside, sent, by, of, files }: { id?: string; text: string; beside: string | null; sent?: Stepped; by?: string; of: FileOf; files?: SentFile[] }) {
+function Yours({ id, text, beside, sent, by, of, files, state, children }: { id?: string; text: string; beside: string | null; sent?: Stepped; by?: string; of: FileOf; files?: SentFile[]; state?: Message['state']; children?: ComponentChildren }) {
   return (
-    <div class={sent ? `convo-you convo-you--step ${stepClass(sent.step)}` : 'convo-you'} data-row={id}>
+    <div class={sent ? `convo-you convo-you--step ${stepClass(sent.step)}` : 'convo-you'} data-row={id} data-state={state}>
       <div class="convo-who">
         <span class="convo-you-name">{by ?? w('word.you')}</span>
         {sent && <span class="step-name">{stepName(sent.step)}</span>}
@@ -147,6 +149,33 @@ function Yours({ id, text, beside, sent, by, of, files }: { id?: string; text: s
       {text && <div class="convo-text"><Said text={text} /></div>}
       {files && files.length > 0 && <SentFiles of={of} files={files} />}
       {sent && <Sent text={text} sent={sent} />}
+      {children}
+    </div>
+  );
+}
+
+const STATE = {
+  unconfirmed: { mark: '?', said: 'message.unconfirmed' },
+  not_sent: { mark: '!', said: 'message.not_sent' },
+  waiting: { mark: '○', said: 'message.waiting' },
+  handed: { mark: '○', said: 'message.waiting' },
+};
+
+/** What became of a message that is not with its agent, why, and what can be done with it. Weft never sends one twice
+ * by itself; Delete asks first, and why an act failed is said under the conversation, as for Send. */
+function NotThere({ agent, s, message: x }: { agent: string; s: AgentSession; message: Message }) {
+  const connected = m.link.value === 'connected';
+  const [sure, setSure] = useState(false);
+  const act = (what: 'send' | 'delete') => does(agent, { verb: 'inbox', id: x.id, act: what });
+  const { mark, said } = STATE[x.state];
+  const again = x.state === 'unconfirmed' || (x.state === 'not_sent' && x.team);
+  return (
+    <div class="msg-state">
+      <span><b>{`${mark} ${w(said)}`}</b>{` · ${whyOf(s, x)}`}</span>
+      {again && <Sign icon="play" label={w('message.send_again')} disabled={!connected || s.runs !== 'headless'} onClick={() => void act('send')} />}
+      {!again && !x.team && <Sign icon="edit" label={w('message.edit')} disabled={!connected} onClick={() => void edit(agent, x.id)} />}
+      <Sign icon="bin" label={w('message.delete')} disabled={!connected} onClick={() => setSure(true)} />
+      {sure && <Confirm act="delete_message" onProceed={async () => void (await act('delete'), setSure(false))} onClose={() => setSure(false)} />}
     </div>
   );
 }
@@ -403,11 +432,12 @@ export function Conversation({ agent, wide, past, name, child }: { agent: string
     if (was?.older) void older(true);
     else setTries((n) => n + 1);
   };
-  // What the conversation does not have yet, and what stands at its end: the fourth of its column in each of the three
+  // What the conversation does not have yet, what its agent does not have, and what stands at its end: the fourth of its column in each of the three
   // below, so that a request being answered keeps the keyboard as the conversation is read.
   const tail = s && (
     <>
       {comingOf(talk.landed, s.sending, items, before.current !== null).map(({ message: x, sending }) => <Yours key={x.id} text={theirsOf(x)} sent={x.sent} of={{ agent }} files={goingFiles(x)} beside={sending ? w('session.sending') : whenHere(x.at)} />)}
+      {s.inbox.map((x) => <Yours key={x.id} text={theirsOf(x)} sent={x.sent} of={{ agent }} files={goingFiles(x)} beside={whenHere(x.at)} state={x.state}><NotThere agent={agent} s={s} message={x} /></Yours>)}
       <Now s={s} />
       <Stopped s={s} />
       <Request agent={agent} />

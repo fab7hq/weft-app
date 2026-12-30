@@ -9,7 +9,7 @@ import { w } from '../words';
 import { AgentMore } from './AgentMenu';
 import { AgentList, AgentName, Dots, paneName, useSwipe } from './Agents';
 import { Conversation } from './Conversation';
-import { Foot, Letter, drops } from './Foot';
+import { Foot, drops } from './Foot';
 import { MakingSide, MakingUnder, makingOfAgent } from './NewTeam';
 import { ChildHead, Side, SideKey, reading } from './Side';
 import { HeaderPills } from './Status';

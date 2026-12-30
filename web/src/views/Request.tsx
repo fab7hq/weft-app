@@ -1,12 +1,12 @@
 // What an agent asks of the person, the last thing in its conversation: amber
-// says it waits. Choose or write, then Proceed; Close puts it away and
-// answers nothing, and the bell keeps it.
+// says it waits. Choose or write, then Proceed: it stays until it is
+// answered.
 import type { ComponentChildren } from 'preact';
 import { clockHere } from '../bar';
 import * as m from '../machine';
 import { type AgentSession, type Answering, type Ask, answerOf, chooses, inputSaid } from '../session';
 import { proceed } from '../speak';
-import { close, pick, talkOf, write } from '../talks';
+import { pick, talkOf, write } from '../talks';
 import { failed } from '../waits';
 import { fill, w } from '../words';
 import { useBusy } from './Busy';
@@ -46,7 +46,7 @@ export function Request({ agent }: { agent: string }) {
   const b = useBusy(`agent ${agent}`);
   const s = m.sessions.value[agent]?.session;
   const a = talkOf(agent).answering;
-  if (!s || !a || a.closed) return null;
+  if (!s || !a || a.sent) return null;
   const need = a.need;
   const ask = need.is === 'ask' ? s.asks.find((x) => x.id === need.id) : undefined;
   const from = m.agents.value.find((x) => x.agent === agent);
@@ -82,7 +82,6 @@ export function Request({ agent }: { agent: string }) {
         ))}
         <div class="pending-acts">
           <span class="spacer" />
-          <button class="tree-act" type="button" onClick={() => close(agent)}>{w('act.close')}</button>
           {b.why('proceed')}
           <button {...b.on('proceed', 'tree-act tree-act--go')} type="button" disabled={!ready} onClick={() => void b.press('proceed', async () => {
             const why = await proceed(agent);

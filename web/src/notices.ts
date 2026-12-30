@@ -4,6 +4,7 @@
 // longer true. What only the machine's own screen can settle is not here.
 import { shortTime } from './bar';
 import type { Away, EndedEval } from './machine';
+import type { Message } from './session';
 import { type View, type Work, teamOf, teamOfAgent, teamPaneName, titleOf } from './weave';
 import { w } from './words';
 
@@ -49,7 +50,8 @@ const place = (...parts: (string | null | undefined)[]) => parts.filter(Boolean)
 /** A work that ended by itself with nothing decided on its result. */
 const ended = (x: Work) => !x.test && !x.resumes && (x.done || x.over) && x.readyAt !== null && !x.now?.seal;
 
-/** The bell's list. `title` names an agent's session; `asks`, what an agent asks: `Run git push?`. */
+/** The bell's list. `title` names an agent's session; `asks`, what an agent asks: `Run git push?`; `messages`,
+ * those it does not have. */
 export function noticesOf(
   agents: Waiting[],
   weaves: Record<string, View[]>,
@@ -57,15 +59,24 @@ export function noticesOf(
   away: Away | null,
   title: (agent: string) => string | null,
   asks: (agent: string) => string | null,
+  messages: (agent: string) => Message[],
   now: number,
   offset: number = -new Date(now).getTimezoneOffset() * 60_000,
 ): Notice[] {
   const out: Omit<Notice, 'when'>[] = [];
   for (const a of agents) {
-    if (a.turn !== 'waiting' || !a.running) continue;
     const team = teamOfAgent(weaves, a.project, a.agent);
     const where = team ? teamPaneName(team) : place(a.project.split('/').pop(), a.harness, title(a.agent));
-    out.push({ id: `agent ${a.agent}`, type: team ? 'team' : 'agent', state: 'asks', where, title: asks(a.agent) ?? w('notice.waits'), at: a.since, about: { is: 'agent', agent: a.agent } });
+    const type = team ? 'team' as const : 'agent' as const;
+    const about = { is: 'agent' as const, agent: a.agent };
+    // One that waits goes by itself, and a team's own is told by the team.
+    for (const x of messages(a.agent)) {
+      if (x.team || x.state === 'waiting') continue;
+      const may = x.state === 'unconfirmed';
+      out.push({ id: `message ${x.id}`, type, state: may ? 'asks' : 'failed', where, title: w(may ? 'notice.send_again' : 'notice.not_sent'), at: x.at, about });
+    }
+    if (a.turn !== 'waiting' || !a.running) continue;
+    out.push({ id: `agent ${a.agent}`, type, state: 'asks', where, title: asks(a.agent) ?? w('notice.waits'), at: a.since, about });
   }
   // Each team's work, by its item: whose result an Eval read.
   const works = new Map<string, string>();

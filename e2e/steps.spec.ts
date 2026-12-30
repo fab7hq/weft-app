@@ -64,12 +64,11 @@ test('a message that did not go comes back with its step, and the step stays whe
   await expect(said(a)).toHaveText('Implement');
 });
 
-test('a message edited out of the inbox has its step again', async ({ begin }) => {
+test('a message taken back to be edited has its step again', async ({ begin }) => {
   const a = await begin(claudeIs({ inbox }));
   a.machine.onSession = (m) => [{ type: 'ok', req: m.req, answer: { text: 'Build it', step: 'implement' } }];
   await agent(a);
-  await a.page.locator('.bell.inbox').click();
-  await button(a, 'Back to the message field').click();
+  await button(a, 'Edit').click();
   await expect(field(a)).toHaveValue('Build it');
   await expect(said(a)).toHaveText('Implement');
 });

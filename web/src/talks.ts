@@ -67,12 +67,12 @@ const change = (agent: string, how: (a: Answering) => Answering) => {
 };
 export const pick = (agent: string, part: number, option: number, many: boolean) => change(agent, (a) => choose(a, part, option, many));
 export const write = (agent: string, part: number, text: string, many: boolean) => change(agent, (a) => written(a, part, text, many));
-/** Put away: its agent still waits. */
-export const close = (agent: string) => change(agent, (a) => ({ ...a, closed: true }));
+/** What was chosen goes: it is asked once. */
+export const answers = (agent: string) => change(agent, (a) => ({ ...a, sent: true }));
 
-/** Back with the person: the request put away, or the words of a message that did not go, before what the field holds, with its step. */
+/** Back with the person: the request whose answer could not be taken, or the words of a message that did not go, before what the field holds, with its step. */
 export function back(agent: string, words?: string, step: Step | null = null): void {
-  if (words === undefined) return change(agent, (a) => ({ ...a, closed: false }));
+  if (words === undefined) return change(agent, (a) => ({ ...a, sent: false }));
   const held = talkOf(agent).draft;
   setDraft(agent, held ? `${words}\n${held}` : words, step ?? undefined);
 }

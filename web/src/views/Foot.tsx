@@ -1,5 +1,5 @@
 // What sits under a session's conversation, and under its Eval's page: its
-// inbox and its Eval on one line, then the message field; or, when the
+// Eval's line, then the message field; or, when the
 // session does not run, Resume and nothing else.
 import { signal } from '@preact/signals';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -10,8 +10,8 @@ import { useLayer } from '../layers';
 import * as m from '../machine';
 import { mentionAt, put } from '../mention';
 import { go } from '../nav';
-import { type AgentSession, type Message as Mail, type Named, takes } from '../session';
-import { does, edit, say } from '../speak';
+import { type AgentSession, type Named, asks as isAsking, takes } from '../session';
+import { does, say } from '../speak';
 import { stepClass } from '../steps';
 import { setDraft, talkOf } from '../talks';
 import { own } from '../textkeys';
@@ -21,61 +21,18 @@ import { paneName } from './Agents';
 import { fill, w } from '../words';
 import { act } from './Asked';
 import { askEval, evalOpens } from './EvalAsk';
-import { Confirm } from './Confirm';
 import { Icon, Running, Sign } from './Icon';
 import { makingOfAgent } from './NewTeam';
 import { Ring, RingKey } from './Ring';
 import { FailedLine, useNow } from './Wait';
 
 /** What is open over a session's foot. */
-type Menu = 'inbox' | 'model' | 'steps';
+type Menu = 'model' | 'steps';
 const open = signal<{ agent: string; menu: Menu } | null>(null);
 const toggle = (agent: string, menu: Menu) => (open.value = open.value?.agent === agent && open.value.menu === menu ? null : { agent, menu });
 
-/** A list over the foot, open. A press in the confirmation over it is not elsewhere. */
-const useShut = (on: boolean, inside: string) => useLayer(on, 'menu', () => (open.value = null), `${inside}, .sure-backdrop`);
-
-/** The message as its inbox lists it: its state, why, and what to do with it. Weft never sends one twice by itself.
- * Delete asks first; why it failed is said under the conversation, as for Send. */
-export function Letter({ agent, s, mail }: { agent: string; s: AgentSession; mail: Mail }) {
-  const unsure = mail.state === 'unconfirmed';
-  const held = mail.state === 'held';
-  const connected = m.link.value === 'connected';
-  const [sure, setSure] = useState(false);
-  const does_ = (what: 'send' | 'delete') => does(agent, { verb: 'inbox', id: mail.id, act: what });
-  return (
-    <div class="mail">
-      <span class={held ? 'mail-mark good' : 'mail-mark needs'} aria-hidden="true">{held ? '●' : unsure ? '?' : '■'}</span>
-      <div class="mail-text">
-        <b>{mail.text}</b>
-        {held ? <span>{fill('inbox.held', { harness: s.harness })}</span>
-          : <span><em class="needs">{w(unsure ? 'inbox.unconfirmed' : 'inbox.not_sent')}</em> {fill(unsure ? 'inbox.unconfirmed_why' : 'inbox.not_sent_why', { harness: s.harness })}</span>}
-      </div>
-      <span class="mail-when">{clockHere(mail.at)}</span>
-      <span class="mail-acts">
-        <Sign icon="play" label={w(unsure ? 'inbox.send_again' : 'inbox.send_now')} disabled={!connected || s.runs !== 'headless'} onClick={() => void does_('send')} />
-        <Sign icon="edit" label={w('inbox.edit')} disabled={!connected} onClick={() => void edit(agent, mail.id)} />
-        <Sign icon="bin" label={w('inbox.delete')} disabled={!connected} onClick={() => setSure(true)} />
-      </span>
-      {sure && <Confirm act="delete_message" onProceed={async () => void (await does_('delete'), setSure(false))} onClose={() => setSure(false)} />}
-    </div>
-  );
-}
-
-/** Its count is of what waits for the person; one they hold goes by itself. */
-function InboxButton({ agent, mails }: { agent: string; mails: Mail[] }) {
-  const n = mails.filter((x) => x.state !== 'held').length;
-  const on = open.value?.agent === agent && open.value.menu === 'inbox';
-  const said = mails.length ? `${w('inbox.title')} ${mails.length}` : w('inbox.title');
-  return (
-    <div class="bell-at">
-      <button class={n ? 'bell inbox bell--on' : mails.length ? 'bell inbox inbox--held' : 'bell inbox'} type="button" aria-label={said} title={w('inbox.title')} aria-expanded={on} onClick={() => toggle(agent, 'inbox')}>
-        <Icon name="inbox" />
-        {n > 0 && <span class="bell-n" aria-hidden="true">{n}</span>}
-      </button>
-    </div>
-  );
-}
+/** A list over the foot, open. */
+const useShut = (on: boolean, inside: string) => useLayer(on, 'menu', () => (open.value = null), inside);
 
 /** The line of a session's Eval; `on` is the Eval whose own page it stands on. */
 export function EvalLineRow({ agent, s, wide, on }: { agent: string; s: AgentSession; wide: boolean; on?: string }) {
@@ -95,7 +52,6 @@ export function EvalLineRow({ agent, s, wide, on }: { agent: string; s: AgentSes
   };
   return (
     <div class="evline">
-      <InboxButton agent={agent} mails={s.inbox} />
       {opens ? <button class="evline-said" type="button" onClick={openIt}>{said}<i aria-hidden="true">›</i></button> : <div class="evline-said">{said}</div>}
       {line?.is === 'reading' ? (
         <Running label={w('evline.stop')} stop={() => void act({ act: 'stop', project, eval: line.eval })} />
@@ -220,18 +176,19 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
   const works = s?.turn === true && m.sessions.value[agent]?.stands.mark === 'works';
   // Nothing to send: neither words nor a file.
   const empty = !draft.trim() && added.length === 0;
-  const stops = works && empty && connected;
-  // It works, by itself or through a subagent: a message can wait for its end.
-  const holds = s?.runs === 'headless' && (s.turn === true || m.sessions.value[agent]?.stands.mark === 'works') && !empty && m.takes.value.includes('hold');
-  const menu = open.value?.agent === agent ? open.value.menu : null;
-  const give = (hold: boolean) => {
+  // Its question is answered first: until then its field takes nothing, and its turn can be stopped.
+  const asks = isAsking(s);
+  const stops = (asks || (works && empty)) && connected;
+  const menu = !asks && open.value?.agent === agent ? open.value.menu : null;
+  const send = (e: Event) => {
+    e.preventDefault();
+    if (asks) return;
     const { draft: text, step } = talkOf(agent);
     const files = addedTo(agent);
     if ((!text.trim() && files.length === 0) || !connected || files.some((a) => !a.file)) return;
     setDraft(agent, '', null);
-    void say(agent, text, step, took(agent), hold);
+    void say(agent, text, step, took(agent));
   };
-  const send = (e: Event) => (e.preventDefault(), give(false));
   // The files the `@` word at the caret names, as the machine finds them;
   // `moved`, the one the keys went to since the last letter, the first until then.
   const [files, setFiles] = useState<{ found: string[]; moved: string | null } | null>(null);
@@ -287,7 +244,7 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
     const files = filesOf(e.clipboardData);
     if (files.length === 0) return;
     e.preventDefault();
-    if (connected && m.takes.value.includes('files')) add(agent, files, true);
+    if (connected && !asks && m.takes.value.includes('files')) add(agent, files, true);
   };
   // One line at rest; the words have the width once they need it, and always
   // on a phone and in a narrow column. The box grows to five lines, then
@@ -308,11 +265,12 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
     return () => seen.disconnect();
   }, [draft, wide, s?.model, s?.effort, s && filled(s), step, added.length]);
   const name = to ?? (wide ? `${a?.project.split('/').pop() ?? ''} · ${harness}` : harness);
+  const first = fill('composer.answer_first', { harness });
   const full = s && filled(s);
   const opens = s && (s.models.length > 0 || slides(s) || usesOf(s, Date.now(), 0).length > 0);
   const picks = s && (s.model || full !== null) && (
     <span class="msg-set">
-      <button class="msg-pick msg-pick--model" type="button" aria-label={w('composer.panel')} aria-haspopup="dialog" aria-expanded={menu === 'model'} disabled={!connected || !opens} onClick={() => toggle(agent, 'model')}>
+      <button class="msg-pick msg-pick--model" type="button" aria-label={w('composer.panel')} aria-haspopup="dialog" aria-expanded={menu === 'model'} disabled={!connected || !opens || asks} onClick={() => toggle(agent, 'model')}>
         <span>{called(s.models, s.model)}</span>
         {s.effort && s.efforts.length > 0 && <i>{called(s.efforts, s.effort)}</i>}
         {full !== null && <i>{fill('uses.percent', { n: String(full) })}</i>}
@@ -324,19 +282,19 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
       <form class={step ? `composer composer--step ${stepClass(step)}` : 'composer'} ref={form} onSubmit={send}>
         {menu === 'steps' && <Ring picked={step} pick={(to) => setDraft(agent, draft, to)} shut={() => (open.value = null)} />}
         {s && menu === 'model' && <ModelPanel agent={agent} s={s} />}
-        {files && <Files found={files.found} chosen={chosen} pick={choose} />}
+        {files && !asks && <Files found={files.found} chosen={chosen} pick={choose} />}
         {added.length > 0 && <AddedFiles agent={agent} files={added} />}
         <span class="msg-left">
-          <RingKey picked={step} open={menu === 'steps'} press={() => toggle(agent, 'steps')} />
-          <Sign icon="add" label={w('composer.add')} class="msg-add" disabled={!connected || !m.takes.value.includes('files')} onMouseDown={(e) => e.preventDefault()} onClick={() => picker.current?.click()} />
+          <RingKey picked={step} open={menu === 'steps'} off={asks} press={() => toggle(agent, 'steps')} />
+          <Sign icon="add" label={w('composer.add')} class="msg-add" disabled={!connected || asks || !m.takes.value.includes('files')} onMouseDown={(e) => e.preventDefault()} onClick={() => picker.current?.click()} />
           <input ref={picker} type="file" multiple hidden onChange={(e) => (add(agent, [...(e.currentTarget.files ?? [])]), (e.currentTarget.value = ''))} />
         </span>
-        <textarea ref={field} rows={1} class="message-input" aria-label={fill('composer.placeholder', { to: name })} placeholder={fill('composer.placeholder', { to: name })} value={draft}
+        <textarea ref={field} rows={1} class="message-input" aria-label={fill('composer.placeholder', { to: name })} placeholder={asks ? first : fill('composer.placeholder', { to: name })} disabled={asks} value={draft}
           onInput={(e) => (menu === 'steps' && (open.value = null), setDraft(agent, (e.target as HTMLTextAreaElement).value), look())} onKeyDown={onKey} onBlur={shut} onPaste={paste} />
-        {picks}
-        {holds && <button class="msg-pick msg-hold" type="button" disabled={!connected || arrives} onMouseDown={(e) => e.preventDefault()} onClick={() => give(true)}>{w('composer.hold')}</button>}
+        {/* A draft stays in the field: why it cannot go is said beside the button. */}
+        {asks && draft ? <span class="msg-set msg-first">{first}</span> : picks}
         {stops ? <Running label={w('session.stop_turn')} stop={() => void does(agent, { verb: 'cancel' })} />
-          : <button class="send-key" type="submit" aria-label={w('composer.send')} title={w('composer.send')} disabled={!connected || arrives} onMouseDown={(e) => e.preventDefault()}><Icon name="play" /></button>}
+          : <button class="send-key" type="submit" aria-label={w('composer.send')} title={w('composer.send')} disabled={!connected || arrives || asks} onMouseDown={(e) => e.preventDefault()}><Icon name="play" /></button>}
       </form>
     </div>
   );
@@ -351,7 +309,7 @@ export const drops = (agent: string) => ({
   onDrop: (e: DragEvent) => {
     const s = m.sessions.value[agent]?.session;
     const a = m.agents.value.find((x) => x.agent === agent);
-    if (holdsFiles(e) && m.link.value === 'connected' && m.takes.value.includes('files') && (s ? !s.judge && takes(s) : a?.running)) add(agent, filesOf(e.dataTransfer));
+    if (holdsFiles(e) && m.link.value === 'connected' && m.takes.value.includes('files') && (s ? !s.judge && takes(s) && !isAsking(s) : a?.running)) add(agent, filesOf(e.dataTransfer));
   },
 });
 
@@ -373,20 +331,15 @@ function Heard() {
 export function Foot({ agent, wide, on, coachOf }: { agent: string; wide: boolean; on?: string; coachOf?: string }) {
   const a = [...m.agents.value, ...m.judges.value].find((x) => x.agent === agent);
   const s = m.sessions.value[agent]?.session ?? null;
-  const inbox = open.value?.agent === agent && open.value.menu === 'inbox' && s !== null;
-  // A press in the confirmation a message's Delete opens leaves the inbox open.
-  useShut(inbox, '.mails-at, .inbox, .sure-backdrop');
   const body = () => {
     // A judge is read, never written to.
     if (!a || a.judge || s?.judge) return null;
     if (!s) return a.running ? <Composer agent={agent} wide={wide} /> : null;
     if (s.runs === 'ended' || s.runs === 'closed') return <ResumeFoot resume={() => void does(agent, { verb: 'resume' })} />;
     if (!takes(s)) return null;
-    const asks = talkOf(agent).answering;
-    const reviews = !!asks && !asks.closed && (asks.need.is === 'hooks' || asks.need.is === 'servers');
     return (
       <>
-        {!coachOf && !reviews && !makingOfAgent(agent) && <EvalLineRow agent={agent} s={s} wide={wide} on={on} />}
+        {!coachOf && !makingOfAgent(agent) && <EvalLineRow agent={agent} s={s} wide={wide} on={on} />}
         <Composer agent={agent} wide={wide} to={coachOf && (wide ? `${titleOf(coachOf)} · ${w('team.coach_name')}` : w('team.coach_name'))} />
       </>
     );
@@ -394,14 +347,6 @@ export function Foot({ agent, wide, on, coachOf }: { agent: string; wide: boolea
   return (
     <div class={wide ? 'agent--wide foot' : 'foot'} {...drops(agent)}>
       <FailedLine />
-      {inbox && (
-        <div class="mails-at">
-          <div class="mails" role="dialog" aria-label={w('inbox.title')}>
-            <div class="mails-head"><b>{w('inbox.title')}</b><span>{s.inbox.length}</span><span class="spacer" /><Sign icon="close" label={w('act.close')} class="icon-act bare" onClick={() => (open.value = null)} /></div>
-            {s.inbox.map((x) => <Letter key={x.id} agent={agent} s={s} mail={x} />)}
-          </div>
-        </div>
-      )}
       <Heard />
       {body()}
     </div>

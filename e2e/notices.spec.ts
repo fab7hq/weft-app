@@ -5,7 +5,7 @@ import { CLAUDE, CODEX, at, told } from './sample';
 import { waitingView } from './teams';
 
 const asking = () => told(CLAUDE, 'claude', { asks: [permission] }, { ...needs('asks permission'), question: 'Run cargo publish --dry-run?' });
-const bell = (a: At) => a.page.locator('.bell:not(.inbox)');
+const bell = (a: At) => a.page.locator('.bell');
 const list = (a: At) => a.page.locator('.notices-list .notice');
 
 test('grey with nothing waiting, amber with how many; it follows the machine', async ({ begin }) => {
@@ -20,7 +20,7 @@ test('grey with nothing waiting, amber with how many; it follows the machine', a
   await expect(a.page.locator('.notices-none')).toBeVisible();
 });
 
-test('a row goes to what waits, put away or not; Close answers nothing and the bell keeps it', async ({ begin }) => {
+test('a row goes to what waits, and the bell keeps it until it is answered', async ({ begin }) => {
   const a = await begin(base((s) => void (s.sessions[CLAUDE] = asking())));
   await open(a);
   await bell(a).click();
@@ -29,8 +29,6 @@ test('a row goes to what waits, put away or not; Close answers nothing and the b
   await list(a).click();
   const request = a.page.locator('.req');
   await expect(request).toBeVisible();
-  await request.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(request).toHaveCount(0);
   expect(a.machine.of('session')).toHaveLength(0);
   if (!a.wide) await button(a, '‹ weft').click();
   await expect(bell(a)).toHaveAccessibleName('Notifications 1');

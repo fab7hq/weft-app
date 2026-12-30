@@ -67,7 +67,7 @@ describe('the bell', () => {
     const views = weaves();
     views['/studio'][0].items.ask_g2.ready_at = at(29, 11);
     const evals = { '/studio': [{ eval: 'evl_1', unit: 'item:ask_g2', state: 'done' as const, title: '1 to look at', at: at(29, 11, 2), harness: null, session: null }], fab7: [{ eval: 'evl_2', unit: 'session:s', state: 'failed' as const, title: 'Nothing was read', at: at(30, 9), harness: 'codex', session: 'fix login' }] };
-    const of = (away: Parameters<typeof noticesOf>[3]) => noticesOf(agents, views, evals, away, (a) => (a === 'w-0' ? 'fix login' : null), asks, NOW, 0);
+    const of = (away: Parameters<typeof noticesOf>[3]) => noticesOf(agents, views, evals, away, (a) => (a === 'w-0' ? 'fix login' : null), asks, () => [], NOW, 0);
     const list = of(none);
     expect(said(list)).toEqual([
       ['agent', 'asks', 'weft · claude · fix login', 'Waits for your input', '11:44'],
@@ -94,5 +94,15 @@ describe('the bell', () => {
     const asking = said(list).filter(([, state]) => state === 'asks');
     expect(said(of({ before: NOW, ids: {} }))).toEqual(asking);
     expect(said(of(null))).toEqual(asking);
+  });
+
+  it('has each message that stays until the person acts, and none that goes by itself', () => {
+    const x = (id: string, state: 'waiting' | 'not_sent' | 'unconfirmed', team = false) => ({ id, text: id, at: at(30, 11), state, team });
+    const messages = () => [x('a', 'unconfirmed'), x('b', 'not_sent'), x('c', 'waiting'), x('d', 'not_sent', true)];
+    const agents = [agent('w-0', '/studio/weft', 'claude', 'ready', at(30, 11))];
+    const of = (ids: Record<string, number>) => said(noticesOf(agents, {}, {}, { before: 0, ids }, () => null, () => null, messages, NOW, 0));
+    const again = ['agent', 'asks', 'weft · claude', 'Send your message again?', '11:00'];
+    expect(of({})).toEqual([again, ['agent', 'failed', 'weft · claude', 'Your message was not sent', '11:00']]);
+    expect(of({ 'message a': at(30, 11), 'message b': at(30, 11) })).toEqual([again]);
   });
 });

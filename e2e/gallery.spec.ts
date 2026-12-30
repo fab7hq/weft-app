@@ -1,7 +1,7 @@
 // `npm run gallery`: every screen at its card's frame, named as its card is,
 // to be looked at beside it; `SHEET=light npm run gallery` on the light sheet. Not a check: nothing here says how one looks.
 import { mkdirSync } from 'node:fs';
-import { agent, base, busy, button, claudeIs, codex, codexIs, evalPage, expect, field, filesSent, inbox, item, needs, open, permission, refreshed, row, team, test, woken, works, type At } from './app';
+import { agent, base, busy, button, claudeIs, codex, codexIs, evalPage, expect, field, filesSent, inbox, item, needs, open, permission, refreshed, row, team, test, woken, works, type At, waits } from './app';
 import { project, sessionOf, step, steps } from './fake-machine';
 import { FAILED_VIEW, FOUND, REMOVED_VIEW, headOf } from './evals';
 import { person, signIn } from './seed';
@@ -116,11 +116,6 @@ const SCREENS: Record<string, Screen> = {
     await agent(at);
     await expect(at.page.locator('.sent-files img')).toHaveCount(2);
   } },
-  hold: { sample: claudeIs({ ...works, inbox: [{ id: 'h1', text: 'Then add a test for the second try', at: at(11, 23), state: 'held', team: false }] }), run: async (at) => {
-    await agent(at);
-    await field(at).fill('And update the notes');
-    if (at.wide) await button(at, 'Inbox 1').click();
-  } },
   'steps-picked': { run: async (at) => {
     await agent(at);
     await button(at, 'Steps').click();
@@ -144,14 +139,17 @@ const SCREENS: Record<string, Screen> = {
   working: { sample: claudeIs(works, {}, (s) => {
     s.conversations[CLAUDE] = [ASK, FIRST, MORE, { id: '3.0', kind: 'agent', at: at(11, 22), text: 'Adding the second try now.' }, ...step('4.0', 'Read', 'src/login.rs', at(11, 22), false), ...step('5.0', 'Update', 'src/login.rs', at(11, 22), null)];
   }), run: agent },
-  'inbox-unsent': { sample: codexIs({ inbox: [inbox[1]] }, { stands: { mark: 'unknown', said: '1 in its inbox' } }), run: codex },
-  inbox: { sample: claudeIs({ ...works, inbox }, { stands: { mark: 'works', said: '3 in its inbox' } }, (s) => {
-    s.conversations[CLAUDE] = [ASK, FIRST, MORE, { id: '3.0', kind: 'agent', at: at(11, 31), text: 'The token refreshes 60 s early now. Reading the tests next.' }];
-  }), run: async (at) => {
+  'question-draft': { sample: claudeIs({ eval: { is: 'works' } }, {}, (s) => (s.conversations[CLAUDE] = [ASK, ...TOOLS.slice(0, 2)])), run: async (at) => {
     await agent(at);
-    await button(at, /^Inbox/).click();
-    await expect(at.page.locator('.mail').first()).toBeVisible();
+    await field(at).fill('Then show it on the account page');
+    const options = [{ label: 'Try once more, then sign out', about: 'A short drop in the network goes unnoticed' }, { label: 'Sign out at once', about: 'Simplest, and nobody stays signed in by mistake' }];
+    at.machine.told(CLAUDE, { turn: true, asks: [{ id: 2, child: null, questions: [{ text: 'what should a failed refresh do?', many: false, options }] }] }, needs('asks a question'));
+    await at.page.getByRole('radio').first().click();
   } },
+  'not-delivered': { sample: claudeIs({ eval: { is: 'check', files: 3 }, inbox: inbox.slice(0, 2) }, {}, (s) => {
+    s.conversations[CLAUDE] = [MORE, { id: '3.0', kind: 'agent', at: at(11, 24), text: 'Done. A failed refresh is tried once more, then the person is signed out.' }];
+  }), run: agent },
+  waits: { sample: claudeIs({ runs: 'terminal', inbox: [inbox[0], waits] }), run: agent },
   trust: { sample: () => {
     const s = sample();
     const a = tab('f0f0f0f0f0f0-0', 'login-theme', 'claude', 'waiting');
@@ -188,7 +186,7 @@ const SCREENS: Record<string, Screen> = {
   }, run: async (at) => {
     if (at.wide) await agent(at);
     else await open(at);
-    await at.page.locator('.bell:not(.inbox)').first().click();
+    await at.page.locator('.bell').first().click();
     await expect(at.page.locator('.notice').first()).toBeVisible();
   } },
   model: { sample: claudeIs(USED), run: async (at) => {

@@ -1,4 +1,4 @@
-/* A session's page: what its agent asks, its Eval line, its inbox and the message field; and the one system of buttons. `.phone` is on the page's root on a phone. */
+/* A session's page: what its agent asks, its Eval line and the message field; and the one system of buttons. `.phone` is on the page's root on a phone. */
 .msg-pick[aria-expanded="true"] { border-color: var(--fab7-accent); color: var(--fab7-accent); background: var(--fab7-selected); }
 .send-key[disabled] { opacity: .45; }
 /* A list that opens above the message field. */
@@ -110,29 +110,7 @@ button.evline-said { cursor: pointer; }
 .phone .icon-act, .phone .is-icon { width: 44px; height: 44px; }
 .phone .seal-quiet.is-icon { margin: -12px -14px -12px 0; }
 .is-icon.team-btn--go { color: var(--fab7-on-button); }
-/* A session's inbox: on the bar a sign and what waits, then a list like mail. */
-.evline-said { padding-left: 14px; border-left: 1px solid var(--fab7-line); min-height: 20px; }
-.mails-at { position: relative; z-index: 8; }
-.mails-at > .mails { position: absolute; left: 12px; right: 12px; bottom: 8px; border: 1px solid var(--fab7-accent); background: var(--fab7-panel); border-radius: var(--weft-radius-panel); }
-.mails-at > .mails { max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; }
-.mails-head { position: sticky; top: 0; background: inherit; display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 8px 0 14px; font-size: 14px; }
-.mails-head > b { font-weight: 600; }
-.mails-head > span { color: var(--fab7-muted); }
-.mail { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; padding: 10px 14px; border-top: 1px solid var(--fab7-line); font-size: 13px; line-height: 19px; }
-.mail-mark { font-size: 11px; color: var(--fab7-muted); }
-.mail-mark.needs { color: var(--fab7-amber); }
-.mail-mark.good { color: var(--fab7-teal); }
-.mail-text { min-width: 0; }
-.mail-text > b { display: block; font-weight: 500; color: var(--fab7-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mail-text > span { display: block; font-size: 12px; color: var(--fab7-muted); }
-.mail-text em { font-style: normal; color: var(--fab7-text); }
-.mail-text em.needs { color: var(--fab7-amber-text); }
-.mail-when { font-size: 12px; color: var(--fab7-faint); }
-.mail-acts { display: flex; gap: 6px; }
-.phone .mail { grid-template-columns: 14px minmax(0, 1fr) auto; align-items: start; padding: 14px 16px; font-size: 14px; }
-.phone .mail-text > b { white-space: normal; overflow-wrap: anywhere; }
-.phone .mail-text > span { margin-top: 2px; font-size: 13px; }
-.phone .mail-acts { grid-column: 2 / -1; margin-top: 6px; }
+.evline-said { min-height: 20px; padding-left: 4px; }
 /* The last row of a request: write instead, and Send. */
 .pending-head { align-items: center; }
 :root:not(.phone) .eval-ask .pending-read { right: 62px; }
@@ -173,7 +151,7 @@ button.evline-said { cursor: pointer; }
 .msg-file > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .msg-file--going > :not(button) { opacity: .45; }
 .composer--tall:has(.msg-files) > .message-input { grid-area: 2 / 1 / auto / -1; }
-.composer--tall:has(.msg-files) > :is(.msg-left, .msg-set, .msg-hold, .send-key) { grid-row: 3; }
+.composer--tall:has(.msg-files) > :is(.msg-left, .msg-set, .send-key) { grid-row: 3; }
 /* What opens over the field: the app's models, its efforts, the project's files. */
 .composer > .model-panel { left: auto; right: 52px; bottom: calc(100% + 8px); width: 300px; padding-bottom: 12px; }
 .model-panel > section:first-child > .ask-to-heading { border-top: 0; }
@@ -201,13 +179,6 @@ button.evline-said { cursor: pointer; }
 .evline { padding: 10px clamp(12px, calc(100% - 740px), 20px) 4px; }
 .evline > .send-key { width: 42px; margin-right: 6px; }
 .phone .evline > .send-key { width: 50px; }
-.evline .bell-at { margin-left: 1px; }
-.inbox:not(.bell--on) { color: var(--fab7-muted); }
-.inbox.inbox--held { color: var(--fab7-text); }
-.inbox.bell--on { color: var(--fab7-amber-text); }
-.phone .evline .bell { width: 44px; height: 44px; }
-.evline-said { border-left: 0; padding-left: 4px; }
-.mails-at > .mails { left: clamp(12px, calc(100% - 740px), 20px); right: clamp(12px, calc(100% - 740px), 20px); bottom: 2px; }
 .held { padding-inline: clamp(14px, calc(100% - 740px), 20px); }
 /* A session that does not run: Resume. */
 .resume-foot { flex: none; display: flex; justify-content: center; padding: 14px 12px; border-top: 1px solid var(--fab7-line); background: var(--fab7-panel); }
@@ -224,12 +195,10 @@ button.evline-said { cursor: pointer; }
 .phone .coach-side .team-btn { height: 44px !important; }
 .composer > .msg-set { overflow: hidden; justify-content: flex-end; }
 .composer--tall { grid-template-columns: auto 0 minmax(0, 1fr) auto; }
-.msg-hold { border: 1px solid var(--fab7-line-hover); padding: 0 12px; }
-.composer:not(.composer--tall):has(.msg-hold) { grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
-.composer--tall:has(.msg-hold) { grid-template-columns: auto 0 minmax(0, 1fr) auto auto; }
-.composer--tall > .msg-hold { grid-row: 2; grid-column: 4; }
-.composer--tall:has(.msg-hold) > .send-key { grid-column: 5; }
-.phone .composer:has(.msg-hold) .msg-pick--model > i { display: none; }
+/* While its agent asks: the draft and the model faint, and why beside the button. */
+.composer > .message-input:disabled { opacity: 1; color: var(--fab7-muted); -webkit-text-fill-color: currentColor; }
+.msg-pick:disabled { opacity: .45; cursor: default; }
+.msg-first { padding-right: 6px; color: var(--fab7-muted); font: 400 13px/18px var(--font-sans); white-space: nowrap; }
 .msg-pick--model { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
 .msg-pick--model > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .msg-pick--model > i { flex: none; font-size: 13px; color: var(--fab7-muted); }

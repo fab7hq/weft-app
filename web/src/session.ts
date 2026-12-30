@@ -26,7 +26,7 @@ export interface Ask {
   also?: Record<string, unknown>;
   for_session?: boolean;
 }
-export interface Message { id: string; text: string; at: number; state: 'held' | 'waiting' | 'handed' | 'not_sent' | 'unconfirmed'; team: boolean; sent?: Stepped; files?: string[] }
+export interface Message { id: string; text: string; at: number; state: 'waiting' | 'handed' | 'not_sent' | 'unconfirmed'; team: boolean; sent?: Stepped; files?: string[]; /** The file that was gone as it was to go. */ gone?: string }
 /** What its turn does, by its app's own events: none while the app says nothing more. `since`, in milliseconds. */
 export type Doing =
   | { kind: 'thinking'; since: number }
@@ -92,7 +92,7 @@ export interface AgentSession {
   unit: string | null;
   eval: EvalLine | null;
   sending: Message[];
-  /** Back with the person: not sent, or with no sign that it arrived. */
+  /** Not with the agent: one that waits until it can take it, one not sent, or one with no sign that it arrived. */
   inbox: Message[];
   /** What its turn does now. */
   doing?: Doing | null;
@@ -271,6 +271,20 @@ export function lasted(since: number | null, now: number): string | null {
 /** Whether it takes messages: its foot has its Eval line and its message field. */
 export const takes = (s: AgentSession) => (s.runs === 'starting' || s.runs === 'headless') && !s.signed_out;
 
+/** Whether it takes words now: what it asks is answered first. */
+export const asks = (s: AgentSession | null) => (s?.asks.length ?? 0) > 0;
+
+/** Why a message that is not with the agent is not: when one that waits goes, or what became of any other. */
+export function whyOf(s: AgentSession, x: Message): string {
+  const say = (key: string) => fill(key, { harness: s.harness });
+  if (x.state === 'unconfirmed') return say('message.unconfirmed_why');
+  if (x.state === 'not_sent') return x.gone ? fill('message.gone', { name: x.gone }) : say('message.not_sent_why');
+  if (s.runs === 'opening' || s.runs === 'terminal') return say('message.waits_terminal');
+  if (!isHere(s)) return say('message.waits_run');
+  if (s.signed_out) return say('message.waits_sign_in');
+  return say(asks(s) ? 'message.waits_answer' : 'message.waits_run');
+}
+
 /** What stops the session until the person acts. */
 export type Need = { is: 'trust' } | { is: 'signed_out' } | { is: 'hooks' | 'servers'; n: number } | { is: 'ask'; id: number };
 
@@ -278,7 +292,6 @@ export function needOf(s: AgentSession): Need | null {
   if (!isHere(s) || s.runs === 'opening' || s.runs === 'terminal') return null;
   if (s.runs === 'untrusted') return { is: 'trust' };
   if (s.signed_out) return { is: 'signed_out' };
-  // Put away, what its app asks in its own terminal must not hide a request.
   if (s.asks.length) return { is: 'ask', id: s.asks[0].id };
   if (s.hooks_to_review > 0) return { is: 'hooks', n: s.hooks_to_review };
   return s.servers_to_review > 0 ? { is: 'servers', n: s.servers_to_review } : null;
@@ -304,8 +317,8 @@ export interface Answering {
   /** Of each thing to choose, the options picked and the words written. */
   picked: number[][];
   own: string[];
-  /** Put away: the agent still waits. */
-  closed: boolean;
+  /** The answer is on its way: it shows again if that could not be taken. */
+  sent: boolean;
 }
 
 const askOf = (s: AgentSession, need: Need) => (need.is === 'ask' ? s.asks.find((a) => a.id === need.id) : undefined);
@@ -315,7 +328,7 @@ export function answeringOf(s: AgentSession): Answering | null {
   if (!need) return null;
   const ask = askOf(s, need);
   const parts = ask ? chooses(ask, s.harness).length : 0;
-  return { need, picked: Array.from({ length: parts }, () => []), own: Array.from({ length: parts }, () => ''), closed: false };
+  return { need, picked: Array.from({ length: parts }, () => []), own: Array.from({ length: parts }, () => ''), sent: false };
 }
 
 const put = <T>(all: T[], at: number, one: T) => all.map((x, n) => (n === at ? one : x));

@@ -9,7 +9,6 @@ import { useLayer } from '../layers';
 import * as m from '../machine';
 import { back, go, here, swap, type View } from '../nav';
 import { type Notice, type State, noticesOf } from '../notices';
-import { back as again } from '../talks';
 import { capital } from '../weave';
 import { w } from '../words';
 import { Icon } from './Icon';
@@ -36,10 +35,12 @@ function asks(agent: string): string | null {
   return told?.question ?? (told?.asks_for ? capital(told.asks_for) : null);
 }
 
+const messages = (agent: string) => m.sessions.value[agent]?.session.inbox ?? [];
+
 /** The bell's list, now. */
 export const notices = () => {
   const evals = Object.fromEntries(m.tree.value.map((p) => [p.project, p.ended_evals ?? []]));
-  return noticesOf(m.agents.value, m.weaves.value, evals, m.away.value, sessionTitle, asks, Date.now());
+  return noticesOf(m.agents.value, m.weaves.value, evals, m.away.value, sessionTitle, asks, messages, Date.now());
 };
 
 /** The page gone to shows what a notification is about: it is seen. */
@@ -93,8 +94,6 @@ function openNotice(machine: string, n: Notice, wide: boolean): void {
   const same = a.is === 'team' && v?.name === 'team' && v.project === a.project && v.weave === a.weave;
   if (!wide || same) swap(to);
   else go(to);
-  // Put away on this device, its request is shown again.
-  if (a.is === 'agent') again(a.agent);
 }
 
 /** Every notification that asks nothing, put away. */

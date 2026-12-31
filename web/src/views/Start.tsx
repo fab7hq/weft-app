@@ -6,9 +6,10 @@ import { type ComponentChildren, Fragment } from 'preact';
 import { useState } from 'preact/hooks';
 import { type Account, rests as restsAs, restsFor } from '../apps';
 import type { Machine } from '../api';
-import * as m from '../machine';
-import { back, still, swap } from '../nav';
-import { during, failed } from '../waits';
+import * as m from '../said';
+import { back } from '../nav';
+import { startAgent } from '../starting';
+import { failed } from '../waits';
 import { fill, w } from '../words';
 import { useSupported } from './Apps';
 import { Sign } from './Icon';
@@ -100,14 +101,9 @@ export function StartPage({ machine, from, harness, project, wide }: { machine: 
   const of = usePick(project, harness);
   const runs = useAccounts(project, of.pick?.harness);
   // Starting… in the bar's place until it runs, a second press doing nothing; why not stays here after.
-  const start = async () => {
-    if (!of.pick) return;
-    const here = still();
-    const answer = await during({ of: `start ${project} ${of.pick.harness}`, words: fill('wait.starting', { harness: of.pick.harness }), about: project }, () => m.request({ type: 'start', project, harness: of.pick!.harness, account: runs.as }));
-    if (answer?.type === 'ok' && answer.agent && here()) swap({ name: 'agent', machine: machine.id, agent: String(answer.agent) });
-  };
+  const start = () => of.pick && void startAgent(machine.id, project, of.pick.harness, runs.as);
   return (
-    <StartFrame title={fill('web.start.in', { project })} from={from} phone={!wide} can={!!of.pick} start={() => void start()}>
+    <StartFrame title={fill('web.start.in', { project })} from={from} phone={!wide} can={!!of.pick} start={start}>
       <p class="start-lede">{w('web.start.runs_on')}</p>
       <PickApp machine={machine} phone={!wide} label={w('start.title')} of={of} runs={runs} />
     </StartFrame>

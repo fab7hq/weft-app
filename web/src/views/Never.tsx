@@ -1,6 +1,7 @@
 // What judges never do while an Eval reads.
 import { useEffect, useState } from 'preact/hooks';
-import * as m from '../machine';
+import { readSettings, setSetting } from '../saved';
+import * as m from '../said';
 import { withDeny } from '../settings';
 import { fill, w } from '../words';
 import { Unsaved } from './Unsaved';
@@ -13,14 +14,14 @@ function useNever(): Rules | null {
   const [rules, setRules] = useState<Rules | null>(null);
   const said = m.settings.value;
   useEffect(() => {
-    void m.readSettings('rules').then((r) => setRules(r as Rules | null));
+    void readSettings('rules').then((r) => setRules(r as Rules | null));
   }, [said]);
   return rules;
 }
 
 /** Set what judges must not do. */
 function setDeny(lines: string[]) {
-  void m.setSetting(['ringframe', 'eval', 'deny'], lines);
+  void setSetting(['ringframe', 'eval', 'deny'], lines);
 }
 
 /** A text kept on Enter or leaving: a line judges must not do. */

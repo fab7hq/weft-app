@@ -7,24 +7,25 @@
 // ring of reads, and the list fills in as the reads come back.
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Machine } from '../api';
-import { type Head, type Item, MARK, type Payload, aside, chosen, pageOf, place, quoteInto, ruleOf, sections, tint, toItem, toLines, windowsOf } from '../evalview';
+import { type Item, MARK, type Payload, aside, chosen, pageOf, place, quoteInto, ruleOf, sections, tint, toItem, toLines, windowsOf } from '../evalview';
 import { byOn, evalLines, stepLine } from '../jobs';
 import { RuleBlock } from './Rule';
-import * as m from '../machine';
+import { link } from '../machine';
+import * as m from '../said';
 import { back, go, leave, swap } from '../nav';
 import { decidedAt, noteNotAdded } from '../seal';
 import type { NotRead } from '../skip';
 import { setDraft, talkOf } from '../talks';
 import { fill, w } from '../words';
-import { readOf } from '../waits';
+import { evalPage } from '../evalreading';
 import { Foot } from './Foot';
 import { Sign } from './Icon';
 import { Facts } from './Page';
 import { Reading, Ring, Running, StopEval } from './Running';
-import { sealing } from './Seal';
-import { undo } from './Undo';
+import { sealing } from '../sealing';
+import { undo } from '../undoing';
 import { NotReadSection } from './Skip';
 import { Coming, ReadFailed, Steps, useNow } from './Wait';
 import { NotKnown, Note } from './Note';
@@ -161,38 +162,21 @@ function LinesOf({ v, item, wide, backTo }: { v: Payload; item: Item; wide: bool
 }
 
 export function EvalView({ machine, project, eval: id, at, wide = false }: { machine: Machine; project: string; eval: string; at?: string; wide?: boolean }) {
-  const [read, setRead] = useState<{ v: Payload; head: Head | null; agent: string | null } | null>(null);
+  const shown = useMemo(() => evalPage(project, id), [project, id]);
+  const read = shown.read.value;
   const v = read?.v ?? null;
   const head = read?.head ?? null;
   const agent = read?.agent ?? null;
   // Its facts move on as its session does, and as the person decides.
   const told = agent ? m.sessions.value[agent] : undefined;
   // Why it could not be read: said where it would be, until Try again.
-  const [failed, setFailed] = useState<string | null>(null);
-  const [tick, setTick] = useState(0);
-  const connected = m.link.value === 'connected';
-  useEffect(() => {
-    if (!connected) return;
-    let gone = false;
-    void m.request({ type: 'read', what: 'eval_view', project, eval: id })?.then((a) => {
-      const r = readOf<Payload>(a, 'eval_view');
-      if (gone) return;
-      if (r.got) (setRead({ v: r.got, head: (a.head as Head | undefined) ?? null, agent: (a.agent as string | null | undefined) ?? null }), setFailed(null));
-      else if (r.failed) setFailed(r.failed);
-    });
-    return () => {
-      gone = true;
-    };
-  }, [id, tick, connected, told, decidedAt.value]);
+  const failed = shown.failed.value;
+  const connected = link.value === 'connected';
+  useEffect(() => (connected ? shown.open() : undefined), [id, shown.tries.value, connected, told, decidedAt.value]);
   // While the Eval runs, read it again as the reads come back.
-  useEffect(() => {
-    if (!v || v.closed || failed) return;
-    const t = setTimeout(() => setTick((n) => n + 1), 2000);
-    return () => clearTimeout(t);
-  }, [read]);
-  const again = () => (setFailed(null), setTick((n) => n + 1));
+  useEffect(shown.follow, [read]);
   // Until it is read, lines breathe where it will be; a read that failed says why.
-  const still = failed ? <ReadFailed text={fill('wait.could_not_read', { why: failed })} again={again} /> : !v && <Coming />;
+  const still = failed ? <ReadFailed text={fill('wait.could_not_read', { why: failed })} again={shown.again} /> : !v && <Coming />;
   const page = pageOf(at);
   const running = !!v && !v.closed && !!v.progress;
   const to = (where: string, push: boolean) => (push ? go : swap)({ name: 'eval', machine: machine.id, project, eval: id, at: where });
@@ -325,7 +309,7 @@ export function EvalOpening({ project, unit, from, wide }: { project: string; un
   const list = <List v={NOTHING} notRead={[]} on={null} chevrons={false} open={() => {}} />;
   const run = (
     <div class={wide ? 'ev-run ev-run--wide' : 'ev-run'}>
-      <Ring progress={{ arcs: ['now', 'next', 'next'], label, note: '', steps: [], tests: [] }} small={false} />
+      <Ring progress={{ arcs: ['now', 'next', 'next'], label, note: '', steps: [] }} small={false} />
       <div class="ev-steps"><Steps lines={lines} /></div>
     </div>
   );

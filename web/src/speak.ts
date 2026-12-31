@@ -3,15 +3,16 @@
 import { effect } from '@preact/signals';
 import { type Added, addedAt, giveBack } from './added';
 import { agentTime } from './bar';
-import * as m from './machine';
-import { answerOf, keptOf } from './session';
+import { request } from './machine';
+import { sessions } from './said';
+import { type Told, answerOf, keptOf } from './session';
 import { type Step, stepOf } from './steps';
 import { answeredNow, answers, back, heardOf, talkOf } from './talks';
-import { failed } from './waits';
+import { answered, failed } from './waits';
 
-let told: Record<string, m.Told> = {};
+let told: Record<string, Told> = {};
 effect(() => {
-  const now = m.sessions.value;
+  const now = sessions.value;
   for (const [agent, t] of Object.entries(now)) if (told[agent] !== t) heardOf(agent, told[agent]?.session ?? null, t.session);
   told = now;
 });
@@ -19,7 +20,7 @@ effect(() => {
 /** Do something to its session; why not is said until the person acts again. */
 export async function does(agent: string, verb: Record<string, unknown>): Promise<Record<string, any> | null> {
   failed.value = null;
-  const r = await m.onSession(agent, verb);
+  const r = answered(await request({ type: 'session', agent, verb }));
   if ('answer' in r) return r.answer;
   failed.value = r.why;
   return null;
@@ -28,7 +29,7 @@ export async function does(agent: string, verb: Record<string, unknown>): Promis
 /** A message: the field is free at once, and has the words and the files back if they could not be taken. */
 export async function say(agent: string, text: string, step: Step | null = null, added: Added[] = []): Promise<void> {
   failed.value = null;
-  const r = m.answered(await m.request({ type: 'text', agent, text, ...(step && { step }), ...(added.length > 0 && { files: added.map((a) => a.file) }) }));
+  const r = answered(await request({ type: 'text', agent, text, ...(step && { step }), ...(added.length > 0 && { files: added.map((a) => a.file) }) }));
   if (!('why' in r)) return;
   failed.value = r.why;
   back(agent, text, step);
@@ -38,7 +39,7 @@ export async function say(agent: string, text: string, step: Step | null = null,
 /** What was chosen is answered. What its app asks for itself is answered at the machine, which reads its record again.
  * Null once answered, else why not. */
 export async function proceed(agent: string): Promise<string | null> {
-  const s = m.sessions.value[agent]?.session;
+  const s = sessions.value[agent]?.session;
   const a = talkOf(agent).answering;
   if (!s || !a || a.sent) return null;
   if (a.need.is !== 'ask') return (await does(agent, { verb: 'resume' })) ? null : failed.value;

@@ -2,9 +2,13 @@
 // on its way, and the draft; kept as the machine tells of the session again.
 import { readFileSync } from 'node:fs';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { current } from '../src/machine';
 import type { AgentSession, Message } from '../src/session';
 import { back, answers, comingOf, forget, heardOf, pick, remaining, reset, setDraft, talkOf, write } from '../src/talks';
 import { use } from '../src/words';
+
+// The page's own, which the address asks for as it is read.
+vi.hoisted(() => Object.assign(globalThis, { addEventListener: () => {}, history: { state: null, replaceState: () => {}, pushState: () => {} } }));
 
 beforeAll(() => use(JSON.parse(readFileSync('web/public/words.json', 'utf8'))));
 beforeEach(reset);
@@ -109,4 +113,22 @@ describe('a step picked for the message', () => {
     back('a', 'Move the parser out', 'plan');
     expect(talkOf('a')).toMatchObject({ draft: 'Move the parser out', step: 'plan' });
   });
+});
+
+it('two machines whose agents have one name each have their own draft', () => {
+  reset();
+  const on = (id: string) => void (current.value = { id } as typeof current.value);
+  on('one');
+  setDraft('weft:0', 'for the first');
+  on('two');
+  expect(talkOf('weft:0').draft).toBe('');
+  on('one');
+  expect(talkOf('weft:0').draft).toBe('for the first');
+  // A question answered on the machine goes, there as on one machine.
+  heardOf('weft:0', null, session({ asks: [ask(4)] }));
+  expect(talkOf('weft:0').answering).not.toBeNull();
+  heardOf('weft:0', session({ asks: [ask(4)] }), session());
+  expect(talkOf('weft:0').answering).toBeNull();
+  current.value = null;
+  reset();
 });

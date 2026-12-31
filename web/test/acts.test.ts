@@ -2,9 +2,10 @@
 // then shows it; it takes no second press; why it failed stays until the next
 // press; and an act holds its own button and no other's.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { use } from '../src/words';
 import { QUIET_MS, keyOf, press, read, shows, waits, whyOf } from '../src/acts';
 
-beforeEach(() => void vi.useFakeTimers());
+beforeEach(() => (use({ 'refused.unreached': 'No connection' }), void vi.useFakeTimers()));
 afterEach(() => void vi.useRealTimers());
 
 /** An act whose answer the test gives. */
@@ -66,7 +67,7 @@ test('a failure puts it back at rest and says why beside it, until the next pres
   again.answer(null);
   await next;
   // An act that throws says why too.
-  expect(await press(TEAM, 'run', async () => { throw new Error('no connection'); })).toBe('no connection');
-  expect(whyOf(RUN)).toBe('no connection');
+  expect(await press(TEAM, 'run', async () => { throw new TypeError('Failed to fetch'); })).toBe('No connection');
+  expect(whyOf(RUN)).toBe('No connection');
   read(TEAM);
 });

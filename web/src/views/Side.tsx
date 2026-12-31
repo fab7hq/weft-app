@@ -4,7 +4,8 @@
 // A subagent's row opens its own conversation in place of the agent's.
 import { signal } from '@preact/signals';
 import { useLayer } from '../layers';
-import * as m from '../machine';
+import { link } from '../machine';
+import * as m from '../said';
 import { type Child, type SideRow, childOf, runsIn, sideOf } from '../session';
 import { fill, w } from '../words';
 import { does } from '../speak';
@@ -100,7 +101,7 @@ function Row({ agent, pane, row }: { agent: string; pane: number | null; row: Si
         ? <button class="side-name side-open" type="button" title={row.name} aria-pressed={on} onClick={() => open(agent, pane, row.agent!)}>{row.name}</button>
         : <span class={row.code ? 'side-name mono' : 'side-name'} title={row.name}>{row.name}</span>}
       <span class="side-when">{row.time}</span>
-      {row.stop !== null && <Sign icon="stop" class="icon-act bare" label={fill('side.stop', { name: row.name })} disabled={m.link.value !== 'connected'} onClick={() => void does(agent, { verb: 'stop', id: row.stop })} />}
+      {row.stop !== null && <Sign icon="stop" class="icon-act bare" label={fill('side.stop', { name: row.name })} disabled={link.value !== 'connected'} onClick={() => void does(agent, { verb: 'stop', id: row.stop })} />}
       {row.under && <small title={row.under}>{row.under}</small>}
     </div>
   );

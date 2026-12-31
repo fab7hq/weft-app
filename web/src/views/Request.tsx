@@ -3,7 +3,8 @@
 // answered.
 import type { ComponentChildren } from 'preact';
 import { clockHere } from '../bar';
-import * as m from '../machine';
+import { link } from '../machine';
+import * as m from '../said';
 import { type AgentSession, type Answering, type Ask, answerOf, chooses, inputSaid } from '../session';
 import { proceed } from '../speak';
 import { pick, talkOf, write } from '../talks';
@@ -52,7 +53,7 @@ export function Request({ agent }: { agent: string }) {
   const from = m.agents.value.find((x) => x.agent === agent);
   const project = (from?.project ?? '').split('/').pop()!;
   const { title, body } = said(s, a, project, ask);
-  const ready = m.link.value === 'connected' && (need.is !== 'ask' || answerOf(a, s) !== null);
+  const ready = link.value === 'connected' && (need.is !== 'ask' || answerOf(a, s) !== null);
   return (
     <section class="req" aria-label={title}>
       <header><span>{title}</span>{from?.turn === 'waiting' && from.since > 0 && <span class="convo-time">{clockHere(from.since)}</span>}</header>

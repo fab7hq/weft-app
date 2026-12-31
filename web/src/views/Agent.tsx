@@ -3,14 +3,16 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Machine } from '../api';
-import * as m from '../machine';
+import { link } from '../machine';
+import * as m from '../said';
 import { back } from '../nav';
 import { w } from '../words';
 import { AgentMore } from './AgentMenu';
 import { AgentList, AgentName, Dots, paneName, useSwipe } from './Agents';
 import { Conversation } from './Conversation';
 import { Foot, drops } from './Foot';
-import { MakingSide, MakingUnder, makingOfAgent } from './NewTeam';
+import { makingOfAgent } from '../teams';
+import { MakingSide, MakingUnder } from './NewTeam';
 import { ChildHead, Side, SideKey, reading } from './Side';
 import { HeaderPills } from './Status';
 import { FailedLine } from './Wait';
@@ -60,7 +62,7 @@ export function Agent({ machine, agent }: { machine: Machine; agent: string }) {
         <div class="appbar">
           <button class="back" type="button" onClick={back}>{w('web.back.tree')}</button>
           <span class="agent-name-at"><AgentName agent={a} onOpen={() => setList(true)} /></span>
-          {m.link.value !== 'connected' && <HeaderPills machine={machine} />}
+          {link.value !== 'connected' && <HeaderPills machine={machine} />}
           <SideKey agent={agent} pane={null} />
           <AgentMore machine={machine.id} agent={agent} />
         </div>

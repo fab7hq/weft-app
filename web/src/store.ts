@@ -49,3 +49,6 @@ export interface Kept {
   /** Pushes are on for this machine. */
   push?: boolean;
 }
+
+/** What is kept of a machine. A browser that keeps nothing has nothing of it: it is asked to pair, not left waiting. */
+export const kept = (id: string) => get<Kept>('macs', id).then((k) => k ?? {}, (): Kept => ({}));

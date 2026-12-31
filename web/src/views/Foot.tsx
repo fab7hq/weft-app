@@ -2,13 +2,15 @@
 // Eval's line, then the message field; or, when the
 // session does not run, Resume and nothing else.
 import { signal } from '@preact/signals';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { type Added, add, addedTo, filesOf, remove, took } from '../added';
 import { clockHere } from '../bar';
 import { evalOf, lineSaid, ready } from '../evalline';
 import { useLayer } from '../layers';
-import * as m from '../machine';
+import { current, heardAt, link } from '../machine';
+import * as m from '../said';
 import { mentionAt, put } from '../mention';
+import { mentioning } from '../mentioning';
 import { go } from '../nav';
 import { type AgentSession, type Named, asks as isAsking, takes } from '../session';
 import { does, say } from '../speak';
@@ -17,13 +19,13 @@ import { setDraft, talkOf } from '../talks';
 import { own } from '../textkeys';
 import { filled, usesOf } from '../uses';
 import { caret, speak, speaking, stop, unheard } from '../speech';
-import { titleOf } from '../weave';
+import { titleOf } from '../teamread';
 import { paneName } from './Agents';
 import { calledOf, fill, w } from '../words';
-import { act } from './Asked';
-import { askEval, evalOpens } from './EvalAsk';
+import { act } from '../pending';
+import { askEval, evalOpens } from '../evalasking';
 import { Icon, Running, Sign } from './Icon';
-import { makingOfAgent } from './NewTeam';
+import { makingOfAgent } from '../teams';
 import { Ring, RingKey } from './Ring';
 import { FailedLine, useNow } from './Wait';
 
@@ -37,7 +39,7 @@ const useShut = (on: boolean, inside: string) => useLayer(on, 'menu', () => (ope
 
 /** The line of a session's Eval; `on` is the Eval whose own page it stands on. */
 export function EvalLineRow({ agent, s, wide, on }: { agent: string; s: AgentSession; wide: boolean; on?: string }) {
-  const connected = m.link.value === 'connected';
+  const connected = link.value === 'connected';
   const line = connected ? s.eval : null;
   const now = useNow(line?.is === 'reading');
   const of = m.agents.value.find((a) => a.agent === agent);
@@ -48,7 +50,7 @@ export function EvalLineRow({ agent, s, wide, on }: { agent: string; s: AgentSes
   const eval_ = evalOf(line);
   const opens = !starts && eval_ !== null && eval_ !== on;
   const openIt = () => {
-    const machine = m.current.value;
+    const machine = current.value;
     if (machine && eval_) go({ name: 'eval', machine: machine.id, project, eval: eval_ });
   };
   return (
@@ -110,7 +112,7 @@ function ModelPanel({ agent, s }: { agent: string; s: AgentSession }) {
           <ul role="listbox" aria-label={fill('composer.models', { harness: s.harness })}>
             {s.models.map((x) => (
               <li key={x.id} role="option" tabIndex={0} aria-selected={x.id === s.model} class={x.id === s.model ? 'ask-to-option ask-to-option--active' : 'ask-to-option'}
-                onClick={() => pick(x.id)} onKeyDown={(e) => e.key === 'Enter' && pick(x.id)}>
+                onClick={() => pick(x.id)}>
                 <span class="ask-to-name">{x.name}</span>
               </li>
             ))}
@@ -207,7 +209,7 @@ const called = (all: Named[], id: string) => all.find((x) => x.id === id)?.name 
 export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to?: string }) {
   const a = m.agents.value.find((x) => x.agent === agent);
   const s = m.sessions.value[agent]?.session ?? null;
-  const connected = m.link.value === 'connected';
+  const connected = link.value === 'connected';
   const { draft, step } = talkOf(agent);
   const field = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -238,23 +240,12 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
     setDraft(agent, '', null);
     void say(agent, text, step, took(agent));
   };
-  // The files the `@` word at the caret names, as the machine finds them;
-  // `moved`, the one the keys went to since the last letter, the first until then.
-  const [files, setFiles] = useState<{ found: string[]; moved: string | null } | null>(null);
-  const sought = useRef('');
-  const shut = () => ((sought.current = ''), setFiles(null));
+  // The files the `@` word at the caret names.
+  const names = useMemo(mentioning, []);
+  const files = names.files.value;
   const look = () => {
     const el = field.current;
-    const at = el && el.selectionStart === el.selectionEnd ? mentionAt(el.value, el.selectionStart) : null;
-    if (!at) return shut();
-    const asked = sought.current = `@${at.sought}`;
-    setFiles((now) => now && { ...now, moved: null });
-    void m.request({ type: 'read', what: 'files', agent, q: at.sought })?.then((r) => {
-      if (sought.current === asked) {
-        const found = r.type === 'ok' ? (r.files as string[]) : [];
-        setFiles((now) => (found.length ? { found, moved: now?.moved ?? null } : null));
-      }
-    });
+    names.look(agent, el && el.selectionStart === el.selectionEnd ? mentionAt(el.value, el.selectionStart) : null);
   };
   const write = ({ text, caret }: { text: string; caret: number }) => {
     const el = field.current!;
@@ -269,14 +260,13 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
     const at = mentionAt(el.value, el.selectionStart);
     if (at) write(put(el.value, at, file));
   };
-  const chosen = Math.max(0, files?.found.indexOf(files.moved ?? '') ?? 0);
+  const chosen = names.chosen();
   const onKey = (e: KeyboardEvent) => {
     if (!files || e.isComposing) return enter(e);
-    const move = (by: number) => setFiles({ ...files, moved: files.found[(chosen + by + files.found.length) % files.found.length] });
-    if (e.key === 'ArrowDown') move(1);
-    else if (e.key === 'ArrowUp') move(-1);
+    if (e.key === 'ArrowDown') names.move(1);
+    else if (e.key === 'ArrowUp') names.move(-1);
     else if (e.key === 'Enter' || e.key === 'Tab') choose(files.found[chosen]);
-    else if (e.key === 'Escape') shut();
+    else if (e.key === 'Escape') names.shut();
     else return;
     e.preventDefault();
     e.stopPropagation();
@@ -325,7 +315,7 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
     if (spoken) return stop(agent);
     const el = field.current!;
     open.value = null;
-    shut();
+    names.shut();
     speak(agent, el.selectionStart, el.selectionEnd);
   };
   const name = to ?? (wide ? `${a?.project.split('/').pop() ?? ''} · ${app}` : app);
@@ -356,7 +346,7 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
         </span>
         {spoken && <Spoken draft={draft} end={spoken.end} open={spoken.open} label={placeholder} first={placeholder} />}
         <textarea ref={field} rows={1} class="message-input" hidden={!!spoken} aria-label={placeholder} placeholder={asks ? first : placeholder} disabled={asks} value={draft}
-          onInput={(e) => (menu === 'steps' && (open.value = null), setDraft(agent, (e.target as HTMLTextAreaElement).value), look())} onKeyDown={onKey} onBlur={shut} onPaste={paste} />
+          onInput={(e) => (menu === 'steps' && (open.value = null), setDraft(agent, (e.target as HTMLTextAreaElement).value), look())} onKeyDown={onKey} onBlur={names.shut} onPaste={paste} />
         {/* A draft stays in the field: why it cannot go is said beside the button. */}
         {asks && draft ? <span class="msg-set msg-first">{first}{mic}</span> : (picks || mic) && <span class="msg-set">{picks}{mic}</span>}
         {stops ? <Running label={w('session.stop_turn')} stop={() => void does(agent, { verb: 'cancel' })} />
@@ -375,19 +365,19 @@ export const drops = (agent: string) => ({
   onDrop: (e: DragEvent) => {
     const s = m.sessions.value[agent]?.session;
     const a = m.agents.value.find((x) => x.agent === agent);
-    if (holdsFiles(e) && m.link.value === 'connected' && m.takes.value.includes('files') && (s ? !s.judge && takes(s) && !isAsking(s) : a?.running)) add(agent, filesOf(e.dataTransfer));
+    if (holdsFiles(e) && link.value === 'connected' && m.takes.value.includes('files') && (s ? !s.judge && takes(s) && !isAsking(s) : a?.running)) add(agent, filesOf(e.dataTransfer));
   },
 });
 
 /** A session that does not run: Resume, and nothing else. */
 export const ResumeFoot = ({ resume }: { resume: () => void }) => (
-  <div class="resume-foot"><button class="tree-act tree-act--go" type="button" disabled={m.link.value !== 'connected'} onClick={resume}>{w('session.resume')}</button></div>
+  <div class="resume-foot"><button class="tree-act tree-act--go" type="button" disabled={link.value !== 'connected'} onClick={resume}>{w('session.resume')}</button></div>
 );
 
 /** What is shown is of before, while the machine is not heard from. */
 function Heard() {
-  if (m.link.value === 'connected' || !m.heardAt.value) return null;
-  return <div class="held"><div>{fill('session.heard', { at: clockHere(m.heardAt.value) })}<small>{w('session.heard_what')}</small></div></div>;
+  if (link.value === 'connected' || !heardAt.value) return null;
+  return <div class="held"><div>{fill('session.heard', { at: clockHere(heardAt.value) })}<small>{w('session.heard_what')}</small></div></div>;
 }
 
 /**

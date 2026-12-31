@@ -5,6 +5,7 @@
 // that it waits. It takes no second press. A failure says why beside it until
 // the next press there.
 import { signal } from '@preact/signals';
+import { w } from './words';
 
 /** How long a button looks as before once pressed. */
 export const QUIET_MS = 500;
@@ -42,9 +43,6 @@ export const shows = (key: string) => table.value.get(key)?.shows === true;
 /** Why its last press failed, until the next press there. */
 export const whyOf = (key: string) => table.value.get(key)?.why ?? null;
 
-/** Whether any act waits. */
-export const anyWaits = () => [...table.value.values()].some((r) => r.waits);
-
 /** What was said of the acts on `on` is read. */
 export function read(on: string): void {
   const said = [...table.value].filter(([k, r]) => r.why !== null && k.startsWith(`${on}\n`));
@@ -78,8 +76,8 @@ export async function press(on: string, name: string, act: Act): Promise<string 
   let why: string | null;
   try {
     why = (await act()) || null;
-  } catch (e) {
-    why = e instanceof Error ? e.message : String(e);
+  } catch {
+    why = w('refused.unreached');
   }
   ended(key, why);
   return why;

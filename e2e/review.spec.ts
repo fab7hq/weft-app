@@ -300,3 +300,38 @@ test('a long answer stays beside its question, never over it', async ({ begin })
   expect(answer.x >= text.x + text.width || answer.y >= text.y + text.height).toBe(true);
   expect(pill.x + pill.width).toBeLessThanOrEqual(answer.x + answer.width + 0.5);
 });
+
+test('a Seal the machine does not take is back with every answer, and says why', async ({ begin }) => {
+  const a = await begin(sealing(QUESTIONS));
+  let held = true;
+  a.machine.onAct = (m) => [held ? { type: 'error', req: m.req, code: 'busy', message: 'the ledger is in use' } : { type: 'ok', req: m.req, pending: null }];
+  const seal = await toSeal(a);
+  const next = seal.getByRole('button', { name: 'Next', exact: true });
+  await seal.getByRole('radio', { name: 'Not wanted' }).click();
+  await next.click();
+  await seal.getByRole('radio', { name: 'Not sure' }).click();
+  await next.click();
+  const send = seal.getByRole('button', { name: 'Seal', exact: true });
+  await send.click();
+  await expect(seal.getByRole('alert')).toBeVisible();
+  await expect(seal.locator('.seal-pill')).toHaveText(['Not wanted', 'Not sure']);
+  held = false;
+  await send.click();
+  await expect(seal).toHaveCount(0);
+  expect(acts(a)).toHaveLength(2);
+  expect(acts(a)[1].draft).toEqual(acts(a)[0].draft);
+});
+
+test('questions that were not read are never taken for none', async ({ begin }) => {
+  const a = await begin(sealing(QUESTIONS));
+  let cut = true;
+  a.machine.onRead = (m) => (m.what === 'questions' && cut ? (a.machine.drop(), {}) : null);
+  const seal = await toSeal(a);
+  await expect(seal.getByRole('alert')).toBeVisible();
+  await expect(seal.getByRole('button', { name: 'Seal', exact: true })).toHaveCount(0);
+  cut = false;
+  await expect(async () => {
+    await seal.getByRole('button', { name: 'Try again' }).click();
+    await expect(seal).toContainText('Question 1 of 2', { timeout: 1_000 });
+  }).toPass();
+});

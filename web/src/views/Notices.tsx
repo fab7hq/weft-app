@@ -6,10 +6,11 @@ import { effect, signal, untracked } from '@preact/signals';
 import { Fragment } from 'preact';
 import type { Machine } from '../api';
 import { useLayer } from '../layers';
-import * as m from '../machine';
+import { putAway } from '../bell';
+import * as m from '../said';
 import { back, go, here, swap, type View } from '../nav';
 import { type Notice, type State, noticesOf } from '../notices';
-import { capital } from '../weave';
+import { capital } from '../teamread';
 import { w } from '../words';
 import { Icon } from './Icon';
 import { NotKnown } from './Note';
@@ -47,7 +48,7 @@ export const notices = () => {
 effect(() => {
   const v = here();
   if (v?.name !== 'eval' && v?.name !== 'team_work') return;
-  untracked(() => m.putAway(notices().filter(({ about: a }) => (v.name === 'eval' ? a.is === 'eval' && a.eval === v.eval : a.is === 'work' && a.item === v.item))));
+  untracked(() => putAway(notices().filter(({ about: a }) => (v.name === 'eval' ? a.is === 'eval' && a.eval === v.eval : a.is === 'work' && a.item === v.item))));
 });
 
 const BellIcon = () => (
@@ -82,7 +83,7 @@ export function Bell({ machine }: { machine: Machine }) {
 /** Go to it: on a phone in the list's place, so Back goes where the bell was. What asks nothing is then gone. */
 function openNotice(machine: string, n: Notice, wide: boolean): void {
   noticesOpen.value = false;
-  if (n.state !== 'asks') m.putAway([n]);
+  if (n.state !== 'asks') putAway([n]);
   const a = n.about;
   const to: View = a.is === 'agent'
     ? { name: 'agent', machine, agent: a.agent }
@@ -100,7 +101,7 @@ function openNotice(machine: string, n: Notice, wide: boolean): void {
 function Clear() {
   const over = notices().filter((n) => n.state !== 'asks');
   if (over.length === 0) return null;
-  return <button class="notices-clear" type="button" onClick={() => m.putAway(over)}>{w('notice.clear')}</button>;
+  return <button class="notices-clear" type="button" onClick={() => putAway(over)}>{w('notice.clear')}</button>;
 }
 
 const SAID: Record<State, string> = { asks: 'notice.state.asks', done: 'notice.state.done', failed: 'notice.state.failed' };

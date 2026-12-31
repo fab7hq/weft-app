@@ -3,19 +3,21 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Machine } from '../api';
-import * as m from '../machine';
 import { go } from '../nav';
-import { type Said, type Team, type Work, stepsDone, titleOf, unitOf } from '../weave';
+import { titleOf } from '../teamread';
+import { type Said, stepsDone, unitOf, type Work } from '../teamwork';
+import type { Team } from '../weave';
 import { fill, w } from '../words';
 import { failed } from '../waits';
 import { useBusy } from './Busy';
-import { askEval, evalOpens } from './EvalAsk';
+import { askEval, evalOpens } from '../evalasking';
 import { Inline, Markdown } from './Markdown';
 import { Facts, Page, Row, Step } from './Page';
-import { openerOf, resumeOf, teamOn, toneClass, useTeam } from './Weave';
+import { openerOf, resumeOf, teamNow, teamOn, weaveAct } from '../teams';
+import { toneClass } from './TeamRows';
 
 export function TeamWork({ machine, project, weave, item, wide }: { machine: Machine; project: string; weave: string; item: string; wide: boolean }) {
-  const team = useTeam(project, weave);
+  const team = teamNow(project, weave);
   const work = team?.work.find((x) => x.item === item);
   if (!team || !work) return <Page title={titleOf(weave)} from={titleOf(weave)} wide={wide} close><p class="dim">{w('team.done')}</p></Page>;
   const openPane = openerOf(machine.id, project, wide);
@@ -72,7 +74,7 @@ function Acts({ team, work, project, waits }: { team: Team; work: Work; project:
   // A stopped work resumes on its own; a held team as a whole.
   const key = work.resumes ? resumeOf(work.item) : 'resume';
   const resume = async () => {
-    const why = await b.press(key, () => m.weaveAct(project, 'resume', work.resumes ? work.item : team.name));
+    const why = await b.press(key, () => weaveAct(project, 'resume', work.resumes ? work.item : team.name));
     if (why !== undefined) failed.value = why;
   };
   if (waits) return <button class="tree-act tree-act--go" type="button" aria-busy={b.shows(key) || undefined} onClick={() => void resume()}>{w('team.resume')}</button>;

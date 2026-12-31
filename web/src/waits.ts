@@ -5,6 +5,7 @@ import { refused } from './refused';
 import { computed, signal } from '@preact/signals';
 import * as J from './jobs';
 import { w } from './words';
+export { elapsed } from './bar';
 
 /** A machine's answer, `ok` or `error`. */
 export type Answer = Record<string, unknown>;
@@ -14,12 +15,6 @@ const reqOf = (asked: Promise<Answer> | null) => (asked as { req?: number } | nu
 
 /** Past this, a wait also shows a moving bar and the time it has taken. */
 export const LONG_AFTER = 3000;
-
-/** The time a wait has taken, as m:ss. */
-export function elapsed(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
 
 /** Whether a wait begun at `since` has taken long enough by `now` to show its bar and its time. */
 export const isLong = (since: number, now: number) => now - since >= LONG_AFTER;
@@ -70,6 +65,13 @@ export async function save(ask: () => Promise<Answer> | null): Promise<Answer | 
 
 /** What a refusal says: a few words, by its code. */
 export const why = (a: Answer) => refused(a as Record<string, unknown>);
+
+/** What a machine's answer gave, or why not. */
+export function answered(r: Answer | null): { answer: Record<string, any> } | { why: string } {
+  if (!r) return { why: w('web.why.not_connected') };
+  if (r.type !== 'ok') return { why: refused(r) };
+  return { answer: (r.answer as Record<string, any>) ?? {} };
+}
 
 /**
  * Show `shown` working in the bar while the machine answers what `ask` sent;

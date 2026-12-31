@@ -3,6 +3,7 @@
 // took that its conversation does not show yet, and the draft. A draft is kept
 // in this browser, so a page opened again has it.
 import { signal } from '@preact/signals';
+import { current } from './machine';
 import { type AgentSession, type Answering, type Message, answeringOf, choose, landed, write as written } from './session';
 import { type Step, stepOf } from './steps';
 
@@ -34,8 +35,11 @@ const read = (kept: string | Draft): Draft => (typeof kept === 'string' ? { draf
 const start = () => Object.fromEntries(Object.entries(keptDrafts()).map(([agent, kept]) => [agent, { ...NONE, ...read(kept) }]));
 const talks = signal<Record<string, Talk>>(start());
 
-export const talkOf = (agent: string): Talk => talks.value[agent] ?? NONE;
-const set = (agent: string, to: Partial<Talk>) => (talks.value = { ...talks.peek(), [agent]: { ...(talks.peek()[agent] ?? NONE), ...to } });
+/** By its machine: another's agents may have the same names. */
+const keyOf = (agent: string) => (current.value ? `${current.value.id}|${agent}` : agent);
+
+export const talkOf = (agent: string): Talk => talks.value[keyOf(agent)] ?? NONE;
+const set = (agent: string, to: Partial<Talk>) => (talks.value = { ...talks.peek(), [keyOf(agent)]: { ...(talks.peek()[keyOf(agent)] ?? NONE), ...to } });
 /** Keep a permission answered here in its conversation. */
 export const answeredNow = (agent: string, text: string, at: number) => set(agent, { answered: [...talkOf(agent).answered, { at, text }] });
 /** For tests: nothing held. */
@@ -54,7 +58,7 @@ const same = (a: Answering | null, b: Answering | null) => JSON.stringify(a?.nee
 
 /** The machine told of a session: what was chosen stands while it asks the same. */
 export function heardOf(agent: string, was: AgentSession | null, now: AgentSession): void {
-  const had = talks.peek()[agent] ?? NONE;
+  const had = talks.peek()[keyOf(agent)] ?? NONE;
   const asks = answeringOf(now);
   const took = was ? landed(was, now) : [];
   if (same(had.answering, asks) && took.length === 0) return;
@@ -81,9 +85,10 @@ export function back(agent: string, words?: string, step: Step | null = null): v
 export function setDraft(agent: string, draft: string, step: Step | null = talkOf(agent).step): void {
   set(agent, { draft, step });
   try {
-    const { [agent]: _, ...others } = keptDrafts();
+    const key = keyOf(agent);
+    const { [key]: _, ...others } = keptDrafts();
     const kept = step ? { draft, step } : draft;
-    localStorage.setItem(KEPT, JSON.stringify(kept ? { ...others, [agent]: kept } : others));
+    localStorage.setItem(KEPT, JSON.stringify(kept ? { ...others, [key]: kept } : others));
   } catch {
     // A private window keeps it for this page only.
   }

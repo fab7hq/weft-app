@@ -1,6 +1,6 @@
 // The ring: a step picked for one message, what is sent with it, how it reads
 // in the conversation, and its rules and commands in Settings.
-import { agent, base, button, expect, field, inbox, claudeIs, open, test, type At } from './app';
+import { agent, base, button, expect, field, inbox, claudeIs, open, row, test, type At } from './app';
 import { CLAUDE, at } from './sample';
 
 const key = (a: At) => a.page.locator('.ring-key');
@@ -59,7 +59,7 @@ test('a message that did not go comes back with its step, and the step stays whe
   await expect(said(a)).toHaveText('Implement');
   await a.page.reload();
   // A phone opens again at its projects.
-  if (!a.wide) await agent(a);
+  if (!a.wide) await row(a, 'fix login · claude').click();
   await expect(field(a)).toHaveValue('Build it');
   await expect(said(a)).toHaveText('Implement');
 });

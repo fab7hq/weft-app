@@ -56,8 +56,7 @@ export function Ring({ picked, pick, shut }: { picked: Step | null; pick: (to: S
       <svg viewBox="0 0 164 164">
         <circle class="ring-disc" cx={C} cy={C} r="81" />
         {STEPS.map((s, i) => (
-          <g key={s} class={`ring-step ${stepClass(s)}`} role="menuitemradio" tabIndex={0} aria-label={stepName(s)} aria-checked={s === picked} onClick={() => press(s)}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), press(s))}>
+          <g key={s} class={`ring-step ${stepClass(s)}`} role="menuitemradio" tabIndex={0} aria-label={stepName(s)} aria-checked={s === picked} onClick={() => press(s)}>
             <path class="ring-part" d={part(i)} />
             <g class="ring-sign" transform={`translate(${signAt(i)}) scale(1.125)`}>{SIGNS[i]}</g>
           </g>

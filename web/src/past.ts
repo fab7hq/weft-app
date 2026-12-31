@@ -1,6 +1,6 @@
 // History: what it lists, the rows a search finds, and how long ago each was.
 import { clock, dayTime } from './bar';
-import { fill } from './words';
+import { fill, w } from './words';
 
 /** One of History's rows, in the words a person reads. */
 export interface Past {
@@ -63,3 +63,10 @@ export function idOf(key: string): { harness: string; session: string } {
   const at = key.indexOf('/');
   return { harness: key.slice(0, at), session: key.slice(at + 1) };
 }
+
+/** A session id as the screens shorten it: `3f9c2b71…a21e`. */
+export const shortId = (id: string) => (id.length > 14 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id);
+
+/** Why a session cannot be resumed; null when it can. Its one writer runs in another program, or nothing was said in it. */
+export const mayResume = (r: { harness: string; state: string; resumable?: boolean }): string | null =>
+  r.state === 'running' ? fill('why.elsewhere', { harness: r.harness }) : r.resumable === false ? w('resume.nothing') : null;

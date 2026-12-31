@@ -15,3 +15,6 @@ gallery-light/
 .DS_Store
 .playwright-mcp/
 web/dist-viewer/
+
+# The map of the code, made on each computer.
+/.spannercg/

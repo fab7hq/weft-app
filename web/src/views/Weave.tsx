@@ -1,63 +1,28 @@
 // A team: its head with Coach, Settings, Remove, Edit, and Start or Stop, its
 // rows, its files and its work, what asks the person a leaf of its work; a draft:
-// its head with Remove and Continue, its rows and its files; its Settings; and
-// TEAMS in the tree.
-// The rows are one component, on every team screen: one line each on a
-// desktop's page, two beside a pane and on a phone. Every act is the
-// machine's: the row's own button is the one confirmation, but for Delete and
-// Drop, which ask first.
+// its head with Remove and Continue, its rows and its files; and its Settings.
+// Every act is the machine's: the row's own button is the one confirmation,
+// but for Delete and Drop, which ask first.
 import { useEffect, useState } from 'preact/hooks';
 import type { Machine } from '../api';
-import * as m from '../machine';
-import { type FileOf, back, forget, go, here, ofTeam, still, swap, teamShown } from '../nav';
-import { show } from '../panes';
+import { link } from '../machine';
+import * as m from '../said';
+import { back, forget, go, ofTeam, still } from '../nav';
+import { openAgent, openerOf, openFile, resumeOf, startMaking, teamNow, teamOn, viewOf, weaveAct, weaveVerb } from '../teams';
 import { failed } from '../waits';
-import type { Ref } from '../viewer/kinds';
-import { type Geometry, type Need, PAGE, PANEL, PHONE, type Seg, type Team, type TeamFile, type Tone, type View, type Work, agentOfPane, earlierOf, endedOf, headOf, isOn, laneOf, linesOf, nextTime, teamOf, teamRow, titleOf } from '../weave';
+import { titleOf, type Tone } from '../teamread';
+import { headOf, teamRow } from '../teamstands';
+import { endedOf, type Seg, type Work } from '../teamwork';
+import { earlierOf, type Need, type TeamFile, teamOf } from '../weave';
 import { fill, w } from '../words';
 import { AgentList, NameButton } from './Agents';
 import { type Busied, useBusy } from './Busy';
 import { type Asks, Confirm } from './Confirm';
 import { Sign } from './Icon';
-import { startMaking } from './NewTeam';
 import { usePick } from './Start';
 import { NotKnown } from './Note';
+import { TeamRows, opens, toneClass } from './TeamRows';
 import { saidHere } from '../refused';
-
-/** A team's view, as the machine last said it. */
-export const viewOf = (project: string, weave: string): View | undefined => m.weaves.value[project]?.find((x) => x.weave === weave);
-
-/** A team, as the table of acts names what its buttons are on. */
-export const teamOn = (project: string, weave: string) => `team ${project}/${weave}`;
-
-/** A team, as its screens show it, now. */
-export function useTeam(project: string, weave: string): Team | null {
-  const view = viewOf(project, weave);
-  const asks = (pane: number) => m.sessions.value[agentOfPane(m.agents.value, project, pane) ?? '']?.asks_for ?? null;
-  return view ? teamOf(view, () => null, Date.now(), undefined, asks) : null;
-}
-
-/** What a row that opens something is: a click or Enter on it, and not on a button in it. */
-export const opens = (open: () => void) => ({
-  role: 'button' as const, tabIndex: 0, onClick: open,
-  onKeyDown: (e: KeyboardEvent) => e.key === 'Enter' && e.target === e.currentTarget && open(),
-});
-
-export const toneClass = (t: Tone) => (t === 'red' ? 'bad' : t === 'teal' ? 'good' : t === 'amber' ? 'needs' : t === 'muted' ? 'dim' : t === 'faint' ? 'faint' : t === 'accent' ? 'accent' : t === 'orange' ? 'pending' : '');
-
-/** Open an agent's pane: beside the tree on a desktop, its own page on a phone. */
-function openAgent(machine: string, project: string, pane: number | null, wide: boolean): void {
-  const agent = pane === null ? null : agentOfPane(m.agents.value, project, pane);
-  if (!agent) return;
-  if (wide && here()?.name === 'agent') show(machine, agent);
-  else go({ name: 'agent', machine, agent });
-}
-
-/** Open a file of a team in the viewer, over the view shown: as a file the pane's agent named, or as the project's. */
-export function openFile(machine: string, of: FileOf, path: string): void {
-  const ref: Ref = { path, kind: path.endsWith('.md') ? 'markdown' : 'other', size: 0, modified: 0 };
-  go({ name: 'file', machine, of, ref });
-}
 
 /** FILES of a team's page: each of its files, each opened in the viewer. */
 function TeamFiles({ machine, project, files }: { machine: string; project: string; files: TeamFile[] }) {
@@ -69,164 +34,6 @@ function TeamFiles({ machine, project, files }: { machine: string; project: stri
           <span class="making-file-said dim" aria-hidden="true">›</span>
         </button>
       ))}
-    </div>
-  );
-}
-
-/** What opens a team agent's pane, while an agent runs in it; none otherwise. */
-export const openerOf = (machine: string, project: string, wide: boolean) => (pane: number) =>
-  agentOfPane(m.agents.value, project, pane) ? () => openAgent(machine, project, pane, wide) : null;
-
-/** TEAMS in a project: each team, a draft too, then + New team. In the tree a team is one row, picked while its page
- * or one of its agents' panes is shown; its lead, agents and coach are on its page. In a phone's sheet of what is at
- * work, which `onSheet` closes, are the teams that are on, and each of its agents in a pane has a sub-row, the lead
- * first, that opens its pane. `only`: the teams a search found, alone. */
-export function TeamsRows({ machine, project, onAgent, open, only, onSheet }: { machine: string; project: string; onAgent: (agent: string) => void; open?: string; only?: View[]; onSheet?: () => void }) {
-  const sheet = onSheet !== undefined;
-  const v = here();
-  const teams = (only ?? m.weaves.value[project] ?? []).filter((view) => !sheet || isOn(view));
-  if (sheet && teams.length === 0) return null;
-  const shown = open ?? (v?.name === 'agent' ? v.agent : null);
-  const Row = sheet ? 'button' : 'div';
-  return (
-    <>
-      <div class="tree-section" role="none">
-        <span class="tree-section-name">{w('team.teams')}</span>
-      </div>
-      {teams.map((view) => {
-        const name = String(view.weave);
-        const r = teamRow(view, m.link.value !== 'connected');
-        const t = teamOf(view, () => null, Date.now());
-        // The sheet has the room to say what a ready team waits for.
-        const said = !sheet || t.standing !== 'ready' || r.saidTone === 'amber' || r.shape === '?' ? r.said : t.next === null ? w('team.ready') : nextTime(t.next, Date.now());
-        // Its lead while its pane runs, each pane its agents work in, then its coach: one line each in the Agents sheet.
-        const lead = t.rows.find((n) => n.kind === 'lead');
-        const leadAgent = lead?.pane == null ? null : agentOfPane(m.agents.value, project, lead.pane);
-        const bare = (said: string) => (/^[●■○✓] /.test(said) ? said.slice(2) : said);
-        const shape = (said: string) => (/^[●■○✓] /.test(said) ? said[0] : '●');
-        const sub = [
-          ...(lead && leadAgent ? [{ key: 'lead', agent: leadAgent, label: `${name} · ${lead.name}`, title: lead.name, said: lead.state?.said ?? '', tone: lead.state?.tone ?? 'teal' }] : []),
-          ...t.panes.flatMap((p) => {
-            const agent = agentOfPane(m.agents.value, project, p.pane);
-            const title = t.work.find((x) => x.item === p.item)?.title || p.agent;
-            return agent ? [{ key: String(p.pane), agent, label: `${name} · ${p.agent} · ${title}`, title: p.agent, said: p.state.said, tone: p.state.tone }] : [];
-          }),
-          // Its coach, while its pane runs.
-          ...t.rows.filter((r) => r.kind === 'coach' && r.pane !== null).flatMap((r) => {
-            const agent = agentOfPane(m.agents.value, project, r.pane!);
-            const said = r.state?.said ?? '';
-            return agent ? [{ key: 'coach', agent, label: `${name} · ${r.name}`, title: r.name, said, tone: r.state?.tone ?? 'muted' }] : [];
-          }),
-        ];
-        const at = teamShown(v);
-        const page = at?.project === project && at.weave === name;
-        const on = page || sub.some((x) => x.agent === shown);
-        return (
-          <div key={name} role="none">
-            <Row type={sheet ? 'button' : undefined} class={`tree-row tree-row--team${sheet ? ' agents-row' : ''}`} role={sheet ? undefined : 'treeitem'} aria-label={titleOf(name)} aria-selected={sheet ? undefined : on} aria-current={sheet && page ? 'true' : undefined} onClick={() => (sheet ? (onSheet(), page || swap({ name: 'team', machine, project, weave: name })) : go({ name: 'team', machine, project, weave: name }))}>
-              <span class={`team-dot ${toneClass(r.tone)}`}>{r.shape}</span>
-              <span class="tree-name">{titleOf(name)}</span>
-              <span class={`tree-aside ${r.saidTone === 'amber' ? 'needs' : page && t.running && r.said === w('team.working') ? 'good' : ''}`}>{said}</span>
-            </Row>
-            {sheet && sub.map((x) => {
-              const mine = x.agent === shown;
-              return (
-                <Row
-                  key={x.key}
-                  type={sheet ? 'button' : undefined}
-                  class={`tree-row tree-row--team tree-row--team-agent${sheet ? ' agents-row' : ''}`}
-                  role={sheet ? undefined : 'treeitem'}
-                  aria-label={x.label}
-                  aria-selected={sheet ? undefined : mine}
-                  aria-current={sheet && mine ? 'true' : undefined}
-                  onClick={() => onAgent(x.agent)}
-                >
-                  <span class={`agent-dot ${x.tone === 'teal' ? 'good' : x.tone === 'amber' ? 'needs' : ''}`}>{shape(x.said)}</span>
-                  <span class="tree-name agent-title">{x.title}</span>
-                  <span class={`tree-aside ${x.tone === 'amber' ? 'needs' : ''}`}>{bare(x.said)}</span>
-                </Row>
-              );
-            })}
-          </div>
-        );
-      })}
-      {!sheet && !only && (
-        <div class="tree-row tree-row--team tree-row--new-team" role="treeitem" aria-label={w('team.new')} aria-selected={v?.name === 'new_team' && v.project === project && !v.weave} onClick={() => go({ name: 'new_team', machine, project })}>
-          <span class="tree-name">{w('team.new')}</span>
-        </div>
-      )}
-    </>
-  );
-}
-
-/** Where the rows are: a desktop's page (one line each), beside a pane making the team, or a phone. */
-export type Layout = 'page' | 'panel' | 'phone';
-const GEOMETRY: Record<Layout, Geometry> = { page: PAGE, panel: PANEL, phone: PHONE };
-
-/** Row `at`'s part of the left margin, a row high: a line for each edge, then a dot for each step; nothing for the
- * lead and the coach. Each row draws its own part. */
-function Lines({ team, g, at, sketch }: { team: Team; g: Geometry; at: number; sketch: boolean }) {
-  const { paths, width } = linesOf(team.rows, team.edges, team.lanes, g);
-  const x = (lane: number) => g.x0 + laneOf(team.lanes, g) * lane;
-  const y = (i: number) => i * g.h + g.h / 2;
-  return (
-    <svg class="team-lines" width={width} height={g.h} viewBox={`0 ${at * g.h} ${width} ${g.h}`} aria-hidden="true">
-      {paths.map((p, i) => <path key={i} d={p.d} class={p.dashed || sketch ? 'team-line team-line--back' : 'team-line'} />)}
-      {team.rows.map((r, i) =>
-        r.dot === null ? null
-        : <circle key={i} cx={x(r.lane)} cy={y(i)} r={5} class={`team-dot-${r.dot}${r.missing ? ' team-dot--missing' : ''}${r.changed ? ' team-dot--changed' : ''}`} />,
-      )}
-    </svg>
-  );
-}
-
-/** The team's rows, and under them what starts it: to watch, no button. A name with a live pane opens it; elsewhere a
- * row opens the agent's page, where there is one (`onAgent`). A team still being made draws its lines dashed (`sketch`). */
-export function TeamRows({ team, layout, opener, onAgent, sketch = false }: { team: Team; layout: Layout; opener?: (pane: number) => (() => void) | null; onAgent?: (agent: string) => void; sketch?: boolean }) {
-  const g = GEOMETRY[layout];
-  const { width } = linesOf(team.rows, team.edges, team.lanes, g);
-  const page = layout === 'page';
-  return (
-    <div class={`team-rows team-rows--${layout}`} style={{ '--gut': `${width}px` }}>
-      <div class="team-rows-body">
-        {team.rows.map((r, i) => {
-          const go = r.pane !== null && opener ? opener(r.pane) : null;
-          const faint = r.missing ? ' faint' : r.changed ? ' accent' : '';
-          const name = go ? (
-            <button type="button" class="team-row-name team-row-go" onClick={(e) => (e.stopPropagation(), go())}>{`${r.name} ${layout === 'phone' ? '›' : '↗'}`}</button>
-          ) : <span class={`team-row-name${faint}`}>{r.name}</span>;
-          // On a page what it is on has its own column; beside a pane and on a phone it ends the app line.
-          const app = <span class={`team-row-app${r.changed ? ' accent' : ''}`}>{[page ? r.app : r.brief, r.note, page ? '' : r.on].filter(Boolean).join(' · ')}</span>;
-          const state = <span class={`team-row-state ${r.state ? toneClass(r.state.tone) : ''}`}>{(layout === 'phone' ? r.state?.phone : null) ?? r.state?.said ?? ''}</span>;
-          const open = onAgent && !r.missing ? { 'aria-label': r.name, ...opens(() => onAgent(r.agent)) } : {};
-          return page ? (
-            <div key={i} class={`team-row team-row--${r.kind}`} {...open}>
-              <span class="team-row-gut"><Lines team={team} g={g} at={i} sketch={sketch} /></span>
-              {name}
-              {app}
-              {state}
-              <span class="team-row-on">{r.on}</span>
-            </div>
-          ) : (
-            <div key={i} class={`team-row team-row--${r.kind}`} {...open}>
-              <span class="team-row-gut"><Lines team={team} g={g} at={i} sketch={sketch} /></span>
-              <span class="team-row-text">
-                {name}
-                {app}
-              </span>
-              {state}
-            </div>
-          );
-        })}
-      </div>
-      {team.starts.length > 0 && (
-        <div class="team-rows-foot">
-          {team.starts.map((x, i) => (
-            <span key={i} class={x.failed ? 'needs' : x.changed && !team.trial ? 'accent' : ''}>{x.text}</span>
-          ))}
-          {team.then && <span>{team.then}</span>}
-        </div>
-      )}
     </div>
   );
 }
@@ -272,9 +79,6 @@ function Stage({ stage }: { stage: Seg[][] }) {
   );
 }
 
-/** The act that resumes one stopped work: the same on its row and on its page. */
-export const resumeOf = (item: string) => `resume ${item}`;
-
 /** At a work's end: what was decided on its result, what its Eval found, and when it started. */
 function Ended({ x }: { x: Work }) {
   const parts = endedOf(x);
@@ -283,7 +87,7 @@ function Ended({ x }: { x: Work }) {
 
 /** The team's screen, scrolled to the notice `at` names when one does. */
 export function TeamScreen({ machine, project, weave, at, wide }: { machine: Machine; project: string; weave: string; at?: string; wide: boolean }) {
-  const team = useTeam(project, weave);
+  const team = teamNow(project, weave);
   const shown = team !== null;
   useEffect(() => {
     if (!at || !shown) return;
@@ -326,10 +130,10 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   // Coach starts the coach's round, then opens its screen; a card about the coach only opens it.
   const coachRound = async () => {
     const here = still();
-    if ((await doing('coach', () => m.weaveAct(project, 'coach', weave))) === null && here()) coach();
+    if ((await doing('coach', () => weaveAct(project, 'coach', weave))) === null && here()) coach();
   };
   const said_ = async (v: string) => {
-    const r = await m.weaveVerb(project, { verb: v, name: weave });
+    const r = await weaveVerb(project, { verb: v, name: weave });
     return 'why' in r ? r.why : null;
   };
   const verb = (v: 'start' | 'stop') => doing(v, () => said_(v));
@@ -351,25 +155,25 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   const drop = (n: Need) => setSure({
     act: 'drop_step',
     proceed: async () => {
-      const why = await m.weaveAct(project, 'drop', n.id);
+      const why = await weaveAct(project, 'drop', n.id);
       if (!why) setSure(null);
       return why;
     },
   });
-  const card = (n: Need, name: string) => doing(`${n.id} ${name}`, () => m.weaveAct(project, name, n.id));
+  const card = (n: Need, name: string) => doing(`${n.id} ${name}`, () => weaveAct(project, name, n.id));
   const openWork = (item: string) => go({ name: 'team_work', machine: machine.id, project, weave, item });
   // The step goes with the person's words, changed or not: one Send.
   const send = async (n: Need) => {
     const words = open?.id === n.id ? open.text.trim() : '';
     if (open?.id === n.id && !words) return;
-    const why = await b.press(`${n.id} proceed`, async () => (words && words !== n.text.trim() ? (await m.weaveAct(project, 'edit', n.id, words)) : null) ?? m.weaveAct(project, 'send', n.id));
+    const why = await b.press(`${n.id} proceed`, async () => (words && words !== n.text.trim() ? (await weaveAct(project, 'edit', n.id, words)) : null) ?? weaveAct(project, 'send', n.id));
     if (why === null) setOpen(null);
   };
   const act = (n: Need) => {
     switch (n.act) {
       case 'send': return void send(n);
       case 'restart': return void b.press(`${n.id} proceed`, () => said_('start'));
-      case 'resume': return void b.press(`${n.id} proceed`, () => m.weaveAct(project, 'resume', weave));
+      case 'resume': return void b.press(`${n.id} proceed`, () => weaveAct(project, 'resume', weave));
       case 'open': return openAgent(machine.id, project, n.pane, wide);
       case 'coach': return coach();
     }
@@ -430,7 +234,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
   const acts = draft ? <>{removeBtn}{continueBtn}</> : <>{coachBtn}{settingsBtn}{removeBtn}{editBtn}{stopRun}</>;
   // A stopped work's Resume, and the Stop of a test round, which leaves the team's own work alone.
   const workAct = (x: Work) => {
-    if (x.resumes) return <><Btn label={w('team.resume')} wait={{ b, key: resumeOf(x.item) }} onClick={() => void b.press(resumeOf(x.item), () => m.weaveAct(project, 'resume', x.item))} />{b.why(resumeOf(x.item))}</>;
+    if (x.resumes) return <><Btn label={w('team.resume')} wait={{ b, key: resumeOf(x.item) }} onClick={() => void b.press(resumeOf(x.item), () => weaveAct(project, 'resume', x.item))} />{b.why(resumeOf(x.item))}</>;
     if (!x.test || x.over) return null;
     return <><Sign icon="stop" class="team-btn is-icon" label={w('team.stop')} aria-busy={b.shows('stop_test') || undefined} onClick={(e) => (e.stopPropagation(), void b.press('stop_test', () => said_('stop_test')))} />{b.why('stop_test')}</>;
   };
@@ -500,7 +304,7 @@ export function TeamScreen({ machine, project, weave, at, wide }: { machine: Mac
     );
   }
   // A phone's name of the team opens the list, as an agent's does.
-  const named = view ? teamRow(view, m.link.value !== 'connected') : null;
+  const named = view ? teamRow(view, link.value !== 'connected') : null;
   return (
     <div class="app">
       <div class="appbar">
@@ -538,7 +342,7 @@ export function TeamSettings({ project, weave, wide }: { project: string; weave:
   const flip = async (key: 'auto_eval' | 'auto_coach') => {
     if (!t) return;
     setSaid(null);
-    const r = await m.weaveVerb(project, { verb: 'settings', name: weave, [key]: !t.settings[key] });
+    const r = await weaveVerb(project, { verb: 'settings', name: weave, [key]: !t.settings[key] });
     if ('why' in r) setSaid(saidHere(r.why));
     else if (r.answer.saved !== true) setSaid(String(r.answer.why ?? r.answer.refused ?? ''));
   };

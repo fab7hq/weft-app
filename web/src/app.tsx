@@ -2,7 +2,9 @@ import { effect, signal, untracked } from '@preact/signals';
 import * as api from './api';
 import { type View, back, go, here, reset, under } from './nav';
 import { fill, w } from './words';
+import { inFront } from './front';
 import * as machine from './machine';
+import * as said from './said';
 import * as store from './store';
 import { AddMachine } from './views/AddMachine';
 import { Agent } from './views/Agent';
@@ -30,7 +32,7 @@ let watched: string | null = null;
 effect(() => {
   const top = here();
   const agent = top?.name === 'agent' ? top.agent : null;
-  const runs = machine.judges.value.some((j) => j.agent === agent);
+  const runs = said.judges.value.some((j) => j.agent === agent);
   if (runs) watched = agent;
   // While the machine is not heard, none of its agents are known to be gone.
   if (runs || !agent || agent !== watched || !machine.welcomed.value) return;
@@ -71,11 +73,11 @@ effect(() => {
 function openTapped(machineId: string, tag: string): boolean {
   const t = tapped(tag);
   if (t.open === 'agent') {
-    if (!machine.agents.value.some((a) => a.agent === t.agent)) return false;
+    if (!said.agents.value.some((a) => a.agent === t.agent)) return false;
     untracked(() => go({ name: 'agent', machine: machineId, agent: t.agent }));
     return true;
   }
-  if (!machine.tree.value.some((p) => p.project === t.project)) return false;
+  if (!said.tree.value.some((p) => p.project === t.project)) return false;
   untracked(() => go({ name: 'eval', machine: machineId, project: t.project, eval: t.eval }));
   return true;
 }
@@ -100,7 +102,8 @@ export async function lookWho(): Promise<void> {
     else if (machines.length === 1) reset({ name: 'tree', machine: machines[0].id });
     else reset({ name: 'machines' });
   } catch {
-    account.value = { state: 'offline' };
+    // One that was read stays: the machine may well be reached without the service.
+    if (account.value.state !== 'signed_in') account.value = { state: 'offline' };
   }
 }
 
@@ -122,8 +125,8 @@ export function NoConnection() {
   return (
     <div class="app">
       <div class="page">
-        <h2>No connection</h2>
-        <p class="lede">Weft needs the network to reach your machines. It will try again when you are back online.</p>
+        <h2>{w('refused.unreached')}</h2>
+        <p class="lede">{w('web.offline.why')}</p>
         <button class="start-button start-button--plain" type="button" onClick={() => void lookWho()}>{w('web.try_again')}</button>
       </div>
     </div>
@@ -272,3 +275,9 @@ navigator.serviceWorker?.addEventListener('message', (e) => {
 
 void lookWho();
 addEventListener('online', () => void lookWho());
+addEventListener(api.SIGNED_OUT, () => void lookWho());
+// The agent the person has in front is no news to them.
+effect(() => {
+  const v = here();
+  inFront(v?.name === 'agent' ? v.agent : null);
+});

@@ -142,7 +142,6 @@ export const RUNNING = {
   progress: {
     arcs: ['now', 'next', 'next'], label: '1st read', note: 'reading',
     steps: steps(['done', 'now', 'next', 'next'], ['What you asked', 'Reading the change, all of it at once', 'Reading again where unsure, if needed', 'Questions for your Seal, if needed']),
-    tests: ['npm test is running'],
   },
 };
 

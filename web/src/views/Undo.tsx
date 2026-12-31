@@ -2,27 +2,13 @@
 // the project's commits from the one the work started on up to now, newest
 // first, that one picked already; the person may pick a later one, and Undo
 // has the work's agent put the code back to it.
-import { signal } from '@preact/signals';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { takesFocus } from '../keys';
 import { useLayer } from '../layers';
-import * as m from '../machine';
-import { commitCount, commitsRead, undoMessage, type Commit } from '../undo';
-import { decidedAt } from '../seal';
+import { commitCount } from '../undo';
+import { putBack, shut, undoing } from '../undoing';
 import { w } from '../words';
 import { Sign } from './Icon';
-import { during, failed, why } from '../waits';
-
-/** The work being undone, and its commits. */
-export const undoing = signal<{ project: string; eval: string; commits: Commit[] } | null>(null);
-
-/** Read the commits Undo offers, then open its dialog; why not stays said where Undo was pressed. */
-export async function undo(project: string, eval_: string): Promise<void> {
-  const answer = await m.request(commitsRead(project, eval_));
-  if (answer?.type !== 'ok') return void (failed.value = answer ? why(answer) : w('web.why.not_connected'));
-  const commits = (answer.commits as { commits: Commit[] }).commits;
-  if (commits.some((c) => c.start)) undoing.value = { project, eval: eval_, commits };
-  else failed.value = w('wait.no_start');
-}
 
 export function UndoDialog() {
   const on = undoing.value;
@@ -30,7 +16,7 @@ export function UndoDialog() {
   const list = useRef<HTMLDivElement>(null);
   const chosen = on?.commits.find((c) => c.id === picked) ?? on?.commits.find((c) => c.start);
   const close = () => {
-    undoing.value = null;
+    shut();
     setPicked(null);
   };
   // The list can be long: it opens on the commit picked, at its foot.
@@ -39,14 +25,12 @@ export function UndoDialog() {
   }, [on?.eval]);
   useLayer(!!on && !!chosen, 'dialog', close);
   if (!on || !chosen) return null;
-  // Undoing… in the bar's place until the machine answers; why not, there, after.
-  const go = async () => {
+  const go = () => {
     close();
-    await during({ of: `undo ${on.project} ${on.eval}`, words: w('wait.undoing'), about: `${chosen.short} ${chosen.subject}` }, () => m.request({ type: 'act', ...undoMessage(on.project, on.eval, chosen.id) }));
-    decidedAt.value = Date.now();
+    void putBack(on.project, on.eval, chosen);
   };
   return (
-    <div class="pending-bar undo-bar" role="dialog" aria-label={w('dialog.undo.title')}>
+    <div ref={takesFocus} tabIndex={-1} class="pending-bar undo-bar" role="dialog" aria-label={w('dialog.undo.title')}>
       <div class="pending-head">
         <span class="pending-what">{w('dialog.undo.title')}</span>
         <span class="spacer" />
@@ -71,7 +55,7 @@ export function UndoDialog() {
       </div>
       <div class="pending-acts">
         <span class="spacer" />
-        <button type="button" class="tree-act tree-act--warn" onClick={() => void go()}>{w('offer.undo')}</button>
+        <button type="button" class="tree-act tree-act--warn" onClick={go}>{w('offer.undo')}</button>
       </div>
     </div>
   );

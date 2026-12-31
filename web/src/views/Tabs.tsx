@@ -9,10 +9,10 @@ import { signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import * as L from '../layout';
 import { useLayer } from '../layers';
-import * as m from '../machine';
+import * as m from '../said';
 import { dropTab, held, hideTab, hideTabs, joinAll, most, nextPane, over, show, splitPane } from '../panes';
 import { SHAPE, TONE, standsOf } from '../stands';
-import { teamOfAgent, teamPaneName } from '../weave';
+import { teamOfAgent, teamPaneName } from '../teampanes';
 import { calledOf, w } from '../words';
 import { AgentItems, Item, keepFocus } from './AgentMenu';
 import { SideKey } from './Side';
@@ -142,7 +142,7 @@ export function Tabs({ machine, pane, current, controls = true, loose = null }: 
   };
   return (
     <div class={bar ? 'tab-row tab-row--drop' : 'tab-row'}>
-      <nav ref={strip} class="tabs" aria-label="Tabs" onDragOver={along} onDrop={(e) => dropped(machine, e)}>
+      <nav ref={strip} class="tabs" aria-label={w('web.tabs')} onDragOver={along} onDrop={(e) => dropped(machine, e)}>
         {pane.tabs.map((id, i) => {
           const a = m.agents.value.find((x) => x.agent === id);
           if (!a) return null;

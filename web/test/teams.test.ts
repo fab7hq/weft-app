@@ -1,7 +1,7 @@
 // The sample teams Weft's desktop app reads too: this app reads the same of each.
 import { readFileSync, readdirSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { View } from '../src/weave';
+import type { View } from '../src/teamread';
 import { teamOf } from '../src/weave';
 import { use } from '../src/words';
 

@@ -3,7 +3,7 @@
 // device shows by the request that began it, or by what it is about. Times
 // are this device's own: a job began `age_ms` before it was heard.
 import { signal } from '@preact/signals';
-import { elapsed } from './waits';
+import { elapsed } from './bar';
 import { fill, w } from './words';
 
 export type StepState = 'done' | 'now' | 'next' | 'failed' | 'skipped';

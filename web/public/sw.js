@@ -2,7 +2,7 @@
 // opens with no network, and show pushes (§8). It never caches the account
 // service's answers, and nothing from a machine passes through here.
 const SHELL = 'weft-shell-v3';
-const PRECACHE = ['/', '/manifest.webmanifest', '/fonts/sora-latin.woff2', '/fonts/jetbrains-mono-latin.woff2', '/icons/icon-192.png', '/icons/apple-touch-icon.png', '/icons/weft-banner-dark.svg', '/icons/weft-banner-light.svg'];
+const PRECACHE = ['/', '/words.json', '/manifest.webmanifest', '/fonts/sora-latin.woff2', '/fonts/jetbrains-mono-latin.woff2', '/icons/icon-192.png', '/icons/apple-touch-icon.png', '/icons/weft-banner-dark.svg', '/icons/weft-banner-light.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
@@ -20,8 +20,6 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) return;
-  // The words are the language pack: always the server's, so a replaced file shows on the next load.
-  if (url.pathname === '/words.json') return;
   // A page: the network first, the kept shell when there is none.
   if (event.request.mode === 'navigate') {
     event.respondWith(
@@ -39,7 +37,8 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request)
       .then((r) => {
-        if (r.ok) {
+        // A file an older page asks for and the site has no more is answered with the page.
+        if (r.ok && !(r.headers.get('content-type') ?? '').includes('text/html')) {
           const copy = r.clone();
           caches.open(SHELL).then((c) => c.put(event.request, copy));
         }

@@ -98,7 +98,12 @@ export function speak(agent: string, from: number, to: number): void {
   };
   now = s;
   speaking.value = { agent, ending: false, end: to, open: 0 };
-  void m.request({ type: 'voice', act: 'listen', agent })?.then((r) => {
+  const asked = m.request({ type: 'voice', act: 'listen', agent });
+  if (!asked) {
+    s.mic.close();
+    return done();
+  }
+  void asked.then((r) => {
     const listening = r.type === 'ok' ? Number((r.answer as { listening: number }).listening) : null;
     // Nothing waits for it any more.
     if (now !== s) return void (listening !== null && m.send({ type: 'voice', act: 'drop', listening }));

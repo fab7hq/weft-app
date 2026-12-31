@@ -3,9 +3,12 @@
 // stays until it is answered; the rest goes once it is opened, cleared or no
 // longer true. What only the machine's own screen can settle is not here.
 import { shortTime } from './bar';
-import type { Away, EndedEval } from './machine';
+import type { Away, EndedEval } from './said';
 import type { Message } from './session';
-import { type View, type Work, teamOf, teamOfAgent, teamPaneName, titleOf } from './weave';
+import { teamOfAgent, teamPaneName } from './teampanes';
+import { type View, titleOf } from './teamread';
+import type { Work } from './teamwork';
+import { teamOf } from './weave';
 import { calledOf, w } from './words';
 
 /** An agent, as the bell needs it. */

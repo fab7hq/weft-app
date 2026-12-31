@@ -195,3 +195,42 @@ test('connecting is the pill and the tree\'s shape, never an empty tree\'s words
   await expect(page.getByText('Connecting', { exact: true })).toHaveCount(0);
   await machine.close();
 });
+
+test('the machine is told which agent is in front', async ({ page, context }) => {
+  const machine = await FakeMachine.start();
+  Object.assign(machine, agree(sample()));
+  await opened(page, context, machine);
+  await page.getByRole('treeitem', { name: 'fix login · claude' }).first().click();
+  await expect.poll(() => machine.of('seen').at(-1)).toMatchObject({ foreground: true, agent: CLAUDE });
+  await machine.close();
+});
+
+test.describe('without the service worker, which WebKit asks past a stand-in', () => {
+  test.use({ serviceWorkers: 'block' });
+  test('a machine no longer on the account says so, and is not asked for ever', async ({ page, context }) => {
+    const machine = await FakeMachine.start();
+    machine.agents = [tab(CLAUDE, 'weft', 'claude', 'working')];
+    let asked = 0;
+    await context.route('**/api/assertion', (r) => (asked++, r.fulfill({ status: 404, json: { code: 'not_found', message: 'No such machine on your account.' } })));
+    await opened(page, context, machine);
+    await expect(page.getByText('This machine belongs to another account.')).toBeVisible();
+    await page.waitForTimeout(2_500);
+    expect(asked).toBe(1);
+    await machine.close();
+  });
+});
+
+test('the machine stays on the screen when only the sign-in service fails', async ({ page, context }) => {
+  const machine = await FakeMachine.start();
+  machine.agents = [tab(CLAUDE, 'weft', 'claude', 'working')];
+  await opened(page, context, machine);
+  const row = page.getByRole('treeitem', { name: 'weft', exact: true }).first();
+  await expect(row).toBeVisible();
+  await context.route('**/api/me', (r) => r.fulfill({ status: 503, body: '' }));
+  const looked = page.waitForResponse('**/api/me');
+  await page.evaluate(() => dispatchEvent(new Event('online')));
+  await looked;
+  await page.waitForTimeout(300);
+  await expect(row).toBeVisible();
+  await machine.close();
+});

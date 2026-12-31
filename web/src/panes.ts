@@ -5,10 +5,11 @@
 // machine; another device lays out the same agents its own way.
 import { batch, computed, effect, signal, untracked } from '@preact/signals';
 import * as L from './layout';
-import * as m from './machine';
+import { current, welcomed } from './machine';
 import { back, here, ofTeam, stack, swap } from './nav';
 import { failed } from './waits';
-import { type TeamPane, teamOfAgent } from './weave';
+import * as m from './said';
+import { type TeamPane, teamOfAgent } from './teampanes';
 import { w } from './words';
 
 const KEPT = 'weft.layout';
@@ -57,7 +58,7 @@ let of: string | null = null;
 
 // The machine's layout, as this browser kept it.
 effect(() => {
-  const machine = m.current.value?.id ?? null;
+  const machine = current.value?.id ?? null;
   if (machine === of) return;
   of = machine;
   const k = machine ? kept(machine) : null;
@@ -71,7 +72,7 @@ effect(() => {
 effect(() => {
   const held = inTree.value.map((a) => a.agent);
   const running = inTree.value.filter((a) => a.running).map((a) => a.agent);
-  if (!m.welcomed.value) return;
+  if (!welcomed.value) return;
   const next = L.sync(layout.peek(), running, held);
   if (!same(next, layout.peek())) layout.value = next;
 });
@@ -160,7 +161,7 @@ effect(() => {
   const v = here();
   const agent = v?.name === 'agent' ? v.agent : null;
   // While the machine is not heard, none of its agents are known to be gone.
-  if (!agent || !m.welcomed.value) return;
+  if (!agent || !welcomed.value) return;
   const team = teamOf(agent);
   if (team) watched = { agent, team };
   if (watched?.agent !== agent || inTree.value.some((a) => a.agent === agent)) return;

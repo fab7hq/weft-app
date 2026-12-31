@@ -1,6 +1,6 @@
 // Under a setting whose change the connection dropped under: what was asked,
 // and what it was. It goes once the machine's settings are read again.
-import * as m from '../machine';
+import * as m from '../said';
 import { fill, w } from '../words';
 
 export function Unsaved({ of, asked, was }: { of: string[]; asked?: (value: unknown) => string; was?: string }) {

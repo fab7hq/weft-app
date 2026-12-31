@@ -2,7 +2,7 @@
 // listed under the Eval they judge.
 import { describe, expect, it } from 'vitest';
 import { apart, judgesOf } from '../src/judges';
-import type { Agent } from '../src/machine';
+import type { Agent } from '../src/said';
 
 const row = (agent: string, judge: string | null = null): Agent => ({
   agent, project: 'weft', harness: 'codex', title: 'Codex', turn: 'working', running: true, since: 0, judge,

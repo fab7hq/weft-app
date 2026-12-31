@@ -1,7 +1,8 @@
 // A tablet or a desktop: the list beside the open agent, or beside the page
 // that stands in its place. One layout for both.
 import type { Machine } from '../api';
-import * as m from '../machine';
+import { welcomed } from '../machine';
+import * as m from '../said';
 import { type View, historyOf } from '../nav';
 import { signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
@@ -155,7 +156,7 @@ export function Wide({ login, machine, view }: { login: string; machine: Machine
     : view.name === 'eval_opening' ? Object.entries(m.sessions.value).find(([, t]) => t.session.unit === view.unit)?.[0] : undefined;
   const past = historyOf();
   // Back on the list with the tabs this browser kept, as after a reload: the tab in front opens again.
-  const kept = view.name === 'tree' && keptBefore.value && m.welcomed.value ? L.showing(L.active(layout.value)) : null;
+  const kept = view.name === 'tree' && keptBefore.value && welcomed.value ? L.showing(L.active(layout.value)) : null;
   const keptRuns = kept !== null && m.agents.value.some((x) => x.agent === kept);
   useEffect(() => {
     if (kept && keptRuns) show(machine.id, kept);
@@ -172,7 +173,7 @@ export function Wide({ login, machine, view }: { login: string; machine: Machine
       </div>
       <Strips machine={machine} />
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
-        {(listShown.value || !beside) && !(m.welcomed.value && m.tree.value.length === 0) && (
+        {(listShown.value || !beside) && !(welcomed.value && m.tree.value.length === 0) && (
           <nav aria-label={w(past ? 'past.title' : 'web.agents')} class="tree-side">
             {past ? <HistoryList machine={machine} project={past} wide /> : <TreeList machine={machine} wide front={inFront ?? of ?? (view.name === 'start' ? behind() : null)} onAgent={(a) => show(machine.id, a)} />}
           </nav>

@@ -1,7 +1,8 @@
 // Settings' Steps: the rules each step of the ring sends under a message, the
 // command each agent app gets before it, and all of it as it goes.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import * as m from '../machine';
+import { setSetting } from '../saved';
+import * as m from '../said';
 import { STEPS, type Step, type StepSet, sentBy, stepClass, stepName, withRule } from '../steps';
 import { fill, w } from '../words';
 import { useSupported } from './Apps';
@@ -27,7 +28,7 @@ function CommandField({ set, app, typed }: { set: StepSet; app: string; typed: (
   const now = () => m.settings.value?.steps?.find((s) => s.step === set.step)?.commands[app]?.command ?? '';
   const field = useSettingField(now, (text, was) => {
     typed(null);
-    return text.trim() === was ? undefined : m.setSetting(['steps', set.step, 'commands', app], text.trim());
+    return text.trim() === was ? undefined : setSetting(['steps', set.step, 'commands', app], text.trim());
   });
   return <input id="step-command" class="set-command" aria-label={w('steps.command')} autocomplete="off" autocapitalize="off" spellcheck={false} {...field} onInput={(e) => (field.onInput(e), typed((e.target as HTMLInputElement).value))} />;
 }
@@ -48,7 +49,7 @@ function OneStep({ set }: { set: StepSet }) {
   const [typing, setTyping] = useState<Typing>(null);
   const app = apps.find((a) => a.harness === picked) ?? apps[0];
   const key = ['steps', set.step, 'rules'];
-  const change = (at: number, to: { text?: string; on?: boolean }) => void m.setSetting(key, withRule(set.rules, at, to));
+  const change = (at: number, to: { text?: string; on?: boolean }) => void setSetting(key, withRule(set.rules, at, to));
   const keep = (at: number, text: string) => {
     setEditing(null);
     setTyping(null);
@@ -90,7 +91,7 @@ function OneStep({ set }: { set: StepSet }) {
           <pre class="set-gets">{sent.command && <><b>{sent.command}</b>{' '}</>}<i>{w('steps.message')}</i>{sent.rules.length > 0 && `\n\n${sent.rules.join('\n')}`}</pre>
         </>
       )}
-      {set.changed && <div class="set-reset"><button class="rf-link" type="button" onClick={() => void m.setSetting(['steps', set.step], null)}>{w('steps.reset')}</button></div>}
+      {set.changed && <div class="set-reset"><button class="rf-link" type="button" onClick={() => void setSetting(['steps', set.step], null)}>{w('steps.reset')}</button></div>}
     </>
   );
 }

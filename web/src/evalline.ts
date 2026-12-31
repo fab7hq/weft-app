@@ -1,7 +1,6 @@
 // The line of a session's Eval, above its message field: what there is for an
 // Eval to check, or what the last one came to, in the desktop app's words.
-import { clock } from './bar';
-import { elapsed } from './waits';
+import { clock, elapsed } from './bar';
 import { fill, w } from './words';
 
 export type EvalLine =

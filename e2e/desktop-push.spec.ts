@@ -35,6 +35,9 @@ test('notifications on: the subscription goes to the machine; its push shows and
   await page.getByLabel(/^Notify me/).click();
   await expect.poll(() => machine.of('push').length).toBe(1);
   expect(machine.of('push')[0]).toEqual({ type: 'push', subscription: { endpoint: 'https://push.example/sub/1', keys: { p256dh: 'BPk', auth: 'au' } } });
+  // A browser keeps one subscription to a scope: this machine's is its own.
+  const scopes = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map((r) => new URL(r.scope).pathname));
+  expect(scopes.filter((s) => s.startsWith('/push/m_'))).toHaveLength(1);
   await page.getByRole('button', { name: '‹ Back' }).click();
 
   // What weft remote sends delivered to the service worker.
@@ -42,14 +45,16 @@ test('notifications on: the subscription goes to the machine; its push shows and
   const registrations: { registrationId: string; scopeURL: string }[] = [];
   cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => registrations.push(...e.registrations));
   await cdp.send('ServiceWorker.enable');
-  await expect.poll(() => registrations.length).toBeGreaterThan(0);
+  const its = () => registrations.find((r) => r.scopeURL.includes('/push/'))?.registrationId;
+  await expect.poll(its).toBeTruthy();
   const payload = { agent: CODEX, title: 'Codex in weft', body: 'needs your input', count: 1 };
   await cdp.send('ServiceWorker.deliverPushMessage', {
     origin: `https://localhost:${process.env.E2E_PORT ?? 8788}`,
-    registrationId: registrations[0].registrationId,
+    registrationId: its()!,
     data: JSON.stringify(payload),
   });
-  const [worker] = context.serviceWorkers();
+  const scoped = await Promise.all(context.serviceWorkers().map(async (s) => ({ s, scope: await s.evaluate(() => (self as unknown as ServiceWorkerGlobalScope).registration.scope) })));
+  const worker = scoped.find((s) => s.scope.includes('/push/'))!.s;
   const shown = async () =>
     worker.evaluate(async () =>
       (await (self as unknown as ServiceWorkerGlobalScope).registration.getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag })),

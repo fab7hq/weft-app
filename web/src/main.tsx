@@ -1,6 +1,8 @@
 import { render } from 'preact';
 import { bindActs } from './acting';
 import { App } from './app';
+import { bindFront } from './front';
+import { bindKeys } from './keys';
 import { initTheme } from './theme';
 import { keepPage } from './views/Foot';
 import { load } from './words';
@@ -24,6 +26,8 @@ import './css/session.css';
 import './css/steps.css';
 
 bindActs();
+bindKeys();
+bindFront();
 keepPage();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});

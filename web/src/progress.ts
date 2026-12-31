@@ -16,8 +16,6 @@ export interface Progress {
   label: string;
   note: string;
   steps: Lit[];
-  /** The checks still running, a line each. */
-  tests: string[];
 }
 
 /** The ring's circle in its 150 px box: three arcs of 122 with a gap between. */

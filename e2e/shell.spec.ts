@@ -25,5 +25,7 @@ test('it opens offline to "No connection"', async ({ page, context }, info) => {
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'No connection' })).toBeVisible();
+  // Its words are kept too: nothing shows a key in place of one.
+  expect(await page.evaluate(async () => (await fetch('/words.json')).ok)).toBe(true);
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest');
 });

@@ -2,42 +2,12 @@
 // facts, then what it holds and what may be done. On a phone its title stands
 // beside the way back, and its acts under it.
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
-import * as m from '../machine';
 import { back } from '../nav';
-import { type Read, readOf } from '../waits';
+import type { Reading } from '../reading';
 import { fill, w } from '../words';
 import { Sign } from './Icon';
 import { Coming, FailedLine, ReadFailed } from './Wait';
 import { NotKnown } from './Note';
-
-/** A read as a view holds it: what it said, or why it failed; neither while
- * it is still coming. `again` reads it again, for Try again. */
-export interface Reading<T> {
-  got: T | null;
-  failed: string | null;
-  again: () => void;
-}
-
-/** Read once, again when `again` changes, and again once connected. A read
- * again keeps what was read until it answers; its failure stays until Try again. */
-export function useRead<T>(message: Record<string, unknown>, what: string, again: unknown[] = []): Reading<T> {
-  const [read, setRead] = useState<Read<T>>({ got: null, failed: null });
-  const [tries, setTries] = useState(0);
-  const connected = m.link.value === 'connected';
-  useEffect(() => {
-    if (!connected) return;
-    let gone = false;
-    void m.request({ type: 'read', what, ...message })?.then((a) => {
-      const r = readOf<T>(a, what);
-      if (!gone && (r.got !== null || r.failed !== null)) setRead(r);
-    });
-    return () => {
-      gone = true;
-    };
-  }, [JSON.stringify(message), connected, tries, ...again]);
-  return { got: read.got, failed: read.failed, again: () => (setRead({ got: null, failed: null }), setTries((n) => n + 1)) };
-}
 
 /** A page before its read answers: lines breathing where it will be, or why
  * it failed, in amber, and Try again. */

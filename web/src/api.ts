@@ -12,6 +12,9 @@ export interface Machine {
 
 export class Offline extends Error {}
 
+/** Said on the window when the service no longer knows who this is. */
+export const SIGNED_OUT = 'signed-out';
+
 async function call(method: string, path: string, body?: unknown): Promise<Response> {
   try {
     return await fetch(path, {
@@ -45,17 +48,24 @@ export async function removeMachine(id: string): Promise<void> {
   if (!r.ok && r.status !== 404) throw new Offline();
 }
 
-/** Fab7's word that this device is the machine's owner's, for 60 seconds. */
-export async function assertion(machine: string, device: string): Promise<string> {
+/** Fab7's word that this device is the machine's owner's, for 60 seconds; null when it will not give one. */
+export async function assertion(machine: string, device: string): Promise<string | null> {
   const r = await call('POST', '/api/assertion', { machine, device });
-  if (!r.ok) throw new Error(((await r.json()) as { message?: string }).message ?? 'No assertion');
+  if (r.status === 401) dispatchEvent(new Event(SIGNED_OUT));
+  if (r.status >= 500 || r.status === 429) throw new Offline();
+  if (!r.ok) return null;
   return ((await r.json()) as { assertion: string }).assertion;
 }
 
+/** Done, or signed out before: any other answer did not do it. */
+function gone(r: Response): void {
+  if (!r.ok && r.status !== 401) throw new Offline();
+}
+
 export async function signOut(everywhere: boolean): Promise<void> {
-  await call('POST', everywhere ? '/api/signout?all=1' : '/api/signout');
+  gone(await call('POST', everywhere ? '/api/signout?all=1' : '/api/signout'));
 }
 
 export async function deleteAccount(): Promise<void> {
-  await call('DELETE', '/api/me');
+  gone(await call('DELETE', '/api/me'));
 }

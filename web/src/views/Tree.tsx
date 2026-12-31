@@ -6,14 +6,16 @@ import { signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import { agentTime, clockHere } from '../bar';
-import { stopsOf } from '../closing';
+import { closeProject, dismiss, stopsOf } from '../closing';
 import * as J from '../jobs';
-import * as m from '../machine';
+import { welcomed } from '../machine';
+import * as m from '../said';
 import { go } from '../nav';
 import { useLayer } from '../layers';
 import { SHAPE, TONE, standsOf } from '../stands';
-import { failed, why } from '../waits';
-import { teamOfAgent, titleOf } from '../weave';
+import { failed } from '../waits';
+import { teamOfAgent } from '../teampanes';
+import { titleOf } from '../teamread';
 import { resolvedTheme } from '../theme';
 import { agentName, calledOf, fill, w } from '../words';
 import { Item } from './AgentMenu';
@@ -21,7 +23,7 @@ import { useBusy } from './Busy';
 import { Confirm } from './Confirm';
 import { HeaderPills, Strips } from './Status';
 import { Dot } from './Wait';
-import { TeamsRows } from './Weave';
+import { TeamsRows } from './Teams';
 import { NotKnown } from './Note';
 
 /** The search: what is typed. */
@@ -142,7 +144,7 @@ function AgentRow({ p, s, moves }: { p: m.Project; s: m.Session; moves: Moves })
   const name = `${agentName(s)} · ${calledOf(s)}`;
   const open = () => openRow(moves.machine.id, p, s, moves.onAgent);
   return (
-    <div class="tree-row tree-row--agent" role="treeitem" tabIndex={0} aria-label={name} aria-selected={on} onClick={open} onKeyDown={(e) => e.key === 'Enter' && open()}>
+    <div class="tree-row tree-row--agent" role="treeitem" tabIndex={0} aria-label={name} aria-selected={on} onClick={open}>
       <AgentRowBody p={p} s={s} />
       {!moves.wide && <span class="tree-more" aria-hidden="true">›</span>}
     </div>
@@ -182,18 +184,15 @@ function Search() {
 function Reopened({ p, machine }: { p: m.Project; machine: Machine }) {
   // Why not stays said until the person acts again.
   const b = useBusy(`project ${p.project}`);
-  const dismiss = async (e: Event) => {
+  const press = async (e: Event) => {
     e.stopPropagation();
-    const said = await b.press('dismiss', async () => {
-      const answer = await m.request({ type: 'act', act: 'dismiss', project: p.project });
-      return answer ? (answer.type === 'error' ? why(answer) : null) : w('web.why.not_connected');
-    });
+    const said = await b.press('dismiss', () => dismiss(p.project));
     if (said) failed.value = said;
   };
   return (
     <div class="reopened" role="note">
       <p class="reopened-notice">{fill('web.reopened.notice', { machine: machine.name, time: clockHere(p.reopened ?? 0) })}</p>
-      <button class="start-button reopened-dismiss" type="button" aria-busy={b.shows('dismiss') || undefined} onClick={(e) => void dismiss(e)}>{w('web.reopened.dismiss')}</button>
+      <button class="start-button reopened-dismiss" type="button" aria-busy={b.shows('dismiss') || undefined} onClick={(e) => void press(e)}>{w('web.reopened.dismiss')}</button>
     </div>
   );
 }
@@ -206,11 +205,9 @@ function ProjectMore({ p }: { p: m.Project }) {
   const stops = sure ? stopsOf(p) : null;
   // It goes from the list once its machine has closed it, and this with it.
   const close = async () => {
-    const answer = await m.request({ type: 'act', act: 'close', project: p.project });
-    if (!answer) return w('web.why.not_connected');
-    if (answer.type === 'error') return why(answer);
-    setSure(false);
-    return null;
+    const why = await closeProject(p.project);
+    if (!why) setSure(false);
+    return why;
   };
   // Its presses are its own: the row under it folds.
   return (
@@ -235,7 +232,7 @@ function ProjectRows({ p, moves, q }: { p: m.Project; moves: Moves; q: string })
   const prep = J.preparing(p.project);
   return (
     <div role="none">
-      <div class="tree-row tree-row--project" role="treeitem" tabIndex={0} aria-label={p.project} aria-expanded={open} onClick={() => !q && fold(p.project)} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && !q && fold(p.project)}>
+      <div class="tree-row tree-row--project" role="treeitem" tabIndex={0} aria-label={p.project} aria-expanded={open} onClick={() => !q && fold(p.project)}>
         <span class="tree-fold" aria-hidden="true">{open ? '▾' : '▸'}</span>
         <span class="tree-name">{p.project}</span>
         {/* What a search found, or a project reopened; folded, what waits in it. */}
@@ -253,7 +250,7 @@ function ProjectRows({ p, moves, q }: { p: m.Project; moves: Moves; q: string })
       {open && !q && (
         <>
           <Section name={w('past.section')} />
-          <div class="tree-row tree-row--earlier" role="treeitem" tabIndex={0} aria-label={w('past.title')} onClick={() => go({ name: 'history', machine: machine.id, project: p.project })} onKeyDown={(e) => e.key === 'Enter' && go({ name: 'history', machine: machine.id, project: p.project })}>
+          <div class="tree-row tree-row--earlier" role="treeitem" tabIndex={0} aria-label={w('past.title')} onClick={() => go({ name: 'history', machine: machine.id, project: p.project })}>
             <span class="tree-name">{w('past.open')}</span>
           </div>
         </>
@@ -269,7 +266,7 @@ const found = (p: m.Project, q: string) => {
 };
 
 export function TreeList({ machine, onAgent, wide = false, front = null }: { machine: Machine; onAgent: (agent: string) => void; wide?: boolean; front?: string | null }) {
-  if (!m.welcomed.value) return <Skeleton />;
+  if (!welcomed.value) return <Skeleton />;
   if (m.tree.value.length === 0) return null;
   const q = query.value.trim();
   const projects = q ? m.tree.value.filter((p) => found(p, q)) : m.tree.value;
@@ -287,7 +284,7 @@ export function TreeList({ machine, onAgent, wide = false, front = null }: { mac
 /** With nothing to show beside the list: Weft's banner; no project open, where to open one. */
 export function Woven() {
   // While it connects the threads weave.
-  const weaving = !m.welcomed.value;
+  const weaving = !welcomed.value;
   const none = !weaving && m.tree.value.length === 0;
   return (
     <div class={weaving ? 'woven hairline-grid woven--weaving' : 'woven hairline-grid'}>
@@ -316,7 +313,7 @@ export function TreePage({ machine }: { machine: Machine }) {
       <PhoneBar machine={machine} />
       <Strips machine={machine} />
       <NotKnown />
-      {m.welcomed.value && m.tree.value.length === 0 ? <Woven /> : <TreeList machine={machine} onAgent={(agent) => go({ name: 'agent', machine: machine.id, agent })} />}
+      {welcomed.value && m.tree.value.length === 0 ? <Woven /> : <TreeList machine={machine} onAgent={(agent) => go({ name: 'agent', machine: machine.id, agent })} />}
     </div>
   );
 }

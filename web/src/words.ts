@@ -1,7 +1,7 @@
-// The words this app shares with Weft's desktop app, by key, from /words.json: its
-// language pack, fetched at start and never cached, so a replaced file shows
-// on the next refresh. Words only the web app has stay where they are used.
-import type { Report, Status } from './machine';
+// The words of every screen, by key, from /words.json, which weft makes: fetched at
+// start, so a replaced file shows on the next refresh. The service worker keeps
+// the last for when there is no network.
+import type { Report, Status } from './said';
 
 let table: Record<string, string> = {};
 
@@ -11,7 +11,7 @@ export async function load(from = '/words.json'): Promise<void> {
     const r = await fetch(from, { cache: 'no-cache' });
     if (r.ok) table = await r.json();
   } catch {
-    // No network: the app opens to No connection, which says nothing shared.
+    // No network, and none kept.
   }
 }
 

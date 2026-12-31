@@ -5,14 +5,15 @@
 import { computed } from '@preact/signals';
 import { useRef } from 'preact/hooks';
 import { useLayer } from '../layers';
-import * as m from '../machine';
+import * as m from '../said';
 import { swap } from '../nav';
 import { tabbed } from '../panes';
-import { byTeam, isOn, teamOfAgent, teamPaneName } from '../weave';
+import { byTeam, teamOfAgent, teamPaneName } from '../teampanes';
+import { isOn } from '../teamstands';
 import { agentName, w } from '../words';
 import { SHAPE, TONE, standsOf } from '../stands';
 import { AgentRowBody, mineOf, openRow, rowKey, rowStands } from './Tree';
-import { TeamsRows } from './Weave';
+import { TeamsRows } from './Teams';
 
 /** The agents in the order a swipe moves through them: the tab order, each team's panes together. */
 const order = computed(() => byTeam(tabbed.value, m.weaves.value));

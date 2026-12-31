@@ -282,3 +282,34 @@ test('its page comes back to the list by the browser’s Back', async ({ begin }
   await a.page.goBack();
   await expect(row(a, 'fix login · claude')).toBeVisible();
 });
+
+test('the keyboard goes through the list, opens a team, and works a dialog', async ({ begin }) => {
+  const a = await begin();
+  await open(a);
+  const { page } = a;
+  const on = page.locator(':focus');
+  await row(a, 'weft').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(on).toHaveClass(/tree-row/);
+  await expect(row(a, 'weft')).not.toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(page.locator('.tree [role="treeitem"]').first()).toBeFocused();
+  // Its menu, and the question that comes from it: the safe choice has the keyboard, and Tab stays in it.
+  const more = page.getByRole('button', { name: 'More for weft' }).first();
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await expect(on).toHaveAttribute('role', 'menuitem');
+  await page.keyboard.press('Enter');
+  const sure = page.locator('.sure');
+  await expect(sure.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(sure.locator('.sure-act').last()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(sure.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(sure).toHaveCount(0);
+  await row(a, 'game research').focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.team-wk').first()).toBeVisible();
+});

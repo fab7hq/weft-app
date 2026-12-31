@@ -2,9 +2,9 @@
 // machine at once, over a private link that takes that one file, and the
 // message names it by where the machine keeps it.
 import { signal } from '@preact/signals';
-import * as m from './machine';
+import { reachedAt, request } from './machine';
 import { sentPicture } from './sent';
-import { failed } from './waits';
+import { answered, failed } from './waits';
 import { fill, w } from './words';
 
 export interface Added {
@@ -85,11 +85,11 @@ export function add(agent: string, files: File[], pasted = false): void {
 async function send(agent: string, id: number, picked: File): Promise<{ file: string } | { why: string }> {
   const file = await smaller(picked);
   if (file.size > MOST) return { why: w('refused.too_big') };
-  const r = await m.request({ type: 'place', agent, name: file.name, size: file.size });
-  const asked = m.answered(r);
+  const r = await request({ type: 'place', agent, name: file.name, size: file.size });
+  const asked = answered(r);
   if ('why' in asked) return asked;
   const place = r?.place as { url: string; file: string } | undefined;
-  const address = m.reachedAt();
+  const address = reachedAt();
   if (!place || !address) return { why: w('refused.unreached') };
   for (const wait of [...AGAIN, null]) {
     try {

@@ -548,6 +548,20 @@ test('signing out ends this session and keeps the device allowed', async ({ page
   await machine.close();
 });
 
+test('a sign-out that did not happen says so, and leaves the person signed in', async ({ page, context }, info) => {
+  test.skip(info.project.name === 'iphone-webkit', "Playwright's WebKit does not route what a page with a service worker asks");
+  const machine = await FakeMachine.start();
+  await signIn(context, person('octo', [{ name: 'studio', address: machine.address }]));
+  await context.route('**/api/signout', (r) => r.fulfill({ status: 500, body: '' }));
+  await page.goto('/');
+  await settings(page, info, /^Account/);
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Proceed' }).click();
+  await expect(page.getByRole('dialog')).toContainText('No connection');
+  await expect(page.getByRole('link', { name: 'Sign in with GitHub' })).toHaveCount(0);
+  await machine.close();
+});
+
 test('deleting the account asks first', async ({ page, context }, info) => {
   const machine = await FakeMachine.start();
   await signIn(context, person('octo', [{ name: 'studio', address: machine.address }]));

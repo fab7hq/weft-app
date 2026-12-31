@@ -2,54 +2,23 @@
 // with how each came out. Beside it, or over it on a phone, what a row opens:
 // a session's conversation with Resume, an Eval, or the record of one an
 // earlier Weft made, which is only read.
-import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import type { Machine } from '../api';
 import { dayOf, dayTime, stamp } from '../bar';
-import * as m from '../machine';
+import { link } from '../machine';
+import * as m from '../said';
 import { go, here, leaveHistory } from '../nav';
-import { type Ended, type Past, count, endedIn, foundIn, idOf, left, spanOf } from '../past';
-import { why } from '../waits';
+import { type Sealed, type Was, carried, find, listed, lookIn, more, moreAsks, projectOf, search, typed, useAsk, usePast, useReceipt, useSeal, useWork } from '../history';
+import { type Ended, type Past, count, endedIn, foundIn, idOf, left, mayResume, shortId, spanOf } from '../past';
+import { resume } from '../starting';
 import { calledOf, decision, fill, reportTone, reportWord, statusTone, statusWord, w } from '../words';
-import { mayResume, resume, shortId } from './Asked';
 import { Conversation } from './Conversation';
-import { teamOfSession, titleOf } from '../weave';
+import { teamOfSession } from '../teampanes';
+import { titleOf } from '../teamread';
 import { ResumeFoot } from './Foot';
-import { Page, Step, Still, useRead } from './Page';
+import { Page, Step, Still } from './Page';
 import { Coming, ReadFailed } from './Wait';
 
-/** What is looked for, and the earlier sessions read for it; one project's at a time. */
-interface Looked {
-  project: string;
-  q: string;
-  /** Of what search these pages are. */
-  of: string;
-  rows: Ended[];
-  next: string | null;
-  total: number | null;
-  asking: boolean;
-  failed: string | null;
-}
-const fresh = (project: string): Looked => ({ project, q: '', of: '', rows: [], next: null, total: null, asking: false, failed: null });
-const looked = signal<Looked>(fresh(''));
-const set = (to: Partial<Looked>) => (looked.value = { ...looked.value, ...to });
-
-/** The next page of the earlier sessions `q` finds. */
-async function more(project: string, q: string): Promise<void> {
-  const l = looked.value;
-  const after = l.of === q && l.total !== null ? l.next : null;
-  set({ of: q, rows: after ? l.rows : [], total: after ? l.total : null, next: null, asking: true, failed: null });
-  const answer = await m.request({ type: 'read', what: 'sessions', project, q, ...(after && { after }) });
-  // Another search, or another project, since.
-  if (looked.value.project !== project || looked.value.of !== q) return;
-  if (answer?.type !== 'ok') return void set({ asking: false, next: after, failed: answer ? why(answer) : w('web.why.not_connected') });
-  const page = answer.sessions as { rows: Ended[]; next: string | null; total: number };
-  set({ asking: false, rows: [...(after ? looked.value.rows : []), ...page.rows], next: page.next, total: page.total });
-}
-
-const projectOf = (name: string) => m.tree.value.find((p) => p.project === name);
-/** The ended sessions the tree's message carries. */
-const carried = (name: string) => (projectOf(name)?.agents.rows ?? []).filter((r) => r.state === 'ended');
 const offsetOf = (now: number) => -new Date(now).getTimezoneOffset() * 60_000;
 
 const Section = ({ name }: { name: string }) => <div class="tree-section" role="none"><span class="tree-section-name">{name}</span></div>;
@@ -57,7 +26,7 @@ const Section = ({ name }: { name: string }) => <div class="tree-section" role="
 function Row({ title, by, at, said, on, wide, open }: { title: string; by: string; at: number; said: preact.ComponentChildren; on: boolean; wide: boolean; open: () => void }) {
   const now = Date.now();
   return (
-    <div class="tree-row done-row" role="treeitem" tabIndex={0} aria-label={`${title} · ${by}`} aria-selected={on} onClick={open} onKeyDown={(e) => e.key === 'Enter' && open()}>
+    <div class="tree-row done-row" role="treeitem" tabIndex={0} aria-label={`${title} · ${by}`} aria-selected={on} onClick={open}>
       <span class="done-lines">
         <span class="work-line"><span class="work-title">{title}</span><span class="agent-sep">·</span><span class="work-harness">{by}</span></span>
         <span class="done-said">{said}</span>
@@ -69,19 +38,11 @@ function Row({ title, by, at, said, on, wide, open }: { title: string; by: strin
 }
 
 export function HistoryList({ machine, project, wide }: { machine: Machine; project: string; wide: boolean }) {
-  if (looked.value.project !== project) looked.value = fresh(project);
-  const l = looked.value;
+  const l = lookIn(project);
   const q = l.q.trim();
   const p = projectOf(project);
-  // Read again as a session's Eval, or the decision on it, moves on.
-  const moved = Object.values(m.sessions.value).map((t) => [t.session.eval, t.evals.length]);
-  const read = useRead<{ evals: Past[] }>({ project }, 'past', [JSON.stringify(moved), p?.agents.ended]);
-  useEffect(() => {
-    if (!q) return void (l.of && set({ of: '', rows: [], total: null, next: null, failed: null }));
-    if (l.of === q) return;
-    const t = setTimeout(() => void more(project, q), 200);
-    return () => clearTimeout(t);
-  }, [project, q]);
+  const read = usePast(project);
+  useEffect(() => search(project, q), [project, q]);
   const v = here();
   const at = v?.name === 'past_session' ? v.session : v?.name === 'eval' ? v.eval : v?.name === 'work' ? v.unit : null;
   const earlier = p?.agents.earlier ?? 0;
@@ -106,8 +67,8 @@ export function HistoryList({ machine, project, wide }: { machine: Machine; proj
       </div>
       <div class={l.q ? 'tree-search tree-search--on' : 'tree-search'}>
         <span class="tree-glass" aria-hidden="true">⌕</span>
-        <input class="tree-field" type="search" aria-label={w('past.search')} placeholder={w('past.search')} autocomplete="off" value={l.q} onInput={(e) => set({ q: (e.target as HTMLInputElement).value })} />
-        {l.q && <button class="tree-clear" type="button" aria-label={w('web.search.clear')} onClick={() => set({ q: '' })}>✕</button>}
+        <input class="tree-field" type="search" aria-label={w('past.search')} placeholder={w('past.search')} autocomplete="off" value={l.q} onInput={(e) => typed((e.target as HTMLInputElement).value)} />
+        {l.q && <button class="tree-clear" type="button" aria-label={w('web.search.clear')} onClick={() => typed('')}>✕</button>}
       </div>
       {(ended.length > 0 || rest || l.asking || l.failed) && <Section name={w('past.sessions')} />}
       {ended.map((r) => {
@@ -117,7 +78,7 @@ export function HistoryList({ machine, project, wide }: { machine: Machine; proj
       {l.asking ? <div class="tree-row"><Coming lines={[70]} /></div>
         : l.failed ? <ReadFailed text={fill('wait.could_not_read', { why: l.failed })} again={() => void more(project, q)} />
         : rest && (
-          <div class="tree-row tree-row--earlier" role="treeitem" tabIndex={0} aria-label={rest.more} onClick={() => void more(project, q)} onKeyDown={(e) => e.key === 'Enter' && void more(project, q)}>
+          <div class="tree-row tree-row--earlier" role="treeitem" tabIndex={0} aria-label={rest.more} onClick={() => void more(project, q)}>
             <span class="tree-name">{rest.more}</span><span class="tree-aside">{rest.shown}</span>
           </div>
         )}
@@ -133,13 +94,12 @@ export function HistoryList({ machine, project, wide }: { machine: Machine; proj
 /** An ended session: what was said in it, and Resume. */
 export function PastSession({ machine, project, session: key, wide }: { machine: Machine; project: string; session: string; wide: boolean }) {
   const { harness, session } = idOf(key);
-  const held = [...(projectOf(project)?.agents.rows ?? []), ...looked.value.rows].find((r) => r.harness === harness && r.session === session);
+  const held = listed(project, harness, session);
   // Come to from a team's work, it may stand in no list yet.
   const [found, setFound] = useState<Ended | null>(null);
-  const connected = m.link.value === 'connected';
+  const connected = link.value === 'connected';
   useEffect(() => {
-    if (held || !connected) return;
-    void m.request({ type: 'read', what: 'sessions', project, q: session })?.then((a) => a.type === 'ok' && setFound((a.sessions as { rows: Ended[] }).rows.find((r) => r.session === session) ?? null));
+    if (!held && connected) find(project, session, setFound);
   }, [key, connected, !held]);
   const r: Ended | null = held ?? found;
   const now = Date.now();
@@ -157,17 +117,9 @@ export function PastSession({ machine, project, session: key, wide }: { machine:
   );
 }
 
-/** One step of earlier work, as the machine recorded it. */
-type Was =
-  | { step: 'ask'; unit: string; title: string; follow_up: boolean; aside: string }
-  | { step: 'eval'; eval: string; n: number; report: m.Report | null; aside: string }
-  | { step: 'seal'; seal: string; n: number; decision: string; reason?: string | null; aside: string }
-  | { step: 'not_sealed' };
-interface Work { unit: string; title: string; harness: string; status: m.Status; aside: string; steps: Was[] }
-
 /** Work an earlier Weft had read: what was asked, found and decided, in order. */
 export function PastWork({ machine, project, unit, wide }: { machine: Machine; project: string; unit: string; wide: boolean }) {
-  const r = useRead<Work>({ project, unit }, 'work');
+  const r = useWork(project, unit);
   const d = r.failed ? null : r.got;
   const from = w('past.title');
   if (!d) return <Page title="" from={from} wide={wide}><Still r={r} /></Page>;
@@ -195,7 +147,7 @@ export function PastWork({ machine, project, unit, wide }: { machine: Machine; p
 
 /** An Ask of earlier work: its words, and the session it was asked in. */
 export function PastAsk({ machine, project, unit, wide }: { machine: Machine; project: string; unit: string; wide: boolean }) {
-  const r = useRead<{ title: string; harness: string; ask: { aside: string; lines: string[] }; session: Ended | null }>({ unit }, 'detail');
+  const r = useAsk(unit);
   const d = r.failed ? null : r.got;
   if (!d) return <Page title="" from={w('past.title')} wide={wide}><Still r={r} /></Page>;
   const s = d.session;
@@ -208,13 +160,11 @@ export function PastAsk({ machine, project, unit, wide }: { machine: Machine; pr
   );
 }
 
-interface Sealed { seal: string; decision: string; at: number | null; eval: { eval: string; n: number; report: m.Report | null } | null; asks: { unit: string; title: string; harness: string }[]; next: string | null; total: number }
-
 /** A Seal of earlier work: the decision, the Eval and the Asks it covered, and whether its receipt still holds. */
 export function PastSeal({ machine, project, seal, wide }: { machine: Machine; project: string; seal: string; wide: boolean }) {
-  const r = useRead<Sealed>({ project, seal }, 'seal');
+  const r = useSeal(project, seal);
   // RingFrame checks the receipt against the work as it is now, which takes a while: nothing else waits for it.
-  const c = useRead<{ receipt: string; holds: boolean | null; broken: string[] }>({ project, seal }, 'receipt');
+  const c = useReceipt(project, seal);
   const [more, setMore] = useState<{ asks: Sealed['asks']; next: string | null } | null>(null);
   const d = r.failed ? null : r.got;
   if (!d) return <Page title="" from={w('past.title')} wide={wide}><Still r={r} /></Page>;
@@ -222,10 +172,8 @@ export function PastSeal({ machine, project, seal, wide }: { machine: Machine; p
   const next = more ? more.next : d.next;
   const to = { machine: machine.id, project };
   const page = async () => {
-    const a = await m.request({ type: 'read', what: 'seal', project, seal, after: next });
-    if (a?.type !== 'ok') return;
-    const got = a.seal as Sealed;
-    setMore({ asks: [...(more?.asks ?? []), ...got.asks], next: got.next });
+    const got = await moreAsks(project, seal, next);
+    if (got) setMore({ asks: [...(more?.asks ?? []), ...got.asks], next: got.next });
   };
   const held = c.failed ? null : c.got;
   return (

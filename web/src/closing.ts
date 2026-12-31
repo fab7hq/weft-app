@@ -1,11 +1,16 @@
-// What stops when a project closes, as its confirmation lists it: the agents
-// that run, the Evals being read, and the teams that work or start on their
-// own.
+// Closing a project. What stops then, as its confirmation lists it: the
+// agents that run, the Evals being read, and the teams that work or start on
+// their own.
 import { jobs } from './jobs';
-import * as m from './machine';
+import { request } from './machine';
+import * as m from './said';
 import { stillOf } from './session';
 import { SHAPE, TONE, standsOf } from './stands';
-import { nextTime, teamOf, teamOfAgent, titleOf } from './weave';
+import { teamOfAgent } from './teampanes';
+import { titleOf } from './teamread';
+import { nextTime } from './teamtime';
+import { why } from './waits';
+import { teamOf } from './weave';
 import { agentName, fill, w } from './words';
 
 export interface Stop { shape: string; tone: string; name: string; said: string }
@@ -53,3 +58,12 @@ export function stopsOf(p: m.Project, now: number = Date.now()): Stops | null {
   }
   return rows.length > 0 ? { rows, after: w(on ? 'desktop.close.after_teams' : 'desktop.close.after') } : null;
 }
+
+/** Close this project, or put away that Weft on the machine reopened it: null once done, else why not. */
+async function onProject(act: 'close' | 'dismiss', project: string): Promise<string | null> {
+  const answer = await request({ type: 'act', act, project });
+  if (!answer) return w('web.why.not_connected');
+  return answer.type === 'error' ? why(answer) : null;
+}
+export const closeProject = (project: string) => onProject('close', project);
+export const dismiss = (project: string) => onProject('dismiss', project);

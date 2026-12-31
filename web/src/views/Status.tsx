@@ -1,18 +1,19 @@
 import type { Machine } from '../api';
-import * as m from '../machine';
+import { current, link, unreachable } from '../machine';
+import * as m from '../said';
 import { fill, w } from '../words';
 import { Bell } from './Notices';
 
 /** The machine's connection, in a word, for the bar: a filled pill, as the cards draw it. */
 export function LinkPill() {
-  const l = m.link.value;
+  const l = link.value;
   return <span class="link-pill" role={l === 'reconnecting' ? 'status' : undefined}>{w(`web.link.${l}`)}</span>;
 }
 
 /** The header's right side: the bell; while the machine is not connected, its
  * pill, beside the bell where there is room. */
 export function HeaderPills({ machine, both = false }: { machine: Machine; both?: boolean }) {
-  const lost = m.link.value !== 'connected';
+  const lost = link.value !== 'connected';
   return <>{lost && <LinkPill />}{(both || !lost) && <Bell machine={machine} />}</>;
 }
 
@@ -29,19 +30,19 @@ export function heardAt(at: number, now = Date.now()): string {
  * machine does not answer, and an update the machine waits to start. */
 export function Strips({ machine }: { machine: Machine }) {
   const name = machine.name;
-  const l = m.link.value;
-  const seen = (m.current.value?.id === machine.id ? m.current.value : machine).seen_at;
+  const l = link.value;
+  const seen = (current.value?.id === machine.id ? current.value : machine).seen_at;
   const running = m.tree.value.reduce((n, p) => n + p.agents.running, 0);
   return (
     <>
-      {m.unreachable.value && l !== 'connected' && l !== 'refused' && (
-        <div class="strip" role="status" aria-label="Waiting for the machine">
+      {unreachable.value && l !== 'connected' && l !== 'refused' && (
+        <div class="strip" role="status" aria-label={w('web.unreachable.label')}>
           <span class="strip-main">{fill('web.unreachable.waiting', { machine: name })}</span>
           <span class="strip-aside">{seen ? fill('web.unreachable.heard', { time: heardAt(seen) }) : w('web.unreachable.never')}</span>
         </div>
       )}
       {m.update.value && l === 'connected' && (
-        <div class="strip" role="status" aria-label="An update waiting">
+        <div class="strip" role="status" aria-label={w('web.update.label')}>
           <span class="strip-main strip-main--update">{fill('web.update.waiting', { version: m.update.value, machine: name })}</span>
           <span class="strip-aside">{running === 1 ? w('web.update.running_one') : fill('web.update.running', { n: String(running) })}</span>
         </div>

@@ -2,7 +2,9 @@
 // setting's control, a reader's row, how long finished sessions stay). Each
 // setting is the machine's, changed there at once; every device is told.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import * as m from '../machine';
+import { current, link } from '../machine';
+import { askSettings, setSetting } from '../saved';
+import * as m from '../said';
 import { type Choices, ENTRIES, type Entry, KEEP_CHOICES, KEEP_DAYS, KEEP_FOREVER, type Kept, type RunsOn, at, digitsOnly, effortChoices, judgesIn, keepChoice, keepDays, keepValue, machineName, modelChoices } from '../settings';
 import { fill, w } from '../words';
 import type { Supported } from '../apps';
@@ -11,9 +13,9 @@ import { Unsaved } from './Unsaved';
 
 /** The machine's settings, asked again each time it is reached. */
 export function useSettings() {
-  const reached = m.link.value === 'connected' ? m.current.value?.id : undefined;
+  const reached = link.value === 'connected' ? current.value?.id : undefined;
   useEffect(() => {
-    if (reached) void m.askSettings();
+    if (reached) void askSettings();
   }, [reached]);
   return m.settings.value;
 }
@@ -35,7 +37,7 @@ function choicesOf(e: Entry, on: RunsOn, value: string | undefined, supported: S
  * judge's efforts and models are what it can run on (`on`). */
 function Control({ e, value, on = {} }: { e: Entry; value: string | undefined; on?: RunsOn }) {
   const supported = useSupported();
-  const set = (v: string | null) => void m.setSetting(e.key, v === '' ? null : v);
+  const set = (v: string | null) => void setSetting(e.key, v === '' ? null : v);
   const [typed, setTyped] = useState(value ?? '');
   useEffect(() => setTyped(value ?? ''), [value]);
   const id = `machine-${e.key.join('-')}`;
@@ -104,7 +106,7 @@ export function MachineName({ listed }: { listed: string }) {
     () => machineName(m.settings.value, listed),
     (text, named) => {
       const name = text.trim();
-      return name === named ? undefined : m.setSetting(['name'], name === '' ? null : name);
+      return name === named ? undefined : setSetting(['name'], name === '' ? null : name);
     },
   );
   return (
@@ -138,7 +140,7 @@ export function Keep({ of }: { of: Kept }) {
     () => String(keepDays(m.settings.value, of)),
     (text, said) => {
       const value = keepValue(text);
-      return value === undefined || String(value) === said ? undefined : m.setSetting(of.key, value);
+      return value === undefined || String(value) === said ? undefined : setSetting(of.key, value);
     },
     digitsOnly,
   );
@@ -146,7 +148,7 @@ export function Keep({ of }: { of: Kept }) {
   const pick = (v: string) => {
     if (v === 'custom') return setCustom(true);
     setCustom(false);
-    if (Number(v) !== days) void m.setSetting(of.key, Number(v));
+    if (Number(v) !== days) void setSetting(of.key, Number(v));
   };
   return (
     <div class="settings-row settings-row--setting settings-keep">

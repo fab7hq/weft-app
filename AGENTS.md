@@ -2,6 +2,8 @@
 
 Weft on the web and phone. The app draws what the person's machine says. The Worker only signs people in and keeps their machines' addresses.
 
+Read [ARCHITECTURE.md](ARCHITECTURE.md) for the parts and how they work together, and [ENGINEERING.md](ENGINEERING.md) before writing code.
+
 ## Commands
 
 ```sh
@@ -16,7 +18,7 @@ npm run gallery            # pictures of every screen
 
 | Path | What it is |
 | --- | --- |
-| `web/src/machine.ts` | The connection to the machine, and what it last said |
+| `web/src/machine.ts`, `said.ts` | The connection to the machine, and what it last said |
 | `web/src/nav.ts` | Where the person is, and Back |
 | `web/src/views/` | The screens |
 | `web/src/viewer/` | The file viewer, also built into the desktop app |

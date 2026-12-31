@@ -4,7 +4,7 @@
 // pressed.
 import { Fragment } from 'preact';
 import { useState } from 'preact/hooks';
-import * as m from '../machine';
+import { addSkip } from '../evalasking';
 import { files } from '../evalask';
 import { findingWhat, fixLabel, lineWords, notRead, type Finding, type Fix, type NotRead } from '../skip';
 import { failed } from '../waits';
@@ -47,7 +47,7 @@ export function SkipRows({ project, findings: found, again }: { project: string;
   const take = async (fix: Fix) => {
     failed.value = null;
     await b.press(fix.line, async () => {
-      failed.value = await m.addSkip(project, fix);
+      failed.value = await addSkip(project, fix);
       if (!failed.value) await again();
     });
   };

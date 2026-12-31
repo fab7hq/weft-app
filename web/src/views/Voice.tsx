@@ -1,7 +1,8 @@
 // Settings' Voice: what reads the person's speech, the languages the machine
 // reads, and the service that reads it in their place.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import * as m from '../machine';
+import { setSetting } from '../saved';
+import * as m from '../said';
 import { does } from '../speech';
 import { type Pack, type View, faultWord, find, megabytes } from '../voice';
 import { failed } from '../waits';
@@ -11,7 +12,7 @@ import { useSettingField } from './MachineSettings';
 import { Head } from './Never';
 import { Unsaved } from './Unsaved';
 
-const by = (what: View['by']) => void m.setSetting(['voice', 'by'], what);
+const by = (what: View['by']) => void setSetting(['voice', 'by'], what);
 
 /** What reads it, and where the person's voice goes with that. */
 function ReadBy({ v, machine }: { v: View; machine: string }) {
@@ -96,7 +97,7 @@ function Languages({ v }: { v: View }) {
 function Field({ of }: { of: 'address' | 'model' }) {
   const field = useSettingField(() => m.voice.value?.service[of] ?? '', async (text, was) => {
     if (text.trim() === was) return;
-    const no = await m.setSetting(['voice', of], text.trim() || null);
+    const no = await setSetting(['voice', of], text.trim() || null);
     // One it cannot send to safely, or that is no address.
     if (no && of === 'address' && failed.value) failed.value = w('voice.fault.not_found');
   });

@@ -4,14 +4,14 @@
 // the view's foot, asks the machine's one Stop dialog.
 import type { Machine } from '../api';
 import { judgesOf } from '../judges';
-import * as m from '../machine';
+import * as m from '../said';
 import { go } from '../nav';
 import * as J from '../jobs';
 import { type Progress, RING, arcs } from '../progress';
 import { elapsed } from '../waits';
 import { fill, w } from '../words';
 import { waits } from '../acts';
-import { act, evalAct } from './Asked';
+import { act, evalAct } from '../pending';
 import { Steps, useNow } from './Wait';
 
 /** The ring: 150 px, or 110 px beside the steps once the list has come. */
@@ -44,11 +44,11 @@ function EvalSteps({ project, eval: id, progress }: { project: string; eval: str
   return <Steps lines={J.evalLines(progress.steps, job, now)} />;
 }
 
-/** Who is reading and for how long, a link to watch each, then each check still running: faint. */
+/** Who is reading and for how long, a link to watch each: faint. */
 export function Reading({ machine, eval: id, progress }: { machine: Machine; eval: string; progress: Progress }) {
   const judges = judgesOf(m.judges.value, id);
   const now = useNow(judges.length > 0);
-  if (judges.length === 0 && progress.tests.length === 0) return null;
+  if (judges.length === 0) return null;
   return (
     <div class="ev-reading">
       {judges.map((j) => (
@@ -58,7 +58,6 @@ export function Reading({ machine, eval: id, progress }: { machine: Machine; eva
           {` · ${w('eval_view.watch')}`}
         </button>
       ))}
-      {progress.tests.map((t) => <span key={t}>{t}</span>)}
     </div>
   );
 }

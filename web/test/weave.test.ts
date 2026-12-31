@@ -2,10 +2,14 @@
 // of the pane that makes or changes a team. As Weft's desktop app.
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import {
-  PAGE, PANEL, PHONE, type Team, headOf, type View, agentOfPane, byTeam, coachOf, earlierOf, endedOf, linesOf, makeVerb, makingOf, memberOf, needsYou, paneOfAgent, roundOf, stateOfAgent, stepsDone, summaryOf, teamOf, teamOfAgent, teamOfPane, teamPaneName,
-  teamRow, withWeave,
-} from '../src/weave';
+import { coachOf } from '../src/coach';
+import { makeVerb, makingOf, roundOf, summaryOf } from '../src/making';
+import { linesOf, PAGE, PANEL, PHONE } from '../src/teamlines';
+import { agentOfPane, byTeam, paneOfAgent, teamOfAgent, teamOfPane, teamPaneName } from '../src/teampanes';
+import { type View, withWeave } from '../src/teamread';
+import { headOf, stateOfAgent, teamRow } from '../src/teamstands';
+import { endedOf, stepsDone } from '../src/teamwork';
+import { earlierOf, memberOf, needsYou, type Team, teamOf } from '../src/weave';
 import { use } from '../src/words';
 
 beforeAll(() => use(JSON.parse(readFileSync('web/public/words.json', 'utf8'))));
@@ -351,12 +355,14 @@ describe('a team', () => {
     view.cards = [
       { id: 'delivery/c-12', kind: 'coach_off', at: at(30, 11, 50) },
       { id: 'delivery/c-13', kind: 'coach_failed', text: 'agents/lead.md does not read', at: at(30, 11, 40) },
+      { id: 'delivery/c-14', kind: 'coach_held', text: 'a hook refused', at: at(30, 11, 30) },
     ];
     expect(teamAt(view).asks.map((n) => [n.title, n.about, n.act, n.dismiss, n.who, n.under])).toEqual([
       ['Two changes undone: it no longer coaches on its own', '', 'coach', true, 'mentor', null],
       ["The coach's change did not read, twice", 'agents/lead.md does not read', 'coach', true, 'mentor', null],
+      ["The coach did not start: Git did not commit the team's files", 'a hook refused', 'coach', true, 'mentor', null],
     ]);
-    expect(needsYou(view)).toBe(2);
+    expect(needsYou(view)).toBe(3);
   });
 
   it('says stopped of work its team stopped before it was ready', () => {

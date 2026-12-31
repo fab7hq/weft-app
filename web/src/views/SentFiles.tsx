@@ -1,6 +1,6 @@
 // The files that went with a message of the person's, under its words.
 import { useEffect, useRef } from 'preact/hooks';
-import * as m from '../machine';
+import { current, link } from '../machine';
 import { type FileOf, go } from '../nav';
 import { pictureOf, readPicture, sentName } from '../sent';
 import type { Ref, SentFile } from '../viewer/kinds';
@@ -11,7 +11,7 @@ import { Icon } from './Icon';
 function One({ of, file }: { of: FileOf; file: Ref }) {
   const box = useRef<HTMLButtonElement>(null);
   const shown = pictureOf(file.path);
-  const connected = m.link.value === 'connected';
+  const connected = link.value === 'connected';
   const picture = file.kind === 'image';
   const whose = JSON.stringify(of);
   useEffect(() => {
@@ -25,7 +25,7 @@ function One({ of, file }: { of: FileOf; file: Ref }) {
     return () => seen.disconnect();
   }, [whose, file.path, picture, connected]);
   const open = () => {
-    const machine = m.current.value;
+    const machine = current.value;
     if (machine) go({ name: 'file', machine: machine.id, of, ref: file });
   };
   return (

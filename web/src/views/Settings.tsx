@@ -9,7 +9,9 @@ import * as api from '../api';
 import { appsNeeding } from '../apps';
 import { type Asks, Confirm } from './Confirm';
 import { useLayer } from '../layers';
-import * as m from '../machine';
+import { close, current, link, mine, send } from '../machine';
+import { retireProjects, setSetting } from '../saved';
+import * as m from '../said';
 import { back, go, reset, swap, type Section } from '../nav';
 import { ENTRIES, HOW_HARD, type HowHard, KEYS, ROLES, SENT, SESSIONS, howHard, judgesIn, machineName, machineSwitch, offersOf } from '../settings';
 import { type Appearance, appearance, setAppearance } from '../theme';
@@ -31,7 +33,7 @@ import { NotKnown } from './Note';
 
 /** Notifications from the open machine on this device: on or off, and why not when they cannot be. */
 function usePush(): [on: boolean, said: string | null, toggle: () => Promise<void>] {
-  const machine = m.current.value;
+  const machine = current.value;
   const [on, setOn] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   useEffect(() => {
@@ -66,11 +68,11 @@ function PushSaid({ said }: { said: string | null }) {
 
 /** The account's machines in ☰: the open one says so; another opens its tree. */
 function MachineRows({ then }: { then: () => void }) {
-  const open = m.current.value;
+  const open = current.value;
   return (
     <>
-      {m.mine.value.map((x) => {
-        const here = x.id === open?.id && m.link.value === 'connected';
+      {mine.value.map((x) => {
+        const here = x.id === open?.id && link.value === 'connected';
         return (
           <button key={x.id} class={`menu-row menu-machine${here ? ' menu-machine--here' : ''}`} type="button" onClick={() => (then(), here || reset({ name: 'tree', machine: x.id }))}>
             <span class={here ? 'set-dot set-dot--on' : 'set-dot'} aria-hidden="true">●</span>
@@ -98,21 +100,20 @@ async function leave(how: Leave) {
   if (how === 'forget') {
     // This browser drops its name, its tokens and its notifications; the
     // next time it opens a machine, the machine asks again.
-    m.send({ type: 'push', subscription: null });
-    // Safari in a tab has no pushManager: there is nothing to drop, and forgetting goes on.
-    await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription().then((s) => s?.unsubscribe()).catch(() => {});
+    send({ type: 'push', subscription: null });
+    await push.dropAll().catch(() => {});
     await store.clear('macs');
     await store.clear('devices');
     forget();
     forgetAdded();
-    m.close();
+    close();
     return location.assign('/');
   }
   if (how === 'delete') await api.deleteAccount();
   else await api.signOut(how === 'everywhere');
   forget();
   forgetAdded();
-  m.close();
+  close();
   location.assign('/');
 }
 
@@ -128,7 +129,7 @@ export function Menu({ onClose, onSignOut }: { onClose: () => void; onSignOut: (
           <MachineRows then={onClose} />
         </div>
         <div class="menu-part menu-part--acts">
-          <button class="menu-row" type="button" onClick={() => (onClose(), go({ name: 'settings', machine: m.current.value?.id }))}>{w('web.menu.settings')}</button>
+          <button class="menu-row" type="button" onClick={() => (onClose(), go({ name: 'settings', machine: current.value?.id }))}>{w('web.menu.settings')}</button>
           <button class="menu-row" type="button" onClick={() => (onClose(), onSignOut())}>{w('web.settings.sign_out')}</button>
         </div>
       </div>
@@ -163,15 +164,15 @@ const has = (section: Section) => section !== 'voice' || m.voice.value !== null;
 
 /** Which machine Settings is for: the account's machines, the open one picked. */
 function MachinePicker({ machine, section }: { machine: api.Machine | null; section?: Section }) {
-  const connected = machine && m.link.value === 'connected';
-  if (m.mine.value.length === 0) return null;
+  const connected = machine && link.value === 'connected';
+  if (mine.value.length === 0) return null;
   return (
     <label class="set-machine">
       <span class={connected ? 'set-dot set-dot--on' : 'set-dot'} aria-hidden="true">●</span>
       <select class="set-machine-select" aria-label={w('web.settings.machines')} value={machine?.id ?? ''}
         onChange={(e) => swap({ name: 'settings', machine: (e.target as HTMLSelectElement).value, section })}>
         {!machine && <option value="">—</option>}
-        {m.mine.value.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        {mine.value.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
       </select>
       {connected && <span class="settings-connected set-machine-said">{w('settings.connected')}</span>}
       <span class="set-machine-chev" aria-hidden="true">▾</span>
@@ -194,7 +195,7 @@ function LoginRow() {
         <span class="settings-sub">{w('settings.login_what')}</span>
         <SwitchUnsaved which="login" on={on} />
       </span>
-      <Switch id="machine-login" on={on} toggle={() => void m.setSetting(KEYS.login, !on)} />
+      <Switch id="machine-login" on={on} toggle={() => void setSetting(KEYS.login, !on)} />
     </label>
   );
 }
@@ -207,7 +208,7 @@ function NotifyRow() {
   const [here, said, toggle] = usePush();
   const on = told && here;
   const flip = async () => {
-    if (told !== !on) await m.setSetting(KEYS.notify, !on);
+    if (told !== !on) await setSetting(KEYS.notify, !on);
     if (here === on) await toggle();
   };
   return (
@@ -284,7 +285,7 @@ function Care() {
   const hard = howHard(m.settings.value?.machine);
   // One that did not go is not followed by the rest.
   const choose = async (h: Exclude<HowHard, 'custom'>) => {
-    for (const [role] of ROLES) if (await m.setSetting(['eval', 'debate', role, 'effort'], HOW_HARD[h])) return;
+    for (const [role] of ROLES) if (await setSetting(['eval', 'debate', role, 'effort'], HOW_HARD[h])) return;
   };
   return (
     <div class="set-care" role="radiogroup" aria-label={w('settings.eval.care')}>
@@ -347,7 +348,7 @@ function WhatStops({ rows, named }: { rows: { name: string; said: string }[]; na
         <span class="pending-why">{w('settings.review.why')}</span>
         <span class="spacer" />
         <button class="tree-act" type="button" onClick={back}>{w('act.close')}</button>
-        <button class="tree-act tree-act--go" type="button" disabled={m.link.value !== 'connected'} onClick={() => void m.retireProjects()}>{w('act.proceed')}</button>
+        <button class="tree-act tree-act--go" type="button" disabled={link.value !== 'connected'} onClick={() => void retireProjects()}>{w('act.proceed')}</button>
       </div>
     </div>
   );
@@ -364,7 +365,7 @@ function Account({ login }: { login: string }) {
   return (
     <>
       <span class="set-gap" aria-hidden="true" />
-      <button class="settings-row set-detail" type="button" onClick={() => go({ name: 'settings', machine: m.current.value?.id, section: 'detail' })}>
+      <button class="settings-row set-detail" type="button" onClick={() => go({ name: 'settings', machine: current.value?.id, section: 'detail' })}>
         <span class="set-avatar" aria-hidden="true">{login.slice(0, 1)}</span>
         <span class="settings-text">
           <span>{w('web.settings.detail')}</span>
@@ -397,7 +398,7 @@ function Detail({ login }: { login: string }) {
       {said('web.settings.signed_in_as', login)}
       {said('web.settings.with', w('web.settings.github'))}
       {said('web.settings.this_device', device)}
-      {said('web.settings.yours', m.mine.value.map((x) => x.name).join(', '))}
+      {said('web.settings.yours', mine.value.map((x) => x.name).join(', '))}
       <div class="fab7-group settings-group">{w('web.settings.leave')}</div>
       <LeaveRow how="everywhere" word="web.settings.sign_out_everywhere" ask={setAsking} />
       <LeaveRow how="delete" word="web.settings.delete" cost="leave--danger" ask={setAsking} />
@@ -413,7 +414,7 @@ function Shown({ section, login, machine }: { section: Section; login: string; m
   if (section === 'you') return <Account login={login} />;
   if (section === 'detail') return <Detail login={login} />;
   if (!machine) return null;
-  const off = m.link.value !== 'connected';
+  const off = link.value !== 'connected';
   return (
     <>
       {section === 'general' && <AppearanceRow />}

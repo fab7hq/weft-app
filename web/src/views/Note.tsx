@@ -3,7 +3,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { shutAll } from '../layers';
-import * as m from '../machine';
+import { notKnown } from '../machine';
 import { fill, w } from '../words';
 import { Sign } from './Icon';
 
@@ -19,12 +19,12 @@ export function Note({ sign, why, close, children }: { sign: ComponentChildren; 
 
 /** An act the connection dropped under, not known to be done: under every page's bar. */
 export function NotKnown() {
-  const act = m.notKnown.value;
+  const act = notKnown.value;
   // A dialog it was asked in would cover it.
   useEffect(() => void (act && shutAll()), [act]);
   if (!act) return null;
   return (
-    <Note sign={<span>?</span>} why={w('act.not_known_what')} close={() => (m.notKnown.value = null)}>
+    <Note sign={<span>?</span>} why={w('act.not_known_what')} close={() => (notKnown.value = null)}>
       {act.name ? fill('act.not_known', { act: act.name }) : w('refused.unknown_act_id')}
     </Note>
   );

@@ -421,7 +421,7 @@ const SCREENS: Record<string, Screen> = {
     const setting = at.machine.setting.bind(at.machine);
     at.machine.setting = (m) => (m.type === 'set' ? { type: 'ok', req: -1 } : setting(m));
     await settings(at, /^General/);
-    await at.page.locator('#machine-keep').selectOption({ label: 'A month' });
+    await at.page.locator('#machine-keep-sessions').selectOption({ label: 'A month' });
     await expect.poll(() => at.machine.of('set')).toHaveLength(1);
     at.machine.down = true;
     at.machine.drop();

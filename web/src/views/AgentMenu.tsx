@@ -5,12 +5,12 @@ import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import asksFirst from '../asks_first.json';
+import { takesFocus } from '../keys';
 import { useLayer } from '../layers';
-import * as m from '../machine';
-import { still, swap } from '../nav';
+import * as m from '../said';
 import { stillOf } from '../session';
 import { does } from '../speak';
-import { during } from '../waits';
+import { startAgent } from '../starting';
 import { fill, w } from '../words';
 
 /** The agent the person is asked about before it ends. */
@@ -18,13 +18,6 @@ const ending = signal<string | null>(null);
 
 /** A press on a menu leaves the keys where they were. */
 export const keepFocus = (e: MouseEvent) => e.preventDefault();
-
-/** A new session starts at once, with nothing to confirm. */
-async function another(machine: string, a: m.Agent): Promise<void> {
-  const here = still();
-  const answer = await during({ of: `start ${a.project} ${a.harness}`, words: fill('wait.starting', { harness: a.harness }), about: a.project }, () => m.request({ type: 'start', project: a.project, harness: a.harness, account: a.account ?? undefined }));
-  if (answer?.type === 'ok' && answer.agent && here()) swap({ name: 'agent', machine, agent: String(answer.agent) });
-}
 
 export const Item = ({ act, children }: { act: () => void; children: ComponentChildren }) => <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={act}>{children}</button>;
 
@@ -38,7 +31,8 @@ export function AgentItems({ machine, agent, shut, amid }: { machine: string; ag
   const pick = (act: () => void) => () => (shut(), act());
   return (
     <>
-      {app && <Item act={pick(() => void another(machine, a))}>{fill('tab.new_session', { harness: a.harness })}</Item>}
+      {/* A new session starts at once, with nothing to confirm. */}
+      {app && <Item act={pick(() => void startAgent(machine, a.project, a.harness, a.account ?? undefined))}>{fill('tab.new_session', { harness: a.harness })}</Item>}
       {amid && <><hr />{amid}</>}
       {runs && <><hr /><Item act={pick(() => (ending.value = agent))}>{fill('tab.end', { harness: a.harness })}</Item></>}
     </>
@@ -69,7 +63,7 @@ export function EndBar() {
   const left = stillOf(s);
   const title = fill(asks.question, { harness: s.harness });
   return (
-    <div class="pending-bar pending-bar--warn end-bar" role="dialog" aria-label={title}>
+    <div ref={takesFocus} tabIndex={-1} class="pending-bar pending-bar--warn end-bar" role="dialog" aria-label={title}>
       <div class="pending-head"><span class="pending-what">{title}</span></div>
       <p class="pending-why">{w(asks.what)}</p>
       {s.turn === true && <p class="pending-why ask-hint">{w('desktop.end.works')}</p>}

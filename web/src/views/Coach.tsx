@@ -4,16 +4,19 @@
 // every change it made with Undo; each opens on its own.
 import { useState } from 'preact/hooks';
 import type { Machine } from '../api';
-import * as m from '../machine';
+import * as m from '../said';
 import { back, go } from '../nav';
-import { agentOfPane, coachOf, titleOf } from '../weave';
+import { coachOf } from '../coach';
+import { agentOfPane } from '../teampanes';
+import { titleOf } from '../teamread';
 import { fill, w } from '../words';
 import { useBusy } from './Busy';
-import { ProposalActs } from './CoachDetail';
+import { ProposalActs } from './ProposalActs';
 import { Conversation } from './Conversation';
 import { Foot } from './Foot';
 import { Sign } from './Icon';
-import { opens, teamOn, viewOf } from './Weave';
+import { teamOn, viewOf, weaveAct } from '../teams';
+import { opens } from './TeamRows';
 import { NotKnown } from './Note';
 import { saidHere } from '../refused';
 
@@ -23,7 +26,7 @@ export function CoachScreen({ machine, project, weave, wide }: { machine: Machin
   const [said, setSaid] = useState<string | null>(null);
   const b = useBusy(teamOn(project, weave));
   const undo = async (commit: string) => {
-    const why = await b.press(`undo ${commit}`, () => m.weaveAct(project, 'undo', commit));
+    const why = await b.press(`undo ${commit}`, () => weaveAct(project, 'undo', commit));
     if (why !== undefined) setSaid(saidHere(why));
   };
   const agent = c?.pane != null ? agentOfPane(m.agents.value, project, c.pane) : null;

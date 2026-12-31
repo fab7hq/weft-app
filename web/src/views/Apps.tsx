@@ -3,16 +3,17 @@
 import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { needs, type Supported, standing, versionOf } from '../apps';
-import * as m from '../machine';
+import { current, link } from '../machine';
+import { readSettings } from '../saved';
 import { w } from '../words';
 import { Asking } from './Wait';
 
 /** Every app this Weft supports and how each stands, as the machine says. */
 export function useSupported(): Supported[] | null {
   const [supported, setSupported] = useState<Supported[] | null>(null);
-  const reached = m.link.value === 'connected' ? m.current.value?.id : undefined;
+  const reached = link.value === 'connected' ? current.value?.id : undefined;
   useEffect(() => {
-    if (reached) void m.readSettings('harnesses').then((r) => setSupported(Array.isArray(r) ? (r as Supported[]) : null));
+    if (reached) void readSettings('harnesses').then((r) => setSupported(Array.isArray(r) ? (r as Supported[]) : null));
   }, [reached]);
   return supported;
 }

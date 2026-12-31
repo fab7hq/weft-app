@@ -3,6 +3,7 @@
 // Proceed, coloured by what it costs. Cancel, Esc or a press outside closes it.
 import { createPortal } from 'preact/compat';
 import type { Stops } from '../closing';
+import { takesFocus } from '../keys';
 import { useLayer } from '../layers';
 import asksFirst from '../asks_first.json';
 import { fill, w } from '../words';
@@ -46,7 +47,7 @@ export function Confirm({ act, about = {}, stops, onProceed, onClose }: { act: A
           </>
         )}
         <div class="sure-acts">
-          <button type="button" class="sure-act" onClick={onClose}>{w('act.cancel')}</button>
+          <button ref={takesFocus} type="button" class="sure-act" onClick={onClose}>{w('act.cancel')}</button>
           {b.why('proceed')}
           <button type="button" {...b.on('proceed', `sure-act sure-act--${asks.cost}`)} onClick={() => void proceed()}>{w(asks.yes)}</button>
         </div>

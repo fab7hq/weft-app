@@ -3,7 +3,8 @@
 // private link made when it is opened. Close goes back to that view and
 // Refresh opens it again as it is now; nothing of the file is kept.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import * as m from '../machine';
+import { link } from '../machine';
+import * as m from '../said';
 import { type FileOf, back } from '../nav';
 import { Viewer } from '../viewer/Viewer';
 import type { Ref } from '../viewer/kinds';
@@ -15,7 +16,7 @@ const FRESH = 9 * 60_000;
 export function FileSheet({ of, fileRef }: { of: FileOf; fileRef: Ref }) {
   const harness = 'agent' in of ? (m.agents.value.find((x) => x.agent === of.agent)?.harness ?? '') : (of.session?.split('/')[0] ?? '');
   const whose = JSON.stringify(of);
-  const connected = m.link.value === 'connected';
+  const connected = link.value === 'connected';
   // Null while it is asked for; one cut off by the connection is asked again once connected.
   const [opened, setOpened] = useState<Opened | null>(null);
   const [tries, setTries] = useState(0);

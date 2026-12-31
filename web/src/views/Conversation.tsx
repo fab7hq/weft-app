@@ -4,17 +4,18 @@
 // stopped, and what it asks now.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import * as m from '../machine';
+import { current, link } from '../machine';
+import * as m from '../said';
 import { whenHere } from '../bar';
 import { Markdown } from './Markdown';
-import { Held, type Item, type Laid, type Place, type Row, type Step, amid, gone, placeOf, rows, scrollFor, spans } from '../conversation';
+import { type Laid, type Place, type Row, type Step, amid, gone, placeOf, rows, scrollFor, spans } from '../conversation';
 import { type AgentSession, type Child, lasted, type Message, nowOf, whyOf, wokeOf, type Woken } from '../session';
 import { goingFiles, theirsOf } from '../sent';
 import { does, edit } from '../speak';
 import { comingOf, talkOf } from '../talks';
 import { type Stepped, stepClass, stepName, whole } from '../steps';
 import { fill, w } from '../words';
-import { readOf } from '../waits';
+import { transcript } from '../transcript';
 import { type FileOf, go } from '../nav';
 import { GLYPH, nameOf, sizeWord, type Ref, type SentFile } from '../viewer/kinds';
 import { Confirm } from './Confirm';
@@ -42,7 +43,7 @@ export const SHOWN = 4;
 function Files({ of, refs }: { of: FileOf; refs: Ref[] }) {
   const [all, setAll] = useState(false);
   const open = (ref: Ref) => {
-    const machine = m.current.value;
+    const machine = current.value;
     if (machine) go({ name: 'file', machine: machine.id, of, ref });
   };
   const many = refs.length > SHOWN;
@@ -164,7 +165,7 @@ const STATE = {
 /** What became of a message that is not with its agent, why, and what can be done with it. Weft never sends one twice
  * by itself; Delete asks first, and why an act failed is said under the conversation, as for Send. */
 function NotThere({ agent, s, message: x }: { agent: string; s: AgentSession; message: Message }) {
-  const connected = m.link.value === 'connected';
+  const connected = link.value === 'connected';
   const [sure, setSure] = useState(false);
   const act = (what: 'send' | 'delete') => does(agent, { verb: 'inbox', id: x.id, act: what });
   const { mark, said } = STATE[x.state];
@@ -230,7 +231,7 @@ function Now({ s }: { s: AgentSession }) {
       <span class={n.mark === 'needs' ? '' : 'good'}>{n.mark === 'needs' ? '■' : '●'}</span>
       <span class="convo-now-said">{said}</span>
       {n.code && <code class="convo-code">{n.code}</code>}
-      {time && <span class="convo-time">{time}</span>}
+      {time && <span class="convo-time" aria-hidden="true">{time}</span>}
     </div>
   );
 }
@@ -255,7 +256,7 @@ function KeptRow({ k, agent }: { k: Kept; agent: string }) {
   if (k.kept === 'note') return <p class="convo-note">{k.text}</p>;
   if (k.kept === 'woken') return <Woke woken={k} />;
   const open = () => {
-    const [machine, project] = [m.current.value, m.agents.value.find((a) => a.agent === agent)?.project];
+    const [machine, project] = [current.value, m.agents.value.find((a) => a.agent === agent)?.project];
     if (machine && project) go({ name: 'eval', machine: machine.id, project, eval: k.id });
   };
   return <button class="evrec" type="button" onClick={open}>{`${w('evline.eval')} ${k.n} · ${whenHere(k.at)} · ${k.found} ›`}</button>;
@@ -280,18 +281,9 @@ export function Conversation({ agent, wide, past, name, child }: { agent: string
   const s = child ? null : lead;
   const talk = talkOf(agent);
   const harness = lead?.harness ?? a?.harness ?? (past ? agent.split('/')[0] : '');
-  const read = (more: Record<string, unknown> = {}) => m.request({ type: 'read', what: 'conversation', ...(past ? { project: past, session: agent } : { agent, child: sub }), ...more });
-  const works = m.link.value === 'connected' && (child ? child.works : told ? told.stands.mark === 'works' : a?.running === true && a.turn === 'working');
-  const held = useMemo(() => new Held(), [own]);
-  const [items, setItems] = useState<Item[]>([]);
-  const [readable, setReadable] = useState<boolean | null>(null);
-  // Why the first page, or an older one, could not be read; Try again reads it again.
-  const [failed, setFailed] = useState<{ why: string; older: boolean } | null>(null);
-  const [tries, setTries] = useState(0);
-  // An older page is being read: lines breathe above the chat.
-  const [paging, setPaging] = useState(false);
-  const before = useRef<string | null>(null);
-  const reading = useRef(false);
+  const works = link.value === 'connected' && (child ? child.works : told ? told.stands.mark === 'works' : a?.running === true && a.turn === 'working');
+  const talked = useMemo(() => transcript(agent, sub, past), [own]);
+  const [items, readable, failed, paging] = [talked.items.value, talked.readable.value, talked.failed.value, talked.paging.value];
   const box = useRef<HTMLDivElement>(null);
   // At the end: what comes keeps it there.
   const atEnd = useRef(true);
@@ -302,70 +294,17 @@ export function Conversation({ agent, wide, past, name, child }: { agent: string
   const [away, setAway] = useState(false);
   // Where the person left this conversation, until it is shown there again.
   const wanted = useRef<Place>(places.get(own) ?? null);
-  const connected = m.link.value === 'connected';
+  const connected = link.value === 'connected';
 
-  useEffect(() => {
-    if (!connected) return;
-    let gone = false;
-    const newest = async () => {
-      const answer = await read();
-      if (gone) return;
-      // A read that failed is not a conversation that cannot be shown: it says why.
-      const r = readOf<Record<string, unknown>>(answer, 'conversation');
-      if (r.failed) return setFailed({ why: r.failed, older: false });
-      if (!r.got) return;
-      const page = r.got;
-      if (page.readable !== true) {
-        setReadable(false);
-        m.unfollow(agent, sub);
-        return;
-      }
-      held.clear();
-      held.after((page.items as Item[]) ?? []);
-      before.current = typeof page.before === 'string' ? page.before : null;
-      atEnd.current = wanted.current === null;
-      setItems(held.all());
-      setReadable(true);
-      setFailed(null);
-      if (!past && typeof page.after === 'string') m.follow(agent, page.after, sub);
-    };
-    const stop = m.hear((msg) => {
-      if (msg.agent !== agent || msg.child !== sub) return;
-      if (msg.reset === true) return void newest();
-      if (msg.readable === false) return setReadable(false);
-      held.after((msg.items as Item[]) ?? []);
-      setItems(held.all());
-    });
-    void newest();
-    return () => {
-      gone = true;
-      stop();
-      m.unfollow(agent, sub);
-    };
-  }, [own, connected, tries, lead?.session]);
+  useEffect(() => (connected ? talked.open(() => (atEnd.current = wanted.current === null)) : undefined), [own, connected, talked.tries.value, lead?.session]);
 
   // Its app writes nothing of a session until something is said in it: read again as the session moves.
   useEffect(() => {
-    if (readable === false && lead) setTries((n) => n + 1);
+    if (readable === false && lead) talked.retry();
   }, [lead]);
 
-  // A page that failed is read again only on Try again (`retry`).
-  const older = async (retry = false) => {
-    if (reading.current || !before.current || (failed && !retry)) return;
-    reading.current = true;
-    setPaging(true);
-    const answer = await read({ before: before.current });
-    reading.current = false;
-    setPaging(false);
-    const r = readOf<Record<string, unknown>>(answer, 'conversation');
-    if (r.failed) return setFailed({ why: r.failed, older: true });
-    const page = r.got;
-    if (!page || page.readable !== true) return;
-    from.current = box.current ? box.current.scrollHeight - box.current.scrollTop : null;
-    held.before((page.items as Item[]) ?? []);
-    before.current = typeof page.before === 'string' ? page.before : null;
-    setItems(held.all());
-  };
+  // An older page goes in above what is shown.
+  const above = () => (from.current = box.current ? box.current.scrollHeight - box.current.scrollTop : null);
 
   /** The rows as drawn, in the scroll's content. */
   const laid = (el: HTMLElement): Laid[] => {
@@ -383,7 +322,7 @@ export function Conversation({ agent, wide, past, name, child }: { agent: string
     setAway(!atEnd.current);
     if (wanted.current === null && readable) places.set(own, placeOf(laid(el), el.scrollTop, atEnd.current, items.at(-1)?.id));
     setThumb(el.scrollHeight > el.clientHeight ? { top: el.scrollTop / el.scrollHeight, size: el.clientHeight / el.scrollHeight } : null);
-    if (el.scrollTop < 40) void older();
+    if (el.scrollTop < 40) void talked.older(above);
   };
 
   useLayoutEffect(() => {
@@ -397,7 +336,7 @@ export function Conversation({ agent, wide, past, name, child }: { agent: string
       from.current = null;
     } else if (wanted.current && readable) {
       // Not read yet: an older page, or its end once there is none or it is gone.
-      if (before.current && !gone(wanted.current, items.map((i) => i.id))) void older();
+      if (talked.before() && !gone(wanted.current, items.map((i) => i.id))) void talked.older(above);
       else (wanted.current = null), (atEnd.current = true), (el.scrollTop = el.scrollHeight);
     } else if (from.current !== null) {
       el.scrollTop = el.scrollHeight - from.current;
@@ -426,24 +365,18 @@ export function Conversation({ agent, wide, past, name, child }: { agent: string
     return () => seen.disconnect();
   }, [readable]);
 
-  const again = () => {
-    const was = failed;
-    setFailed(null);
-    if (was?.older) void older(true);
-    else setTries((n) => n + 1);
-  };
   // What the conversation does not have yet, what its agent does not have, and what stands at its end: the fourth of its column in each of the three
   // below, so that a request being answered keeps the keyboard as the conversation is read.
   const tail = s && (
     <>
-      {comingOf(talk.landed, s.sending, items, before.current !== null).map(({ message: x, sending }) => <Yours key={x.id} text={theirsOf(x)} sent={x.sent} of={{ agent }} files={goingFiles(x)} beside={sending ? w('session.sending') : whenHere(x.at)} />)}
+      {comingOf(talk.landed, s.sending, items, talked.before() !== null).map(({ message: x, sending }) => <Yours key={x.id} text={theirsOf(x)} sent={x.sent} of={{ agent }} files={goingFiles(x)} beside={sending ? w('session.sending') : whenHere(x.at)} />)}
       {s.inbox.map((x) => <Yours key={x.id} text={theirsOf(x)} sent={x.sent} of={{ agent }} files={goingFiles(x)} beside={whenHere(x.at)} state={x.state}><NotThere agent={agent} s={s} message={x} /></Yours>)}
       <Now s={s} />
       <Stopped s={s} />
       <Request agent={agent} />
     </>
   );
-  const failure = failed && <ReadFailed text={fill('wait.could_not_read', { why: failed.why })} again={again} />;
+  const failure = failed && <ReadFailed text={fill('wait.could_not_read', { why: failed.why })} again={() => talked.again(above)} />;
   // The first page still coming, or failed: said where the chat will be.
   if (readable === null) {
     return (

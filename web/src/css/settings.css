@@ -9,6 +9,8 @@
 .fab7-group.start-pick { padding: 14px 16px 6px; }
 .start-list { display: flex; flex-direction: column; padding: 4px 0; border: 1px solid var(--fab7-line); background: var(--fab7-surface); border-radius: var(--weft-radius-control); }
 .start-option { display: flex; gap: 10px; align-items: center; padding: 12px; border: 0; background: none; color: var(--fab7-text); font: 400 15px var(--font-sans); text-align: left; cursor: pointer; }
+/* An app's accounts, under it. */
+.start-accounts { display: flex; flex-direction: column; margin: 0 0 6px 22px; border-left: 1px solid var(--fab7-line); }
 .start-option:disabled { color: var(--fab7-muted); cursor: default; }
 .start-name { flex: 1; min-width: 0; }
 .start-aside { font-size: 12px; color: var(--fab7-muted); }
@@ -186,6 +188,7 @@ label.set-row { cursor: pointer; }
 /* Agent apps: each with its mark, its chip and what to do. */
 .set-app { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; border-bottom: 1px solid var(--fab7-line); background: none; color: var(--fab7-text); font: 16px var(--font-sans); text-align: left; }
 button.set-app { cursor: pointer; }
+.set-app.set-account { min-height: 44px; box-sizing: border-box; padding-top: 6px; padding-bottom: 6px; padding-left: 44px; font-size: 15px; }
 .set-mark { flex: none; width: 16px; text-align: center; font-size: 13px; }
 .set-mark--ok { color: var(--fab7-teal); }
 .set-mark--warn { color: var(--fab7-amber-text); }
@@ -218,6 +221,7 @@ button.set-app { cursor: pointer; }
   .set-title { margin: 0; font-size: 17px; font-weight: 600; }
   .set-col .fab7-group.settings-group, .set-col .rf-head { padding: 20px 0 6px; }
   .set-col .settings-row, .set-col .set-row, .set-col .set-app, .set-col .set-add { padding-left: 0; padding-right: 0; }
+  .set-col .set-app.set-account { padding-left: 28px; }
   .set-col .set-care { flex-direction: row; gap: 10px; padding: 0; }
   .set-care-opt { flex: 1; flex-direction: column; align-items: flex-start; gap: 4px; }
   .set-care-name { width: auto; font-size: 15px; }
@@ -246,3 +250,25 @@ button.set-app { cursor: pointer; }
 @container (min-width: 768px) {
   .set-theme-opt { height: 34px; padding: 0 13px; font-size: 13px; }
 }
+
+/* Voice: what reads speech, its languages, its service. */
+.phone .voice-by { flex-wrap: wrap; }
+.phone .voice-by > .set-label { flex: 1 0 100%; }
+.set-what.voice-sent, .set-label.voice-sent { color: var(--fab7-amber-text); }
+.voice-works { color: var(--fab7-teal); }
+.voice-came { display: block; height: 3px; margin-top: 4px; background: var(--fab7-line); }
+.voice-came > i { display: block; height: 3px; background: var(--fab7-teal); }
+.voice-find { margin: 12px 0 0; border: 1px solid var(--fab7-line-hover); border-radius: var(--weft-radius-panel); background: var(--fab7-surface); overflow: hidden; }
+.voice-find > :first-child { display: flex; align-items: center; gap: 4px; padding: 8px; border-bottom: 1px solid var(--fab7-line); }
+.voice-find .set-command { flex: 1; min-width: 0; font-family: var(--font-sans); }
+.voice-found { max-height: 300px; overflow-y: auto; }
+.voice-found > .start-option { width: 100%; }
+.voice-found > p { margin: 0; padding: 12px; }
+.voice-set { flex-wrap: wrap; }
+.voice-set > .set-label:first-child { flex: 0 0 110px; }
+.voice-set > .set-command { flex: 1; width: auto; min-width: 0; }
+.voice-set > .set-save { flex: 1 0 100%; }
+.voice-test { border-bottom: 0; }
+.phone .voice-find { margin: 12px 16px 0; }
+.phone .voice-set > .set-label:first-child { flex-basis: 76px; }
+.phone :is(.voice-set, .voice-find) .set-command { height: 44px; font-size: 16px; }

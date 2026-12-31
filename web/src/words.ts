@@ -75,4 +75,7 @@ export function statusTone(s: Status): string {
 }
 
 /** An agent as the tree names it: the first line it was asked, else its harness. */
-export const agentName = (s: { title: string | null; harness: string }) => s.title?.split('\n')[0].trim() || s.harness;
+export const agentName = (s: { title: string | null; harness: string; called?: string }) => s.title?.split('\n')[0].trim() || calledOf(s);
+
+/** Its app, and its account when that has several: a machine with an older Weft says the app alone. */
+export const calledOf = (s: { harness: string; called?: string }) => s.called ?? s.harness;

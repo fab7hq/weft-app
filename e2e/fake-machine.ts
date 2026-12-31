@@ -9,6 +9,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer, type Server } from 'node:https';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { Told } from '../web/src/session';
+import type { Pack, View as Voice } from '../web/src/voice';
 
 // A test-only certificate: a machine is reached over wss:// as through its
 // tunnel, and WebKit refuses ws:// from an https:// page. Playwright ignores
@@ -196,6 +197,19 @@ export function steps(): StepSet[] {
   return all;
 }
 
+/** Voice as it is before anything is set up, with some of its languages. */
+export function voice(...here: string[]): Voice {
+  const pack = (id: string, name: string, size: number): Pack => ({ id, name, size, state: here.includes(id) ? 'here' : 'none', got: 0 });
+  return {
+    by: 'computer', ready: here.length > 0,
+    packs: [
+      pack('en-ru-uk', 'English, Russian, Ukrainian', 33_400_935), pack('fr-de', 'French, German', 32_274_593), pack('ja', 'Japanese', 38_764_152),
+      pack('lt-lv', 'Lithuanian, Latvian', 36_807_639), pack('vi', 'Vietnamese', 36_794_068),
+    ],
+    service: { address: 'https://api.openai.com/v1', host: 'api.openai.com', model: 'gpt-transcribe', key: false, test: null },
+  };
+}
+
 export class FakeMachine {
   /** The remote protocol's version `weft remote` speaks. */
   static readonly VERSION = 3;
@@ -247,6 +261,11 @@ export class FakeMachine {
   onStart: ((m: Record<string, unknown>) => Record<string, unknown>[]) | null = null;
   /** How a `skip_add` is answered; else plain `ok`. */
   onSkip: ((m: Record<string, unknown>) => Record<string, unknown>[]) | null = null;
+  /** What reads speech there. */
+  voice: Voice = voice();
+  /** How a `voice` is answered; else as the daemon does, a language there as soon as it is asked for. */
+  onVoice: ((m: Record<string, unknown>) => Record<string, unknown> | null) | null = null;
+  private recordings = 0;
   /** Each project's teams, as weftd's view of each (`weave.state`), said after a welcome with its templates. */
   weaves: Record<string, Record<string, unknown>[]> = {};
   /** Which notifications were put away; null, a machine that keeps none. */
@@ -333,6 +352,9 @@ export class FakeMachine {
           for (const o of this.onEval ? this.onEval(m) : [{ type: 'ok', req: m.req, answer: { eval: 'evl_new' } }]) ws.send(JSON.stringify(o));
         } else if (['settings', 'set', 'retire'].includes(m.type)) {
           ws.send(JSON.stringify(this.setting(m)));
+        } else if (m.type === 'voice') {
+          const o = this.onVoice?.(m) ?? this.voiced(m);
+          if (m.req !== undefined) ws.send(JSON.stringify({ ...o, req: m.req }));
         } else if (m.type === 'skip_add') {
           const out = this.onSkip ? this.onSkip(m) : [{ type: 'ok', req: m.req, findings: [] }];
           for (const o of out) ws.send(JSON.stringify(o));
@@ -388,10 +410,10 @@ export class FakeMachine {
 
   /** The agent apps it supports, and how each stands. */
   apps: Record<string, unknown>[] = [
-    { harness: 'claude', title: 'Claude Code', version: '2.1.353', verified: '2.1.353', state: 'Behind', not_ready: null, eval: { efforts: ['low', 'medium', 'high', 'xhigh', 'max'], effort: 'model', models: ['haiku', 'sonnet', 'opus', 'fable'], model_typed: false, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
-    { harness: 'codex', title: 'Codex', version: '0.177.4', verified: '0.177.4', state: 'SignedOut', not_ready: 'settings.apps.signed_out', eval: { efforts: ['low', 'medium', 'high', 'xhigh'], effort: 'model', models: [], model_typed: true, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
-    { harness: 'grok', title: 'Grok Build', version: '1.0.112', verified: '1.0.112', state: 'Ready', not_ready: null, eval: { efforts: ['low', 'medium', 'high', 'xhigh'], effort: 'lookups', models: [], model_typed: false, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
-    { harness: 'antigravity', title: 'Antigravity', version: '1.5.30', verified: '1.5.30', state: 'Ready', not_ready: null, eval: { efforts: ['low', 'medium', 'high'], effort: 'lookups', models: ['flash_lite', 'flash', 'pro'], model_typed: false, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
+    { harness: 'claude', title: 'Claude Code', version: '2.1.353', verified: '2.1.353', state: 'behind', not_ready: null, accounts: [{ id: 'own', name: 'Personal', state: 'behind', not_ready: null }], picks: { weft: 'own' }, eval: { efforts: ['low', 'medium', 'high', 'xhigh', 'max'], effort: 'model', models: ['haiku', 'sonnet', 'opus', 'fable'], model_typed: false, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
+    { harness: 'codex', title: 'Codex', version: '0.177.4', verified: '0.177.4', state: 'signed_out', not_ready: 'settings.apps.signed_out', accounts: [{ id: 'own', name: 'Personal', state: 'signed_out', not_ready: 'settings.apps.signed_out' }], picks: {}, eval: { efforts: ['low', 'medium', 'high', 'xhigh'], effort: 'model', models: [], model_typed: true, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
+    { harness: 'grok', title: 'Grok Build', version: '1.0.112', verified: '1.0.112', state: 'ready', not_ready: null, accounts: [{ id: 'own', name: 'Personal', state: 'ready', not_ready: null }], picks: { weft: 'own' }, eval: { efforts: ['low', 'medium', 'high', 'xhigh'], effort: 'lookups', models: [], model_typed: false, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
+    { harness: 'antigravity', title: 'Antigravity', version: '1.5.30', verified: '1.5.30', state: 'ready', not_ready: null, accounts: null, picks: null, eval: { efforts: ['low', 'medium', 'high'], effort: 'lookups', models: ['flash_lite', 'flash', 'pro'], model_typed: false, default: { map: 'low', reduce: 'medium', confirm: 'medium' } } },
   ];
 
   /** RingFrame's own list of what an Eval's readers never do; null when it cannot be read. */
@@ -407,9 +429,37 @@ export class FakeMachine {
     if (m.what === 'harnesses') {
       return ok(this.apps);
     }
+    if (m.type === 'set' && (m.key as string[])[0] === 'voice') {
+      const [, of] = m.key as string[];
+      const value = m.value as string | null;
+      if (of === 'address' && value && !value.startsWith('https://')) return { type: 'error', req: m.req, code: 'config', message: 'voice.address' };
+      if (of === 'by') this.speaks({ by: value as Voice['by'] });
+      else this.speaks({ service: { ...this.voice.service, [of]: value ?? voice().service[of as 'model'], ...(of === 'address' && { host: new URL(value ?? voice().service.address).host, key: false }), test: null } });
+    }
     if (m.type === 'set') this.setStep(m.key as string[], m.value);
     if (m.type === 'retire') this.settings = { ...this.settings, retired: [], what_stops: [] };
     return ok(this.settings);
+  }
+
+  /** Voice as it now is, told to every device. */
+  speaks(to: Partial<Voice>): void {
+    const v = { ...this.voice, ...to };
+    v.ready = v.by === 'computer' ? v.packs.some((p) => p.state === 'here') : v.service.key || v.service.address !== voice().service.address;
+    this.voice = v;
+    this.send({ type: 'voice', voice: v });
+  }
+  /** One language as it now stands. */
+  pack(id: string, to: Partial<Pack>): void {
+    this.speaks({ packs: this.voice.packs.map((p) => (p.id === id ? { ...p, ...to } : p)) });
+  }
+
+  private voiced(m: Record<string, unknown>): Record<string, unknown> {
+    if (m.act === 'listen') return this.voice.ready ? { type: 'ok', answer: { listening: ++this.recordings } } : { type: 'error', code: 'not_ready', message: 'nothing is set up' };
+    if (m.act === 'add') this.pack(String(m.pack), { state: 'here' });
+    if (m.act === 'remove') this.pack(String(m.pack), { state: 'none', got: 0 });
+    if (m.act === 'key') this.speaks({ service: { ...this.voice.service, key: m.key !== null, test: null } });
+    if (m.act === 'test') this.speaks({ service: { ...this.voice.service, test: 'testing' } });
+    return { type: 'ok', answer: this.voice };
   }
 
   /** A step's rules or one app's command changed, or all of it as it was shipped. */
@@ -603,6 +653,7 @@ export class FakeMachine {
       sessions: Object.entries(this.sessions).map(([agent, t]) => ({ agent, ...t })),
       ...(this.panes === undefined ? {} : { panes: this.panes }),
       ...(this.takes ? { message: this.takes } : {}),
+      voice: this.voice,
     };
   }
 

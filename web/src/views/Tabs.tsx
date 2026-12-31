@@ -13,14 +13,14 @@ import * as m from '../machine';
 import { dropTab, held, hideTab, hideTabs, joinAll, most, nextPane, over, show, splitPane } from '../panes';
 import { SHAPE, TONE, standsOf } from '../stands';
 import { teamOfAgent, teamPaneName } from '../weave';
-import { w } from '../words';
+import { calledOf, w } from '../words';
 import { AgentItems, Item, keepFocus } from './AgentMenu';
 import { SideKey } from './Side';
 
 /** A pane's title: a team agent's is `<team> · <agent>`, any other's `<project> · <harness>`. */
 export function tabTitle(a: m.Agent): string {
   const t = teamOfAgent(m.weaves.value, a.project, a.agent);
-  return t ? teamPaneName(t) : `${a.project} · ${a.harness}`;
+  return t ? teamPaneName(t) : `${a.project} · ${calledOf(a)}`;
 }
 
 /** A tab's shape and name. */

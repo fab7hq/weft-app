@@ -8,11 +8,23 @@ export interface Supported {
   title: string;
   version?: string | null;
   verified: string | null;
-  /** `Ready`, `Behind`, `SignedOut`, `NotSetUp`, …: a code, never shown. */
+  /** `ready`, `behind`, `signed_out`, `not_set_up`, …: a code, never shown. */
   state: string;
   /** Why it cannot start an agent: a word's key. */
   not_ready: string | null;
   eval?: JudgeEval | null;
+  /** The person's accounts of it, for an app that can have several; none when all were removed. */
+  accounts?: Account[] | null;
+  /** The account a new agent takes in each project, by its name. */
+  picks?: Record<string, string> | null;
+}
+
+/** One of the person's accounts of an app, and how it stands. */
+export interface Account {
+  id: string;
+  name: string;
+  state: string;
+  not_ready: string | null;
 }
 
 export interface Standing {
@@ -24,17 +36,18 @@ export interface Standing {
 }
 
 /** Its mark, its word, the chip's colour, what to do on the machine, and whether it needs the person. */
-export function standing(h: Supported): Standing {
+export function standing(h: { state: string }): Standing {
   switch (h.state) {
-    case 'Ready': return { mark: '✓', tone: 'ok', word: w('settings.apps.ready'), needs: false };
-    case 'Behind': return { mark: '■', tone: 'warn', word: w('settings.apps.update'), what: w('web.apps.update_what'), needs: true };
-    case 'SignedOut': return { mark: '■', tone: 'warn', word: w('settings.apps.signed_out'), what: w('web.apps.signed_out_what'), needs: true };
-    case 'NotFound': return { mark: '□', tone: 'no', word: w('settings.apps.missing'), what: w('web.apps.missing_what'), needs: false };
-    case 'NotSetUp':
-    case 'CannotInstall':
-    case 'Failed': return { mark: '■', tone: 'warn', word: w('settings.apps.setup'), what: w('web.apps.setup_what'), needs: true };
-    case 'Running': return { mark: '●', tone: 'no', word: w('settings.apps.setting_up'), needs: false };
-    case 'Checking': return { mark: '●', tone: 'no', word: w('settings.apps.checking'), needs: false };
+    case 'ready': return { mark: '✓', tone: 'ok', word: w('settings.apps.ready'), needs: false };
+    case 'behind': return { mark: '■', tone: 'warn', word: w('settings.apps.update'), what: w('web.apps.update_what'), needs: true };
+    case 'no_account': return { mark: '■', tone: 'warn', word: w('settings.apps.no_account'), what: w('web.apps.no_account_what'), needs: true };
+    case 'signed_out': return { mark: '■', tone: 'warn', word: w('settings.apps.signed_out'), what: w('web.apps.signed_out_what'), needs: true };
+    case 'not_found': return { mark: '□', tone: 'no', word: w('settings.apps.missing'), what: w('web.apps.missing_what'), needs: false };
+    case 'not_set_up':
+    case 'cannot_install':
+    case 'failed': return { mark: '■', tone: 'warn', word: w('settings.apps.setup'), what: w('web.apps.setup_what'), needs: true };
+    case 'running': return { mark: '●', tone: 'no', word: w('settings.apps.setting_up'), needs: false };
+    case 'checking': return { mark: '●', tone: 'no', word: w('settings.apps.checking'), needs: false };
     default: return { mark: '?', tone: 'no', word: w('settings.apps.unknown'), needs: false };
   }
 }
@@ -43,17 +56,20 @@ export function standing(h: Supported): Standing {
 export const versionOf = (h: Supported): string | null =>
   h.version ? (h.verified ? fill('settings.apps.version', { version: h.version, verified: h.verified }) : h.version) : null;
 
+/** The state in which an app needs the person, its own or one of its accounts'; null when nothing does. */
+export const needs = (h: Supported): string | null => [h, ...(h.accounts ?? [])].find((x) => standing(x).needs)?.state ?? null;
+
 /** The agent apps that need the person: how many, and a list's summary of them. */
 export function appsNeeding(list: Supported[] | null): { n: number; said: string } {
-  const needing = (list ?? []).filter((h) => standing(h).needs);
+  const needing = (list ?? []).map(needs).filter((s) => s !== null);
   if (needing.length === 0) return { n: 0, said: '' };
   if (needing.length > 1) return { n: needing.length, said: fill('settings.apps.need', { n: String(needing.length) }) };
-  const one = { Behind: 'settings.apps.needs_update', SignedOut: 'web.apps.needs_sign_in' }[needing[0].state] ?? 'settings.apps.needs_setup';
+  const one = ({ behind: 'settings.apps.needs_update', signed_out: 'web.apps.needs_sign_in', no_account: 'web.apps.needs_sign_in' } as Record<string, string>)[needing[0]] ?? 'settings.apps.needs_setup';
   return { n: 1, said: w(one) };
 }
 
 /** Why an app cannot start an agent, as a list says it beside its name; null when it can. */
-export const restsFor = (list: Supported[] | null, harness: string): string | null => {
-  const why = list?.find((h) => h.harness === harness)?.not_ready;
-  return why ? w(why).toLowerCase() : null;
-};
+export const restsFor = (list: Supported[] | null, harness: string): string | null => rests(list?.find((h) => h.harness === harness));
+
+/** The same of the app, or of one of its accounts. */
+export const rests = (x: { not_ready: string | null } | undefined): string | null => (x?.not_ready ? w(x.not_ready).toLowerCase() : null);

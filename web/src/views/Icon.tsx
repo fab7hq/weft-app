@@ -17,6 +17,7 @@ const ICON = {
   team: <><circle cx="8" cy="3.8" r="1.8" /><circle cx="3.6" cy="12" r="1.8" /><circle cx="12.4" cy="12" r="1.8" /><path d="M7.1 5.4l-2.6 5M8.9 5.4l2.6 5" /></>,
   eval: <><circle cx="7" cy="7" r="4.5" /><path d="M10.3 10.3l3.2 3.2" /></>,
   side: <><rect x="1.5" y="2.5" width="13" height="11" rx="2" /><path d="M10 2.5v11" /></>,
+  mic: <><rect x="6" y="1.5" width="4" height="8" rx="2" /><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5" /></>,
   file: <path d="M4 1.5h5l3 3v10H4zM9 1.5v3h3" />,
 };
 export type IconName = keyof typeof ICON;

@@ -2,7 +2,7 @@
 // Eval's line, then the message field; or, when the
 // session does not run, Resume and nothing else.
 import { signal } from '@preact/signals';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { type Added, add, addedTo, filesOf, remove, took } from '../added';
 import { clockHere } from '../bar';
 import { evalOf, lineSaid, ready } from '../evalline';
@@ -16,9 +16,10 @@ import { stepClass } from '../steps';
 import { setDraft, talkOf } from '../talks';
 import { own } from '../textkeys';
 import { filled, usesOf } from '../uses';
+import { caret, speak, speaking, stop, unheard } from '../speech';
 import { titleOf } from '../weave';
 import { paneName } from './Agents';
-import { fill, w } from '../words';
+import { calledOf, fill, w } from '../words';
 import { act } from './Asked';
 import { askEval, evalOpens } from './EvalAsk';
 import { Icon, Running, Sign } from './Icon';
@@ -153,6 +154,48 @@ function Efforts({ agent, s }: { agent: string; s: AgentSession }) {
   );
 }
 
+/** How far into its rise and fall each bar of the wave starts, in seconds. */
+const BARS = [0.9, 0.3, 1.3, 0.6, 1.8, 1.1, 0.1, 1.5, 0.7, 2, 0.4];
+
+/** Speak the message; while it listens, the wave, and a press stops it. */
+function Microphone({ spoken, off, press }: { spoken: { ending: boolean } | null; off: boolean; press: () => void }) {
+  const label = w(spoken ? 'voice.stop' : 'voice.speak');
+  return (
+    <button class={spoken ? (spoken.ending ? 'wave wave--still' : 'wave') : 'msg-add'} type="button" aria-label={label} title={label} disabled={off} onMouseDown={(e) => e.preventDefault()} onClick={press}>
+      {spoken ? BARS.map((at) => <i key={at} style={{ animationDelay: `-${at}s` }} />) : <Icon name="mic" />}
+    </button>
+  );
+}
+
+/** Why the microphone hears nothing, over the field. */
+function NoMic({ why }: { why: 'not_allowed' | 'none' }) {
+  const shut = () => (unheard.value = null);
+  useLayer(true, 'menu', shut, '.composer');
+  return (
+    <div class="no-mic" role="alert">
+      <span>{w(why === 'not_allowed' ? 'web.voice.not_allowed' : 'voice.none')}</span>
+      <Sign icon="close" label={w('act.close')} class="icon-act bare" onClick={shut} />
+    </div>
+  );
+}
+
+/** The field while it is spoken into: the words that may still change are dim, and it takes no keys. */
+function Spoken({ draft, end, open, label, first }: { draft: string; end: number; open: number; label: string; first: string }) {
+  const field = useRef<HTMLDivElement>(null);
+  const last = useRef<HTMLSpanElement>(null);
+  // Its newest words are in sight.
+  useLayoutEffect(() => {
+    const [el, at] = [field.current!, last.current!];
+    el.scrollTop = at.offsetTop + at.offsetHeight - el.clientHeight + 8;
+  }, [draft]);
+  return (
+    <div class="message-input message-input--spoken" ref={field} role="textbox" aria-readonly="true" aria-multiline="true" aria-label={label}>
+      {draft.slice(0, end - open)}<span class="msg-open" ref={last}>{draft.slice(end - open, end)}</span>{draft.slice(end)}
+      {!draft && <span class="msg-none">{first}</span>}
+    </div>
+  );
+}
+
 const called = (all: Named[], id: string) => all.find((x) => x.id === id)?.name ?? id;
 
 /**
@@ -173,16 +216,22 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
   // It goes once all that was added to it has arrived.
   const arrives = added.some((a) => !a.file);
   const harness = s?.harness ?? a?.harness ?? '';
+  const app = a ? calledOf(a) : harness;
   const works = s?.turn === true && m.sessions.value[agent]?.stands.mark === 'works';
   // Nothing to send: neither words nor a file.
   const empty = !draft.trim() && added.length === 0;
   // Its question is answered first: until then its field takes nothing, and its turn can be stopped.
   const asks = isAsking(s);
-  const stops = (asks || (works && empty)) && connected;
+  // What is said is read before it goes.
+  const spoken = speaking.value?.agent === agent ? speaking.value : null;
+  const stops = (asks || (works && empty && !spoken)) && connected;
+  // An agent that asks, or is no longer in front, is not spoken to.
+  useEffect(() => (asks ? stop(agent) : undefined), [asks, agent]);
+  useEffect(() => () => stop(agent), [agent]);
   const menu = !asks && open.value?.agent === agent ? open.value.menu : null;
   const send = (e: Event) => {
     e.preventDefault();
-    if (asks) return;
+    if (asks || speaking.peek()?.agent === agent) return;
     const { draft: text, step } = talkOf(agent);
     const files = addedTo(agent);
     if ((!text.trim() && files.length === 0) || !connected || files.some((a) => !a.file)) return;
@@ -253,7 +302,7 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
     const [el, f] = [field.current, form.current];
     if (!el || !f) return;
     const fit = () => {
-      const tall = !wide || f.clientWidth < 520;
+      const tall = !wide || f.clientWidth < 520 || !!spoken;
       f.classList.toggle('composer--tall', tall);
       el.style.height = '20px';
       if (!tall && el.scrollHeight > 22) f.classList.add('composer--tall');
@@ -263,25 +312,41 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
     const seen = new ResizeObserver(fit);
     seen.observe(f);
     return () => seen.disconnect();
-  }, [draft, wide, s?.model, s?.effort, s && filled(s), step, added.length]);
-  const name = to ?? (wide ? `${a?.project.split('/').pop() ?? ''} · ${harness}` : harness);
+  }, [draft, wide, s?.model, s?.effort, s && filled(s), step, added.length, !!spoken]);
+  // Said: the caret stands after the words, with the keyboard where there is one.
+  useLayoutEffect(() => {
+    const [to, el] = [caret.value, field.current];
+    if (to?.agent !== agent || !el || spoken) return;
+    caret.value = null;
+    if (!matchMedia('(pointer: coarse)').matches) el.focus();
+    el.setSelectionRange(to.at, to.at);
+  }, [caret.value, !!spoken]);
+  const press = () => {
+    if (spoken) return stop(agent);
+    const el = field.current!;
+    open.value = null;
+    shut();
+    speak(agent, el.selectionStart, el.selectionEnd);
+  };
+  const name = to ?? (wide ? `${a?.project.split('/').pop() ?? ''} · ${app}` : app);
+  const placeholder = fill('composer.placeholder', { to: name });
   const first = fill('composer.answer_first', { harness });
   const full = s && filled(s);
   const opens = s && (s.models.length > 0 || slides(s) || usesOf(s, Date.now(), 0).length > 0);
   const picks = s && (s.model || full !== null) && (
-    <span class="msg-set">
-      <button class="msg-pick msg-pick--model" type="button" aria-label={w('composer.panel')} aria-haspopup="dialog" aria-expanded={menu === 'model'} disabled={!connected || !opens || asks} onClick={() => toggle(agent, 'model')}>
-        <span>{called(s.models, s.model)}</span>
-        {s.effort && s.efforts.length > 0 && <i>{called(s.efforts, s.effort)}</i>}
-        {full !== null && <i>{fill('uses.percent', { n: String(full) })}</i>}
-      </button>
-    </span>
+    <button class="msg-pick msg-pick--model" type="button" aria-label={w('composer.panel')} aria-haspopup="dialog" aria-expanded={menu === 'model'} disabled={!connected || !opens || asks} onClick={() => toggle(agent, 'model')}>
+      <span>{called(s.models, s.model)}</span>
+      {s.effort && s.efforts.length > 0 && <i>{called(s.efforts, s.effort)}</i>}
+      {full !== null && <i>{fill('uses.percent', { n: String(full) })}</i>}
+    </button>
   );
+  const mic = (spoken || (connected && m.voice.value?.ready)) && <Microphone spoken={spoken} off={spoken ? spoken.ending : asks || speaking.value !== null} press={press} />;
   return (
     <div class={wide ? 'message-foot message-foot--wide' : 'message-foot'}>
-      <form class={step ? `composer composer--step ${stepClass(step)}` : 'composer'} ref={form} onSubmit={send}>
+      <form class={`composer${step ? ` composer--step ${stepClass(step)}` : ''}${spoken ? ' composer--spoken' : ''}`} ref={form} onSubmit={send}>
         {menu === 'steps' && <Ring picked={step} pick={(to) => setDraft(agent, draft, to)} shut={() => (open.value = null)} />}
         {s && menu === 'model' && <ModelPanel agent={agent} s={s} />}
+        {unheard.value?.agent === agent && !asks && <NoMic why={unheard.value.no} />}
         {files && !asks && <Files found={files.found} chosen={chosen} pick={choose} />}
         {added.length > 0 && <AddedFiles agent={agent} files={added} />}
         <span class="msg-left">
@@ -289,12 +354,13 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
           <Sign icon="add" label={w('composer.add')} class="msg-add" disabled={!connected || asks || !m.takes.value.includes('files')} onMouseDown={(e) => e.preventDefault()} onClick={() => picker.current?.click()} />
           <input ref={picker} type="file" multiple hidden onChange={(e) => (add(agent, [...(e.currentTarget.files ?? [])]), (e.currentTarget.value = ''))} />
         </span>
-        <textarea ref={field} rows={1} class="message-input" aria-label={fill('composer.placeholder', { to: name })} placeholder={asks ? first : fill('composer.placeholder', { to: name })} disabled={asks} value={draft}
+        {spoken && <Spoken draft={draft} end={spoken.end} open={spoken.open} label={placeholder} first={placeholder} />}
+        <textarea ref={field} rows={1} class="message-input" hidden={!!spoken} aria-label={placeholder} placeholder={asks ? first : placeholder} disabled={asks} value={draft}
           onInput={(e) => (menu === 'steps' && (open.value = null), setDraft(agent, (e.target as HTMLTextAreaElement).value), look())} onKeyDown={onKey} onBlur={shut} onPaste={paste} />
         {/* A draft stays in the field: why it cannot go is said beside the button. */}
-        {asks && draft ? <span class="msg-set msg-first">{first}</span> : picks}
+        {asks && draft ? <span class="msg-set msg-first">{first}{mic}</span> : (picks || mic) && <span class="msg-set">{picks}{mic}</span>}
         {stops ? <Running label={w('session.stop_turn')} stop={() => void does(agent, { verb: 'cancel' })} />
-          : <button class="send-key" type="submit" aria-label={w('composer.send')} title={w('composer.send')} disabled={!connected || arrives || asks} onMouseDown={(e) => e.preventDefault()}><Icon name="play" /></button>}
+          : <button class="send-key" type="submit" aria-label={w('composer.send')} title={w('composer.send')} disabled={!connected || arrives || asks || !!spoken} onMouseDown={(e) => e.preventDefault()}><Icon name="play" /></button>}
       </form>
     </div>
   );

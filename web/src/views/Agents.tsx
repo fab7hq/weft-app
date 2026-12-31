@@ -22,7 +22,7 @@ export function paneName(a: m.Agent): string {
   const t = teamOfAgent(m.weaves.value, a.project, a.agent);
   if (t) return teamPaneName(t);
   const row = m.tree.value.find((p) => p.project === a.project)?.agents.rows.find((s) => s.agent === a.agent);
-  return agentName(row ?? { title: null, harness: a.harness });
+  return agentName(row ?? { title: null, harness: a.harness, called: a.called });
 }
 
 const go = (machine: string, agent: string) => swap({ name: 'agent', machine, agent });

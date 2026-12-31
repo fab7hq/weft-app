@@ -63,8 +63,8 @@ test('a project’s + starts an agent there: one app that cannot start says why;
   const a = await begin();
   await open(a);
   await button(a, 'Start an agent in weft').click();
-  const apps = a.page.getByRole('radiogroup');
-  await expect(apps.getByRole('radio')).toHaveText([/claude/, /codex/, /antigravity/, /grok/]);
+  const apps = a.page.locator('.start-list');
+  await expect(apps.getByRole('radio')).toHaveText([/claude/, /Personal/, /codex/, /antigravity/, /grok/]);
   await expect(apps.getByRole('radio', { name: /codex/ })).toBeDisabled();
   await expect(apps.getByRole('radio', { name: /codex/ })).toContainText('signed out');
   await expect(apps.getByRole('radio', { name: /claude/ })).toBeChecked();
@@ -80,6 +80,35 @@ test('a project’s + starts an agent there: one app that cannot start says why;
   await expect.poll(() => a.machine.of('start')).toEqual([expect.objectContaining({ project: 'weft', harness: 'antigravity' })]);
   await expect.poll(() => a.machine.of('follow').at(-1)?.agent).toBe(agentId);
   await expect(a.page.locator('.message-input')).toBeVisible();
+});
+
+test('an agent starts as the account its machine picks, or the one chosen', async ({ begin }) => {
+  const a = await begin();
+  const one = (id: string, name: string, not_ready: string | null = null) => ({ id, name, state: not_ready ? 'signed_out' : 'ready', not_ready });
+  Object.assign(a.machine.apps[0], { state: 'ready', accounts: [one('own', 'Personal'), one('x', 'Work'), one('y', 'Old', 'settings.apps.signed_out')], picks: { weft: 'x' } });
+  a.machine.onStart = (m) => [{ type: 'error', req: m.req, code: 'busy', message: 'busy' }];
+  await open(a);
+  await button(a, 'Start an agent in weft').click();
+  const accounts = a.page.getByRole('radiogroup', { name: 'Account' }).getByRole('radio');
+  await expect(accounts).toHaveText([/Personal/, /Work/, /Old.*signed out/]);
+  await expect(accounts.nth(1)).toBeChecked();
+  await expect(accounts.nth(2)).toBeDisabled();
+  await button(a, 'Start').click();
+  await accounts.nth(0).click();
+  await button(a, 'Start').click();
+  await expect.poll(() => a.machine.of('start').map((m) => m.account)).toEqual(['x', 'own']);
+  await a.page.getByRole('radio', { name: /antigravity/ }).click();
+  await expect(a.page.getByRole('radiogroup', { name: 'Account' })).toHaveCount(0);
+});
+
+test('an agent is called by its account when its app has several', async ({ begin }) => {
+  const a = await begin();
+  const id = a.machine.agents[0].agent;
+  a.machine.agents = a.machine.agents.map((x) => (x.agent === id ? { ...x, called: 'claude Work', account: 'x' } : x));
+  for (const p of a.machine.tree) for (const s of p.agents.rows) if (s.agent === id) s.called = 'claude Work';
+  await open(a);
+  await a.page.getByRole('treeitem', { name: 'fix login · claude Work' }).click();
+  await expect(a.page.locator('.message-input')).toHaveAttribute('placeholder', /claude Work/);
 });
 
 test('beside an open agent, starting another keeps it marked in the list', async ({ begin }) => {

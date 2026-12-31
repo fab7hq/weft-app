@@ -6,13 +6,14 @@ import { shortTime } from './bar';
 import type { Away, EndedEval } from './machine';
 import type { Message } from './session';
 import { type View, type Work, teamOf, teamOfAgent, teamPaneName, titleOf } from './weave';
-import { w } from './words';
+import { calledOf, w } from './words';
 
 /** An agent, as the bell needs it. */
 export interface Waiting {
   agent: string;
   project: string;
   harness: string;
+  called?: string;
   turn: string;
   running: boolean;
   since: number;
@@ -66,7 +67,7 @@ export function noticesOf(
   const out: Omit<Notice, 'when'>[] = [];
   for (const a of agents) {
     const team = teamOfAgent(weaves, a.project, a.agent);
-    const where = team ? teamPaneName(team) : place(a.project.split('/').pop(), a.harness, title(a.agent));
+    const where = team ? teamPaneName(team) : place(a.project.split('/').pop(), calledOf(a), title(a.agent));
     const type = team ? 'team' as const : 'agent' as const;
     const about = { is: 'agent' as const, agent: a.agent };
     // One that waits goes by itself, and a team's own is told by the team.
@@ -108,7 +109,7 @@ export function noticesOf(
   for (const [project, all] of Object.entries(evals)) {
     for (const e of all) {
       const work = e.unit.startsWith('item:') ? works.get(`${project} ${e.unit.slice(5)}`) : null;
-      out.push({ id: `eval ${e.eval}`, type: 'eval', state: e.state, where: work ?? place(project.split('/').pop(), e.harness, e.session), title: e.title, at: e.at, about: { is: 'eval', project, eval: e.eval } });
+      out.push({ id: `eval ${e.eval}`, type: 'eval', state: e.state, where: work ?? place(project.split('/').pop(), e.called ?? e.harness, e.session), title: e.title, at: e.at, about: { is: 'eval', project, eval: e.eval } });
     }
   }
   const gone = (n: { id: string; at: number }) => !away || n.at <= away.before || n.id in away.ids;

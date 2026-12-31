@@ -1,8 +1,8 @@
 // `npm run gallery`: every screen at its card's frame, named as its card is,
 // to be looked at beside it; `SHEET=light npm run gallery` on the light sheet. Not a check: nothing here says how one looks.
 import { mkdirSync } from 'node:fs';
-import { agent, base, busy, button, claudeIs, codex, codexIs, evalPage, expect, field, filesSent, inbox, item, needs, open, permission, refreshed, row, team, test, woken, works, type At, waits } from './app';
-import { project, sessionOf, step, steps } from './fake-machine';
+import { agent, base, busy, button, claudeIs, codex, codexIs, evalPage, expect, field, filesSent, hears, inbox, item, needs, open, permission, refreshed, row, team, test, woken, works, type At, waits } from './app';
+import { project, sessionOf, step, steps, voice } from './fake-machine';
 import { FAILED_VIEW, FOUND, REMOVED_VIEW, headOf } from './evals';
 import { person, signIn } from './seed';
 import { swipeLeft } from './touch';
@@ -47,9 +47,10 @@ const SCREENS: Record<string, Screen> = {
   } },
   'workspace-empty': { sample: () => ({ ...sample(), agents: [], sessions: {}, tree: [], harnesses: [] }), run: open },
   start: { run: async (at) => {
-    at.machine.apps[0].state = 'Ready';
-    Object.assign(at.machine.apps[1], { state: 'Ready', not_ready: null });
-    Object.assign(at.machine.apps[2], { state: 'SignedOut', not_ready: 'settings.apps.signed_out' });
+    const stands = (n: number, state: string, not_ready: string | null) => Object.assign(at.machine.apps[n], { state, not_ready, accounts: [{ id: 'own', name: 'Personal', state, not_ready }] });
+    stands(0, 'ready', null);
+    stands(1, 'ready', null);
+    stands(2, 'signed_out', 'settings.apps.signed_out');
     await (at.wide ? agent(at) : open(at));
     await button(at, 'Start an agent in weft').click();
   } },
@@ -135,6 +136,37 @@ const SCREENS: Record<string, Screen> = {
     plan.changed = true;
     await settings(at, /^Steps/);
     await at.page.getByRole('combobox', { name: 'Agent apps' }).selectOption('grok');
+  } },
+  'voice-listening': { run: async (at) => {
+    at.machine.voice = voice('en-ru-uk');
+    await hears(at.page);
+    await agent(at);
+    await button(at, 'Speak').click();
+    await expect.poll(() => at.machine.of('voice').length).toBeGreaterThan(1);
+    at.machine.send({ type: 'heard', listening: 1, text: 'Now show it on the account page and add a test', open: 'for the second', done: false, fault: null });
+  } },
+  'voice-blocked': { run: async (at) => {
+    at.machine.voice = voice('en-ru-uk');
+    await hears(at.page, false);
+    await agent(at);
+    await button(at, 'Speak').click();
+    await expect(at.page.locator('.no-mic')).toBeVisible();
+  } },
+  'settings-voice': { run: async (at) => {
+    at.machine.voice = voice('en-ru-uk');
+    at.machine.pack('vi', { state: 'coming', got: 13 << 20 });
+    await settings(at, /^Voice/);
+  } },
+  'settings-voice-add': { run: async (at) => {
+    at.machine.voice = voice('en-ru-uk');
+    await settings(at, /^Voice/);
+    await button(at, '+ Add').click();
+    await at.page.getByRole('textbox', { name: 'Find a language' }).fill('vi');
+  } },
+  'settings-voice-service': { run: async (at) => {
+    at.machine.voice = voice();
+    at.machine.speaks({ by: 'service', service: { ...at.machine.voice.service, key: true, test: 'works' } });
+    await settings(at, /^Voice/);
   } },
   working: { sample: claudeIs(works, {}, (s) => {
     s.conversations[CLAUDE] = [ASK, FIRST, MORE, { id: '3.0', kind: 'agent', at: at(11, 22), text: 'Adding the second try now.' }, ...step('4.0', 'Read', 'src/login.rs', at(11, 22), false), ...step('5.0', 'Update', 'src/login.rs', at(11, 22), null)];

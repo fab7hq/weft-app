@@ -10,7 +10,7 @@ import * as m from '../machine';
 import { go, here, leaveHistory } from '../nav';
 import { type Ended, type Past, count, endedIn, foundIn, idOf, left, spanOf } from '../past';
 import { why } from '../waits';
-import { decision, fill, reportTone, reportWord, statusTone, statusWord, w } from '../words';
+import { calledOf, decision, fill, reportTone, reportWord, statusTone, statusWord, w } from '../words';
 import { mayResume, resume, shortId } from './Asked';
 import { Conversation } from './Conversation';
 import { teamOfSession, titleOf } from '../weave';
@@ -112,7 +112,7 @@ export function HistoryList({ machine, project, wide }: { machine: Machine; proj
       {(ended.length > 0 || rest || l.asking || l.failed) && <Section name={w('past.sessions')} />}
       {ended.map((r) => {
         const key = `${r.harness}/${r.session}`;
-        return <Row key={key} title={r.title || shortId(r.session)} by={r.harness} at={r.at} said={w('state.ended')} on={wide && at === key} wide={wide} open={() => go({ name: 'past_session', ...to, session: key })} />;
+        return <Row key={key} title={r.title || shortId(r.session)} by={calledOf(r)} at={r.at} said={w('state.ended')} on={wide && at === key} wide={wide} open={() => go({ name: 'past_session', ...to, session: key })} />;
       })}
       {l.asking ? <div class="tree-row"><Coming lines={[70]} /></div>
         : l.failed ? <ReadFailed text={fill('wait.could_not_read', { why: l.failed })} again={() => void more(project, q)} />

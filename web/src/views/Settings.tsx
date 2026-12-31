@@ -1,5 +1,5 @@
 // Settings, grouped by what the person wants to do: the open
-// machine's General, Steps, Eval and Agent apps, then the account and its
+// machine's General, Steps, Voice, Eval and Agent apps, then the account and its
 // detail. A desktop lists the sections beside the one shown; a phone lists
 // them, each opening its page. While projects' own settings stop, what that
 // changes stands under Eval's until the person proceeds. And the desktop's ☰
@@ -25,6 +25,7 @@ import { EvalNever, Head } from './Never';
 import { StepsSection } from './Steps';
 import { Switch } from './Switch';
 import { Unsaved } from './Unsaved';
+import { VoiceSection } from './Voice';
 import { Coming, NotSaved } from './Wait';
 import { NotKnown } from './Note';
 
@@ -152,9 +153,13 @@ export function MenuButton({ login }: { login: string }) {
 const SECTIONS: [Section, string][] = [
   ['general', 'settings.general'],
   ['steps', 'settings.steps'],
+  ['voice', 'settings.voice'],
   ['eval', 'settings.eval'],
   ['apps', 'settings.apps'],
 ];
+
+/** A machine that reads no speech has no Voice. */
+const has = (section: Section) => section !== 'voice' || m.voice.value !== null;
 
 /** Which machine Settings is for: the account's machines, the open one picked. */
 function MachinePicker({ machine, section }: { machine: api.Machine | null; section?: Section }) {
@@ -414,7 +419,7 @@ function Shown({ section, login, machine }: { section: Section; login: string; m
       {section === 'general' && <AppearanceRow />}
       {off && <p class="set-save set-save--no set-offline" role="alert"><span aria-hidden="true">■</span><span>{fill('settings.offline', { machine: machineName(s, machine.name) })}</span></p>}
       <fieldset class="set-fields" disabled={off}>
-        {section === 'apps' ? <AppsSection /> : !s ? !off && <Coming /> : section === 'general' ? <General machine={machine} /> : section === 'steps' ? <StepsSection /> : <EvalSection />}
+        {section === 'apps' ? <AppsSection /> : !s ? !off && <Coming /> : section === 'general' ? <General machine={machine} /> : section === 'steps' ? <StepsSection /> : section === 'voice' ? <VoiceSection machine={machineName(s, machine.name)} /> : <EvalSection />}
       </fieldset>
     </>
   );
@@ -459,6 +464,7 @@ function Summaries({ open }: { open: (s: Section) => void }) {
     <>
       <ListRow word={w('settings.general')} onClick={() => open('general')} />
       <ListRow word={w('settings.steps')} onClick={() => open('steps')} />
+      {has('voice') && <ListRow word={w('settings.voice')} onClick={() => open('voice')} />}
       <ListRow word={w('settings.eval')} said={s ? w(`desktop.settings.${hard}`) : ''} onClick={() => open('eval')} />
       <ListRow word={w('settings.apps')} said={apps.said} warn={apps.n > 0} onClick={() => open('apps')} />
     </>
@@ -514,7 +520,7 @@ export function Settings({ login, wide, machine, section }: { login: string; wid
           <nav class="set-nav" aria-label={w('web.settings.title')}>
             <h1 class="settings-title">{w('web.settings.title')}</h1>
             <MachinePicker machine={machine} section={at} />
-            {machine && SECTIONS.map(([sec, word]) => item(sec, word))}
+            {machine && SECTIONS.filter(([sec]) => has(sec)).map(([sec, word]) => item(sec, word))}
             <div class="fab7-group settings-group">{w('word.you')}</div>
             {item('you', 'settings.account')}
           </nav>

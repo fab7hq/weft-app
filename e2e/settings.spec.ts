@@ -39,7 +39,7 @@ test('a phone\'s Settings lists the machine\'s sections, each with what it holds
   await expect(page.getByRole('combobox', { name: 'Machines' })).toHaveValue(/.+/);
   await expect(page.locator('.set-list .fab7-group')).toHaveText(['You']);
   const rows = page.locator('.set-list-row');
-  await expect(rows).toHaveText([/^General/, /^Steps/, /^EvalBalanced›$/, /^Agent apps■ 2 asking/, /^Accountocto/]);
+  await expect(rows).toHaveText([/^General/, /^Steps/, /^Voice/, /^EvalBalanced›$/, /^Agent apps■ 2 asking/, /^Accountocto/]);
   // An agent starts from a project's +, not from here.
   await expect(page.getByRole('button', { name: 'Start an agent', exact: true })).toHaveCount(0);
   // A row opens its page, and Back comes back.
@@ -93,7 +93,7 @@ test('☰ at the top right opens the menu under it: the machines, Settings… an
   await menu.getByRole('button', { name: 'Settings…' }).click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   const list = page.getByRole('navigation', { name: 'Settings' });
-  await expect(list.getByRole('button')).toHaveText(['General', 'Steps', 'Eval', 'Agent apps■ 2', 'Account']);
+  await expect(list.getByRole('button')).toHaveText(['General', 'Steps', 'Voice', 'Eval', 'Agent apps■ 2', 'Account']);
   await expect(list.getByRole('button', { name: 'General' })).toHaveAttribute('aria-current', 'page');
   await page.getByRole('button', { name: '‹ Back' }).click();
   await page.getByRole('button', { name: 'Menu' }).click();
@@ -411,13 +411,26 @@ test('Agent apps says how each stands and what to do; never who sends', async ({
   const machine = await opened(page, context);
   await settings(page, info, /^Agent apps/);
   const apps = page.locator('.set-app');
-  await expect(apps).toHaveCount(4);
-  await expect(apps.filter({ hasText: 'Claude Code' }).locator('.set-chip')).toHaveText('Needs an update');
-  await expect(apps.filter({ hasText: 'Claude Code' })).toContainText('Update it on your machine.');
+  await expect(apps).toHaveCount(7);
+  // An app with accounts: each of them says how it stands, under it.
+  const accounts = page.locator('.set-account');
+  await expect(accounts.nth(0)).toContainText('Personal');
+  await expect(accounts.nth(0).locator('.set-chip')).toHaveText('Needs an update');
+  await expect(accounts.nth(0)).toContainText('Update it on your machine.');
   await expect(apps.filter({ hasText: 'Codex' }).locator('.set-version')).toHaveText('0.177.4 · verified on 0.177.4');
-  await expect(apps.filter({ hasText: 'Codex' }).locator('.set-chip')).toHaveText('Signed out');
+  await expect(accounts.nth(1).locator('.set-chip')).toHaveText('Signed out');
   await expect(apps.filter({ hasText: 'Antigravity' }).locator('.set-chip')).toHaveText('Ready');
   await expect(page.getByText(/you send|Weft sends/)).toHaveCount(0);
+  await machine.close();
+});
+
+test('an app with no account left says so', async ({ page, context }, info) => {
+  const machine = await opened(page, context);
+  Object.assign(machine.apps[1], { state: 'no_account', not_ready: 'settings.apps.no_account', accounts: [] });
+  await settings(page, info, /^Agent apps/);
+  const codex = page.locator('.set-app').filter({ hasText: 'Codex' });
+  await expect(codex.locator('.set-chip')).toHaveText('No account');
+  await expect(codex).toContainText('Add an account on your machine.');
   await machine.close();
 });
 

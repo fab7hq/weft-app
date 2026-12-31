@@ -15,7 +15,7 @@ import { SHAPE, TONE, standsOf } from '../stands';
 import { failed, why } from '../waits';
 import { teamOfAgent, titleOf } from '../weave';
 import { resolvedTheme } from '../theme';
-import { agentName, fill, w } from '../words';
+import { agentName, calledOf, fill, w } from '../words';
 import { Item } from './AgentMenu';
 import { useBusy } from './Busy';
 import { Confirm } from './Confirm';
@@ -125,7 +125,7 @@ export function AgentRowBody({ p, s }: { p: m.Project; s: m.Session }) {
           <span class={`agent-title${s.title || !over ? '' : ' agent-title--unnamed'}${over ? ' agent-title--off' : ''}`}>{agentName(s)}</span>
           {!over && p.turbo && <span class="agent-turbo">⚡</span>}
         </span>
-        <span class="agent-about">{[...(s.title ? [s.harness] : []), said, agentTime(s.at)].filter(Boolean).join(' · ')}</span>
+        <span class="agent-about">{[...(s.title ? [calledOf(s)] : []), said, agentTime(s.at)].filter(Boolean).join(' · ')}</span>
       </span>
     </>
   );
@@ -139,7 +139,7 @@ export function openRow(machine: string, p: m.Project, s: m.Session, onAgent: (a
 
 function AgentRow({ p, s, moves }: { p: m.Project; s: m.Session; moves: Moves }) {
   const on = moves.wide && s.agent !== null && moves.front === s.agent;
-  const name = `${agentName(s)} · ${s.harness}`;
+  const name = `${agentName(s)} · ${calledOf(s)}`;
   const open = () => openRow(moves.machine.id, p, s, moves.onAgent);
   return (
     <div class="tree-row tree-row--agent" role="treeitem" tabIndex={0} aria-label={name} aria-selected={on} onClick={open} onKeyDown={(e) => e.key === 'Enter' && open()}>
@@ -229,7 +229,7 @@ function ProjectRows({ p, moves, q }: { p: m.Project; moves: Moves; q: string })
   const { machine } = moves;
   const l = q.toLowerCase();
   const has = (...t: (string | null)[]) => t.some((x) => x?.toLowerCase().includes(l));
-  const agents = mineOf(p).filter((s) => has(s.harness, s.title, s.session));
+  const agents = mineOf(p).filter((s) => has(calledOf(s), s.title, s.session));
   const teams = (m.weaves.value[p.project] ?? []).filter((v) => has(titleOf(String(v.weave))));
   const open = q !== '' || !folded.value.includes(p.project);
   const prep = J.preparing(p.project);
@@ -265,7 +265,7 @@ function ProjectRows({ p, moves, q }: { p: m.Project; moves: Moves; q: string })
 /** Whether a project has an agent or a team the search finds. */
 const found = (p: m.Project, q: string) => {
   const has = (...t: (string | null)[]) => t.some((x) => x?.toLowerCase().includes(q.toLowerCase()));
-  return mineOf(p).some((s) => has(s.harness, s.title, s.session)) || (m.weaves.value[p.project] ?? []).some((v) => has(titleOf(String(v.weave))));
+  return mineOf(p).some((s) => has(calledOf(s), s.title, s.session)) || (m.weaves.value[p.project] ?? []).some((v) => has(titleOf(String(v.weave))));
 };
 
 export function TreeList({ machine, onAgent, wide = false, front = null }: { machine: Machine; onAgent: (agent: string) => void; wide?: boolean; front?: string | null }) {

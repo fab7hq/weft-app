@@ -22,7 +22,7 @@ export const keepFocus = (e: MouseEvent) => e.preventDefault();
 /** A new session starts at once, with nothing to confirm. */
 async function another(machine: string, a: m.Agent): Promise<void> {
   const here = still();
-  const answer = await during({ of: `start ${a.project} ${a.harness}`, words: fill('wait.starting', { harness: a.harness }), about: a.project }, () => m.request({ type: 'start', project: a.project, harness: a.harness }));
+  const answer = await during({ of: `start ${a.project} ${a.harness}`, words: fill('wait.starting', { harness: a.harness }), about: a.project }, () => m.request({ type: 'start', project: a.project, harness: a.harness, account: a.account ?? undefined }));
   if (answer?.type === 'ok' && answer.agent && here()) swap({ name: 'agent', machine, agent: String(answer.agent) });
 }
 

@@ -6,6 +6,7 @@ import type { Told } from './session';
 export type { Told };
 import type { Settings } from './settings';
 import type { Fix } from './skip';
+import type { View as Voice } from './voice';
 import { w } from './words';
 import { signal } from '@preact/signals';
 import * as api from './api';
@@ -21,6 +22,10 @@ export interface Agent {
   agent: string;
   project: string;
   harness: string;
+  /** Its app, and its account when that has several. */
+  called?: string;
+  /** That account's id. */
+  account?: string | null;
   title: string;
   turn: 'ready' | 'working' | 'waiting' | 'ended';
   /** The agent still runs: `ended` is then its turn, not the agent. */
@@ -35,6 +40,8 @@ export interface Session {
   /** Empty for a running agent whose harness has named no session yet. */
   session: string;
   harness: string;
+  /** Its app, and its account when that has several. */
+  called?: string;
   /** `quiet`: neither running nor ended can be known; it reads "last active 11:25". */
   state: 'running' | 'ended' | 'quiet';
   turn: 'ready' | 'working' | 'waiting' | 'turn_ended' | null;
@@ -97,6 +104,8 @@ export interface EndedEval {
   title: string;
   at: number;
   harness: string | null;
+  /** Its app, and its account when that has several. */
+  called?: string | null;
   session: string | null;
 }
 
@@ -154,6 +163,8 @@ const waiting = new Map<number, (m: Record<string, unknown>) => void>();
 export const panes = signal(1);
 /** What the machine takes with a message, by `welcome`'s `message`: `files`. */
 export const takes = signal<string[]>([]);
+/** What reads speech on the machine; null from one that reads none. */
+export const voice = signal<Voice | null>(null);
 /** Pendings answered elsewhere, for a sheet that was showing one. */
 export const resolved = signal<{ id: string; yes: boolean } | null>(null);
 
@@ -223,6 +234,7 @@ export function close(): void {
   update.value = null;
   panes.value = 1;
   takes.value = [];
+  voice.value = null;
   jobs.value = {};
   settings.value = null;
   unsaved.value = null;
@@ -357,6 +369,7 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       update.value = (msg.update as { version?: string } | null)?.version ?? null;
       panes.value = typeof msg.panes === 'number' ? msg.panes : 1;
       takes.value = (msg.message as string[] | undefined) ?? [];
+      voice.value = (msg.voice as Voice | null | undefined) ?? null;
       link.value = 'connected';
       welcomed.value = true;
       refusal.value = null;
@@ -443,7 +456,11 @@ function heard(s: WebSocket, m: api.Machine, msg: Record<string, unknown>): void
       pendings.value = pendings.value.filter((p) => p.id !== msg.id);
       resolved.value = { id: String(msg.id), yes: Boolean(msg.yes) };
       break;
+    case 'voice':
+      voice.value = msg.voice as Voice;
+      break;
     case 'conversation':
+    case 'heard':
       for (const heard of hearing) heard(msg);
       break;
     case 'pong':
@@ -634,10 +651,10 @@ export async function weaveAct(project: string, act: string, id: string, text?: 
   return r?.type === 'ok' ? null : refused(r);
 }
 
-/** Who hears what a followed agent's conversation adds. */
+/** Who hears what a followed agent's conversation adds, and what was read of the person's speech. */
 const hearing = new Set<(msg: Record<string, unknown>) => void>();
 
-/** Hear `conversation` messages until the returned function is called. */
+/** Hear `conversation` and `heard` messages until the returned function is called. */
 export function hear(heard: (msg: Record<string, unknown>) => void): () => void {
   hearing.add(heard);
   return () => hearing.delete(heard);

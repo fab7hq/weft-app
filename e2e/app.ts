@@ -49,7 +49,7 @@ export const needs = (said: string) => ({ stands: { mark: 'needs' as const, said
 
 export const button = (at: At, name: string | RegExp) => at.page.getByRole('button', { name, exact: typeof name === 'string' }).first();
 export const row = (at: At, name: string | RegExp) => at.page.getByRole('treeitem', { name, exact: typeof name === 'string' }).first();
-export const field = (at: At) => at.page.locator('.message-input').first();
+export const field = (at: At) => at.page.locator('textarea.message-input').first();
 
 /** Signed in with studio, docs folded in the list. */
 export async function open(at: At) {
@@ -138,3 +138,16 @@ export const busy = claudeIs({
     { id: '4.0', kind: 'agent', at: at(11, 24), text: 'Two places are fine. I am reading `src/sync.rs` now.' },
   ];
 });
+/** A microphone that hears a steady tone, or one the person does not allow. */
+export const hears = (page: Page, allowed = true) => page.addInitScript((allowed) => {
+  Object.defineProperty(MediaDevices.prototype, 'getUserMedia', { value: async () => {
+    if (!allowed) throw new DOMException('denied', 'NotAllowedError');
+    const context = new AudioContext();
+    const tone = context.createOscillator();
+    const to = context.createMediaStreamDestination();
+    tone.connect(to);
+    tone.start();
+    Object.assign(window, { heard: to.stream });
+    return to.stream;
+  } });
+}, allowed);

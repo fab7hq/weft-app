@@ -2,9 +2,9 @@
 // first that can start picked. One that cannot says why. Start opens the new
 // agent.
 import { saidHere } from '../refused';
-import type { ComponentChildren } from 'preact';
+import { type ComponentChildren, Fragment } from 'preact';
 import { useState } from 'preact/hooks';
-import { restsFor } from '../apps';
+import { type Account, rests as restsAs, restsFor } from '../apps';
 import type { Machine } from '../api';
 import * as m from '../machine';
 import { back, still, swap } from '../nav';
@@ -24,8 +24,17 @@ export function usePick(project: string, first?: string): { starts: m.Start[]; p
   return { starts, pick: can.find((s) => s.harness === chosen) ?? can[0], rests, choose };
 }
 
+/** The accounts of the app picked, for one that can have several, and the one a new agent runs as. */
+function useAccounts(project: string, app: string | undefined): { all: Account[]; as: string | undefined; choose: (id: string) => void } {
+  const of = useSupported()?.find((h) => h.harness === app);
+  const [chosen, choose] = useState<string>();
+  const all = of?.accounts ?? [];
+  const can = all.filter((a) => !a.not_ready);
+  return { all, as: (can.find((a) => a.id === chosen) ?? can.find((a) => a.id === of?.picks?.[project]) ?? can[0])?.id, choose };
+}
+
 /** Those apps as a list: one that cannot start says why, and cannot be picked. */
-export function PickApp({ machine, phone, label, of: { starts, pick, rests, choose } }: { machine: Machine; phone: boolean; label: string; of: ReturnType<typeof usePick> }) {
+export function PickApp({ machine, phone, label, of: { starts, pick, rests, choose }, runs }: { machine: Machine; phone: boolean; label: string; of: ReturnType<typeof usePick>; runs?: ReturnType<typeof useAccounts> }) {
   if (starts.length === 0) return <p class="start-said" role="status">{fill('web.start.none', { machine: machine.name })}</p>;
   return (
     <>
@@ -34,15 +43,28 @@ export function PickApp({ machine, phone, label, of: { starts, pick, rests, choo
         {starts.map((s) => {
           const why = rests(s.harness);
           return (
-            <button key={s.harness} type="button" role="radio" aria-checked={s === pick} disabled={!!why} class="start-option" onClick={() => choose(s.harness)}>
-              <span class="start-radio" aria-hidden="true" />
-              <span class="start-name">{s.harness}</span>
-              <span class="start-aside">{why}</span>
-            </button>
+            <Fragment key={s.harness}>
+              <Option on={s === pick} name={s.harness} why={why} pick={() => choose(s.harness)} />
+              {runs && s === pick && runs.all.length > 0 && (
+                <div class="start-accounts" role="radiogroup" aria-label={w('accounts.of')}>
+                  {runs.all.map((a) => <Option key={a.id} on={a.id === runs.as} name={a.name} why={restsAs(a)} pick={() => runs.choose(a.id)} />)}
+                </div>
+              )}
+            </Fragment>
           );
         })}
       </div>
     </>
+  );
+}
+
+function Option({ on, name, why, pick }: { on: boolean; name: string; why: string | null; pick: () => void }) {
+  return (
+    <button type="button" role="radio" aria-checked={on} disabled={!!why} class="start-option" onClick={pick}>
+      <span class="start-radio" aria-hidden="true" />
+      <span class="start-name">{name}</span>
+      <span class="start-aside">{why}</span>
+    </button>
   );
 }
 
@@ -76,17 +98,18 @@ export function StartFrame({ title, from, phone, can, start, children }: { title
 /** Start in a project, the one whose + was pressed. */
 export function StartPage({ machine, from, harness, project, wide }: { machine: Machine; from: string; harness?: string; project: string; wide: boolean }) {
   const of = usePick(project, harness);
+  const runs = useAccounts(project, of.pick?.harness);
   // Starting… in the bar's place until it runs, a second press doing nothing; why not stays here after.
   const start = async () => {
     if (!of.pick) return;
     const here = still();
-    const answer = await during({ of: `start ${project} ${of.pick.harness}`, words: fill('wait.starting', { harness: of.pick.harness }), about: project }, () => m.request({ type: 'start', project, harness: of.pick!.harness }));
+    const answer = await during({ of: `start ${project} ${of.pick.harness}`, words: fill('wait.starting', { harness: of.pick.harness }), about: project }, () => m.request({ type: 'start', project, harness: of.pick!.harness, account: runs.as }));
     if (answer?.type === 'ok' && answer.agent && here()) swap({ name: 'agent', machine: machine.id, agent: String(answer.agent) });
   };
   return (
     <StartFrame title={fill('web.start.in', { project })} from={from} phone={!wide} can={!!of.pick} start={() => void start()}>
       <p class="start-lede">{w('web.start.runs_on')}</p>
-      <PickApp machine={machine} phone={!wide} label={w('start.title')} of={of} />
+      <PickApp machine={machine} phone={!wide} label={w('start.title')} of={of} runs={runs} />
     </StartFrame>
   );
 }

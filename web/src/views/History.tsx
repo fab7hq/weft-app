@@ -23,12 +23,12 @@ const offsetOf = (now: number) => -new Date(now).getTimezoneOffset() * 60_000;
 
 const Section = ({ name }: { name: string }) => <div class="tree-section" role="none"><span class="tree-section-name">{name}</span></div>;
 
-function Row({ title, by, at, said, on, wide, open }: { title: string; by: string; at: number; said: preact.ComponentChildren; on: boolean; wide: boolean; open: () => void }) {
+function Row({ title, whole = title, by, at, said, on, wide, open }: { title: string; whole?: string; by: string; at: number; said: preact.ComponentChildren; on: boolean; wide: boolean; open: () => void }) {
   const now = Date.now();
   return (
     <div class="tree-row done-row" role="treeitem" tabIndex={0} aria-label={`${title} · ${by}`} aria-selected={on} onClick={open}>
       <span class="done-lines">
-        <span class="work-line"><span class="work-title">{title}</span><span class="agent-sep">·</span><span class="work-harness">{by}</span></span>
+        <span class="work-line"><span class="work-title" title={whole}>{title}</span><span class="agent-sep">·</span><span class="work-harness">{by}</span></span>
         <span class="done-said">{said}</span>
       </span>
       <span class="agent-at">{at > 0 ? dayOf(at, now, offsetOf(now)) : ''}</span>
@@ -73,7 +73,7 @@ export function HistoryList({ machine, project, wide }: { machine: Machine; proj
       {(ended.length > 0 || rest || l.asking || l.failed) && <Section name={w('past.sessions')} />}
       {ended.map((r) => {
         const key = `${r.harness}/${r.session}`;
-        return <Row key={key} title={r.title || shortId(r.session)} by={calledOf(r)} at={r.at} said={w('state.ended')} on={wide && at === key} wide={wide} open={() => go({ name: 'past_session', ...to, session: key })} />;
+        return <Row key={key} title={r.title || shortId(r.session)} whole={r.whole || undefined} by={calledOf(r)} at={r.at} said={w('state.ended')} on={wide && at === key} wide={wide} open={() => go({ name: 'past_session', ...to, session: key })} />;
       })}
       {l.asking ? <div class="tree-row"><Coming lines={[70]} /></div>
         : l.failed ? <ReadFailed text={fill('wait.could_not_read', { why: l.failed })} again={() => void more(project, q)} />

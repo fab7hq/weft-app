@@ -10,7 +10,7 @@ import { swap } from '../nav';
 import { tabbed } from '../panes';
 import { byTeam, teamOfAgent, teamPaneName } from '../teampanes';
 import { isOn } from '../teamstands';
-import { agentName, w } from '../words';
+import { agentName, w, wholeName } from '../words';
 import { SHAPE, TONE, standsOf } from '../stands';
 import { AgentRowBody, mineOf, openRow, rowKey, rowStands } from './Tree';
 import { TeamsRows } from './Teams';
@@ -19,11 +19,16 @@ import { TeamsRows } from './Teams';
 const order = computed(() => byTeam(tabbed.value, m.weaves.value));
 
 /** An agent as the list names it: a team's as `<team> · <agent>`, a person's by the first line it was asked, else its harness. */
-export function paneName(a: m.Agent): string {
+export const paneName = (a: m.Agent): string => named(a, agentName);
+
+/** The same, whole, for the pointer. */
+export const paneWhole = (a: m.Agent): string => named(a, wholeName);
+
+function named(a: m.Agent, by: typeof wholeName): string {
   const t = teamOfAgent(m.weaves.value, a.project, a.agent);
   if (t) return teamPaneName(t);
   const row = m.tree.value.find((p) => p.project === a.project)?.agents.rows.find((s) => s.agent === a.agent);
-  return agentName(row ?? { title: null, harness: a.harness, called: a.called });
+  return by(row ?? { title: null, harness: a.harness, called: a.called });
 }
 
 const go = (machine: string, agent: string) => swap({ name: 'agent', machine, agent });

@@ -128,9 +128,13 @@ test('a long name is cut in its tab and whole under the pointer; an agent with n
   // The field stays one line tall.
   expect((await field(a).boundingBox())!.height).toBeLessThan(30);
   // A title already shortened ends once.
-  a.machine.tree[0].agents.rows.find((r) => r.agent === AGY)!.title = `${long} 2…`;
+  const cut = a.machine.tree[0].agents.rows.find((r) => r.agent === AGY)!;
+  [cut.title, cut.whole] = [`${long} 2…`, `${long} 2026, and say who made it`];
   a.machine.send({ type: 'tree', tree: a.machine.tree });
   await expect(field(a)).toHaveAttribute('placeholder', `Message ${long} 2…`);
+  // The pointer shows the whole sentence, on its tab and in the list.
+  await expect(said).toHaveAttribute('title', cut.whole);
+  await expect(a.page.locator('.agent-title', { hasText: `${long} 2…` })).toHaveAttribute('title', cut.whole);
 });
 
 test('a tab in front that gets a longer name stays in view', async ({ begin }) => {

@@ -37,6 +37,8 @@ export interface Session {
   turn: 'ready' | 'working' | 'waiting' | 'turn_ended' | null;
   /** Its latest Ask's title; null reads "no Ask yet". */
   title: string | null;
+  /** The line its title was cut from, when it was cut. */
+  whole?: string | null;
   /** Not sent for a project's own rows by Weft 0.9.0; nor is `resumable`. */
   started?: number;
   at: number;

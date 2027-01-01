@@ -38,6 +38,7 @@ export interface Session {
   state: 'running' | 'ended' | 'quiet';
   turn: 'ready' | 'working' | 'waiting' | 'turn_ended' | null;
   title: string | null;
+  whole?: string | null;
   started: number;
   at: number;
   resumable: boolean;

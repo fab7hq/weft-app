@@ -17,7 +17,7 @@ import { failed } from '../waits';
 import { teamOfAgent } from '../teampanes';
 import { titleOf } from '../teamread';
 import { resolvedTheme } from '../theme';
-import { agentName, calledOf, fill, w } from '../words';
+import { agentName, calledOf, fill, w, wholeName } from '../words';
 import { Item } from './AgentMenu';
 import { useBusy } from './Busy';
 import { Confirm } from './Confirm';
@@ -124,7 +124,7 @@ export function AgentRowBody({ p, s }: { p: m.Project; s: m.Session }) {
       <span class={`agent-dot${TONE[mark]}`} data-needs-you={mark === 'needs' ? 'true' : undefined} aria-hidden="true">{SHAPE[mark]}</span>
       <span class="agent-text">
         <span class="agent-line">
-          <span class={`agent-title${s.title || !over ? '' : ' agent-title--unnamed'}${over ? ' agent-title--off' : ''}`}>{agentName(s)}</span>
+          <span class={`agent-title${s.title || !over ? '' : ' agent-title--unnamed'}${over ? ' agent-title--off' : ''}`} title={wholeName(s)}>{agentName(s)}</span>
           {!over && p.turbo && <span class="agent-turbo">⚡</span>}
         </span>
         <span class="agent-about">{[...(s.title ? [calledOf(s)] : []), said, agentTime(s.at)].filter(Boolean).join(' · ')}</span>
@@ -234,7 +234,7 @@ function ProjectRows({ p, moves, q }: { p: m.Project; moves: Moves; q: string })
     <div role="none">
       <div class="tree-row tree-row--project" role="treeitem" tabIndex={0} aria-label={p.project} aria-expanded={open} onClick={() => !q && fold(p.project)}>
         <span class="tree-fold" aria-hidden="true">{open ? '▾' : '▸'}</span>
-        <span class="tree-name">{p.project}</span>
+        <span class="tree-name" title={p.project}>{p.project}</span>
         {/* What a search found, or a project reopened; folded, what waits in it. */}
         {(q || p.reopened) && <span class="tree-aside">{q ? fill('tree.match', { n: String(agents.length + teams.length) }) : w('web.reopened')}</span>}
         {!open && !p.reopened && p.needs > 0 && <span class="tree-aside needs" data-needs-you="true">{`■ ${p.needs}`}</span>}

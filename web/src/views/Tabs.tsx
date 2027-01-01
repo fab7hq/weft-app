@@ -14,7 +14,7 @@ import { dropTab, held, hideTab, hideTabs, joinAll, most, nextPane, over, show, 
 import { SHAPE, TONE, standsOf } from '../stands';
 import { w } from '../words';
 import { AgentItems, Item, keepFocus } from './AgentMenu';
-import { paneName } from './Agents';
+import { paneName, paneWhole } from './Agents';
 import { SideKey } from './Side';
 
 /** A tab's shape and name: a long one is cut, and whole under the pointer. */
@@ -24,7 +24,7 @@ export function TabName({ a }: { a: m.Agent }) {
   return (
     <>
       <span class={`tab-shape${TONE[mark]}`} role="img" aria-label={said}>{SHAPE[mark]}</span>
-      <span class="tab-said" title={name}>{name}</span>
+      <span class="tab-said" title={paneWhole(a)}>{name}</span>
       {m.tree.value.some((p) => p.project === a.project && p.turbo) && <span class="tab-turbo"> ⚡</span>}
     </>
   );

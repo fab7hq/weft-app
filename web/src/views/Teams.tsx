@@ -58,7 +58,7 @@ export function TeamsRows({ machine, project, onAgent, open, only, onSheet }: { 
           <div key={name} role="none">
             <Row type={sheet ? 'button' : undefined} class={`tree-row tree-row--team${sheet ? ' agents-row' : ''}`} role={sheet ? undefined : 'treeitem'} tabIndex={0} aria-label={titleOf(name)} aria-selected={sheet ? undefined : on} aria-current={sheet && page ? 'true' : undefined} onClick={() => (sheet ? (onSheet(), page || swap({ name: 'team', machine, project, weave: name })) : go({ name: 'team', machine, project, weave: name }))}>
               <span class={`team-dot ${toneClass(r.tone)}`}>{r.shape}</span>
-              <span class="tree-name">{titleOf(name)}</span>
+              <span class="tree-name" title={titleOf(name)}>{titleOf(name)}</span>
               <span class={`tree-aside ${r.saidTone === 'amber' ? 'needs' : page && t.running && r.said === w('team.working') ? 'good' : ''}`}>{said}</span>
             </Row>
             {sheet && sub.map((x) => {
@@ -76,7 +76,7 @@ export function TeamsRows({ machine, project, onAgent, open, only, onSheet }: { 
                   onClick={() => onAgent(x.agent)}
                 >
                   <span class={`agent-dot ${x.tone === 'teal' ? 'good' : x.tone === 'amber' ? 'needs' : ''}`}>{shape(x.said)}</span>
-                  <span class="tree-name agent-title">{x.title}</span>
+                  <span class="tree-name agent-title" title={x.title}>{x.title}</span>
                   <span class={`tree-aside ${x.tone === 'amber' ? 'needs' : ''}`}>{bare(x.said)}</span>
                 </Row>
               );

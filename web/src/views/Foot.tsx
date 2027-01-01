@@ -326,7 +326,8 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
     speak(agent, el.selectionStart, el.selectionEnd);
   };
   const name = to ?? (wide && a ? paneName(a) : app);
-  const placeholder = fill('composer.placeholder', { to: name });
+  // A title Weft shortened ends as the words here do: once.
+  const placeholder = fill('composer.placeholder', { to: name.replace(/…$/, '') });
   const first = fill('composer.answer_first', { harness });
   const full = s && filled(s);
   const opens = s && (s.models.length > 0 || slides(s) || usesOf(s, Date.now(), 0).length > 0);

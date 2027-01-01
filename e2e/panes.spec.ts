@@ -127,6 +127,10 @@ test('a long name is cut in its tab and whole under the pointer; an agent with n
   await expect(field(a)).toHaveAttribute('placeholder', `Message ${long}…`);
   // The field stays one line tall.
   expect((await field(a).boundingBox())!.height).toBeLessThan(30);
+  // A title already shortened ends once.
+  a.machine.tree[0].agents.rows.find((r) => r.agent === AGY)!.title = `${long} 2…`;
+  a.machine.send({ type: 'tree', tree: a.machine.tree });
+  await expect(field(a)).toHaveAttribute('placeholder', `Message ${long} 2…`);
 });
 
 test('a tab in front that gets a longer name stays in view', async ({ begin }) => {

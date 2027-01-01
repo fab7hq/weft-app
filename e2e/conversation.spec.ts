@@ -28,6 +28,7 @@ test('the numbers of a long list have room before its words', async ({ begin }) 
   const list = (n: number) => Array.from({ length: n }, (_, i) => `${i + 1}. line`).join('\n');
   const a = await begin(base((s) => void (s.conversations[CLAUDE] = [{ id: '0.0', kind: 'agent', at: at(9, 0), text: list(9) }, { id: '1.0', kind: 'agent', at: at(9, 1), text: list(300) }])));
   await agent(a);
+  await expect(a.page.locator('ol.md-list')).toHaveCount(2);
   const room = await a.page.locator('ol.md-list').evaluateAll((all) => all.map((x) => parseFloat(getComputedStyle(x).paddingLeft)));
   expect(room[1]).toBeGreaterThan(room[0] + 12);
 });
@@ -56,6 +57,18 @@ test('older pages come as the person scrolls up', async ({ begin }) => {
     await a.page.waitForTimeout(300);
   }
   await expect(message(a, 0)).toBeAttached();
+});
+
+test('a message sent from further up is seen: the conversation goes to its end', async ({ begin }) => {
+  const a = await begin(long);
+  await agent(a);
+  await expect(message(a, 119)).toBeInViewport();
+  await scroll(a).evaluate((el) => (el.scrollTop -= 600));
+  await expect(button(a, 'Scroll to end')).toBeVisible();
+  await a.page.locator('.message-input').fill('And the docs');
+  await button(a, 'Send').click();
+  await expect(message(a, 119)).toBeInViewport();
+  await expect(button(a, 'Scroll to end')).toHaveCount(0);
 });
 
 test('each agent keeps where its conversation was left, and opens at its end until it is scrolled', async ({ begin }) => {

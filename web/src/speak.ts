@@ -7,7 +7,7 @@ import { request } from './machine';
 import { sessions } from './said';
 import { type Told, answerOf, keptOf } from './session';
 import { type Step, stepOf } from './steps';
-import { answeredNow, answers, back, heardOf, talkOf } from './talks';
+import { answeredNow, answers, back, heardOf, spoke, talkOf } from './talks';
 import { answered, failed } from './waits';
 
 let told: Record<string, Told> = {};
@@ -29,6 +29,7 @@ export async function does(agent: string, verb: Record<string, unknown>): Promis
 /** A message: the field is free at once, and has the words and the files back if they could not be taken. */
 export async function say(agent: string, text: string, step: Step | null = null, added: Added[] = []): Promise<void> {
   failed.value = null;
+  spoke(agent);
   const r = answered(await request({ type: 'text', agent, text, ...(step && { step }), ...(added.length > 0 && { files: added.map((a) => a.file) }) }));
   if (!('why' in r)) return;
   failed.value = r.why;

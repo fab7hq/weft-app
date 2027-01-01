@@ -347,6 +347,20 @@ export function Conversation({ agent, wide, past, name, child }: { agent: string
     measure();
   }, [items, readable, s, talk]);
 
+  // What the person says is seen, wherever they had scrolled to.
+  const before = useRef(talk.spoke);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (child || talk.spoke === before.current) return;
+    before.current = talk.spoke;
+    wanted.current = null;
+    from.current = null;
+    atEnd.current = true;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    measure();
+  }, [talk.spoke]);
+
   // Its end stays in sight as what is under it grows: the words typed, a request, an Eval to start.
   const room = useRef(0);
   const scrolled = () => {

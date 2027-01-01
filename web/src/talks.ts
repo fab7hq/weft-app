@@ -16,10 +16,12 @@ export interface Talk {
   draft: string;
   /** The step picked for it. */
   step: Step | null;
+  /** How many messages went from this page: its conversation goes to its end with each. */
+  spoke: number;
 }
 
 const KEPT = 'weft.drafts';
-const NONE: Talk = { answering: null, answered: [], landed: [], draft: '', step: null };
+const NONE: Talk = { answering: null, answered: [], landed: [], draft: '', step: null, spoke: 0 };
 
 type Draft = Pick<Talk, 'draft' | 'step'>;
 /** As kept: the words alone, or with their step. */
@@ -40,6 +42,8 @@ const keyOf = (agent: string) => (current.value ? `${current.value.id}|${agent}`
 
 export const talkOf = (agent: string): Talk => talks.value[keyOf(agent)] ?? NONE;
 const set = (agent: string, to: Partial<Talk>) => (talks.value = { ...talks.peek(), [keyOf(agent)]: { ...(talks.peek()[keyOf(agent)] ?? NONE), ...to } });
+/** A message goes. */
+export const spoke = (agent: string) => set(agent, { spoke: talkOf(agent).spoke + 1 });
 /** Keep a permission answered here in its conversation. */
 export const answeredNow = (agent: string, text: string, at: number) => set(agent, { answered: [...talkOf(agent).answered, { at, text }] });
 /** For tests: nothing held. */

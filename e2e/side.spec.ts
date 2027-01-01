@@ -1,6 +1,6 @@
 // The side pane: what an agent has running, beside its conversation.
-import { agent, base, busy, expect, row, test, type At } from './app';
-import { CLAUDE, NOW } from './sample';
+import { agent, base, busy, button, expect, row, test, type At } from './app';
+import { CLAUDE, CODEX, NOW } from './sample';
 
 const pane = (a: At) => a.page.locator('.side-pane');
 const key = (a: At) => a.page.locator('.side-key');
@@ -74,6 +74,29 @@ test('split, its one button above the panes is for the pane you are in', async (
   await key(a).click();
   await expect(a.page.locator('.pane-box--current .side-pane')).toBeVisible();
   await expect(pane(a)).toHaveCount(1);
+  // Each pane is too narrow for both: it lies over the request, so it closes.
+  await a.page.setViewportSize({ width: 1300, height: 800 });
+  const shown = (await a.page.locator('.pane-box--current .convo-name').first().textContent()) ?? '';
+  a.machine.told(shown.includes('codex') ? CODEX : CLAUDE, { turn: true, asks: [{ id: 1, child: null, tool: 'Bash', command: 'npm install', input: {}, folder: null, for_session: true, plan: null }] });
+  await expect(button(a, 'Proceed')).toBeVisible();
+  await expect(pane(a)).toHaveCount(0);
+});
+
+test('lying over the conversation it closes as its agent asks something, and stays once opened again', async ({ begin }) => {
+  const a = await begin(busy);
+  await agent(a);
+  await key(a).click();
+  await expect(pane(a)).toBeVisible();
+  const ask = (id: number) => a.machine.told(CLAUDE, { turn: true, asks: [{ id, child: null, tool: 'Bash', command: 'npm install', input: {}, folder: null, for_session: true, plan: null }] });
+  ask(1);
+  await expect(button(a, 'Proceed')).toBeVisible();
+  // Beside it, both are seen.
+  await expect(pane(a)).toHaveCount(a.wide ? 1 : 0);
+  if (a.wide) return;
+  await key(a).click();
+  await expect(pane(a)).toBeVisible();
+  ask(2);
+  await expect(pane(a)).toHaveCount(0);
 });
 
 test('words of any length stay in it', async ({ begin }) => {

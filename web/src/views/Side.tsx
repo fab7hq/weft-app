@@ -3,6 +3,7 @@
 // button ends the agent's bar; on a phone the pane lies over the conversation.
 // A subagent's row opens its own conversation in place of the agent's.
 import { signal } from '@preact/signals';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useLayer } from '../layers';
 import { link } from '../machine';
 import * as m from '../said';
@@ -112,11 +113,17 @@ export function Side({ agent, pane }: { agent: string; pane: number | null }) {
   const s = m.sessions.value[agent]?.session;
   const shown = !!s && isOpen(agent, pane);
   useLayer(shown && pane === null, 'menu', () => (over.value = null), '.side-pane, .side-key');
+  // Where it lies over the conversation it closes as its agent asks something: the request is not under it. Opened again, it stays.
+  const el = useRef<HTMLElement>(null);
+  const asks = s?.asks[0]?.id;
+  useLayoutEffect(() => {
+    if (asks !== undefined && el.current && getComputedStyle(el.current).position === 'absolute') toggle(agent, pane);
+  }, [agent, asks]);
   const now = useNow(shown);
   if (!shown || !s) return null;
   const groups = sideOf(s, now);
   return (
-    <aside class="side-pane" aria-label={fill('side.title', { harness: s.harness })}>
+    <aside ref={el} class="side-pane" aria-label={fill('side.title', { harness: s.harness })}>
       {groups.map((g) => (
         <section key={g.title} aria-label={g.title}>
           <div class="fab7-group">{g.title}</div>

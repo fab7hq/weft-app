@@ -29,12 +29,12 @@ function said(s: AgentSession, a: Answering, project: string, ask: Ask | undefin
     const [only, ...more] = ask.questions;
     return { title: more.length ? fill('request.asks_many', { harness, n: String(ask.questions.length) }) : fill('request.asks', { harness, question: only.text }), body: null };
   }
-  if (ask?.plan) return { title: fill('request.plan', { harness, project }), body: <div class="req-plan convo-text convo-md"><Markdown text={ask.plan} /></div> };
+  const also = Object.keys(ask?.also ?? {}).length > 0 && <pre>{inputSaid(ask?.also)}</pre>;
+  if (ask?.plan) return { title: fill('request.plan', { harness, project }), body: <><div class="req-plan convo-text convo-md"><Markdown text={ask.plan} /></div>{also}</> };
   if (!ask?.command) return { title: fill('request.use', { harness, tool: ask?.tool ?? '', project }), body: <pre>{inputSaid(ask?.input)}</pre> };
-  const also = Object.keys(ask.also ?? {}).length > 0;
   return {
     title: fill('request.run', { harness, project: ask.folder ?? project }),
-    body: <><pre>{ask.command}</pre>{also && <pre>{inputSaid(ask.also)}</pre>}</>,
+    body: <><pre>{ask.command}</pre>{also}</>,
   };
 }
 

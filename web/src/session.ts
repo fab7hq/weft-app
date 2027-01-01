@@ -22,7 +22,7 @@ export interface Ask {
   command?: string | null;
   /** Where it would run it, when not in the session's folder. */
   folder?: string;
-  /** What else a yes to the command allows. */
+  /** What else a yes to the command or the plan allows. */
   also?: Record<string, unknown>;
   /** The plan it asks a yes to, in Markdown, when it asks that. */
   plan?: string;

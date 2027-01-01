@@ -219,7 +219,8 @@ test('a plan is read as it was written, and approved, or told what to change', a
   await expect.poll(() => verbs(a)).toEqual([{ verb: 'answer', ask: 1, allow: true, for_session: false, picked: [] }]);
   await expect(a.page.locator('.convo-note').filter({ hasText: 'You approved the plan' })).toBeVisible();
 
-  a.machine.told(CLAUDE, { asks: [{ ...plan, id: 2 }] }, needs('has a plan'));
+  a.machine.told(CLAUDE, { asks: [{ ...plan, id: 2, also: { allowedPrompts: [{ tool: 'Bash', prompt: 'run tests' }] } }] }, needs('has a plan'));
+  await expect(request(a).locator('pre')).toContainText('run tests');
   await request(a).getByPlaceholder('Or tell claude what to change').fill('Keep the old timer');
   await request(a).getByRole('button', { name: 'Proceed' }).click();
   await expect.poll(() => verbs(a)).toHaveLength(2);

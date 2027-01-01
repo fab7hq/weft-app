@@ -110,13 +110,15 @@ export function LayoutMenu({ machine, pane }: { machine: string; pane: number })
 /** A pane's tab bar: its tabs, then the layout button. `current`: the pane you are in; `loose`: the agent it shows that has no tab of its own. */
 export function Tabs({ machine, pane, current, controls = true, loose = null }: { machine: string; pane: L.Pane; current: boolean; controls?: boolean; loose?: string | null }) {
   const bar = over.value && 'bar' in over.value && over.value.bar === pane.id;
-  // The tab in front is scrolled into view whenever another comes to the front.
+  // The tab in front is scrolled into view whenever another comes to the front, and whenever its name, and so its width, changes.
   const strip = useRef<HTMLElement>(null);
   const front = loose ?? pane.tabs[pane.shown];
   const own = loose ? [...m.agents.value, ...m.judges.value].find((x) => x.agent === loose) : undefined;
+  const shown = own ?? m.agents.value.find((x) => x.agent === front);
+  const called = shown && paneName(shown);
   useEffect(() => {
     strip.current?.querySelector('[data-shown="true"]')?.closest('.tab')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [front]);
+  }, [front, called]);
   // Where along the bar a held tab would go: before the first tab whose middle is past the pointer.
   const along = (e: DragEvent) => {
     if (!held.value) return;

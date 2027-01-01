@@ -129,6 +129,20 @@ test('a long name is cut in its tab and whole under the pointer; an agent with n
   expect((await field(a).boundingBox())!.height).toBeLessThan(30);
 });
 
+test('a tab in front that gets a longer name stays in view', async ({ begin }) => {
+  const a = await opened(await begin());
+  await a.page.setViewportSize({ width: 1010, height: 700 });
+  const [strip, last] = [tabs(a.page), tabs(a.page).locator('.tab').last()];
+  await tab(a.page, 'docs links').click();
+  const found = a.machine.tree.flatMap((p) => p.agents.rows).find((r) => r.title === 'docs links')!;
+  found.title = 'Bring the readme up to date with every change since May';
+  a.machine.send({ type: 'tree', tree: a.machine.tree });
+  await expect(last).toContainText('Bring the readme');
+  const edge = async (x: Locator) => ((b) => b!.x + b!.width)(await x.boundingBox());
+  await expect.poll(async () => (await edge(last)) - (await edge(strip))).toBeLessThanOrEqual(1);
+  expect(await strip.evaluate((x) => x.scrollWidth > x.clientWidth)).toBe(true);
+});
+
 test('four panes at most; three side by side have no room; a pane of one agent does not split', async ({ begin }) => {
   const extra = 'a1b2c3d4e5f6-1';
   const a = await begin(base((s) => {

@@ -364,6 +364,7 @@ test('a change on its way when another machine is opened is not sent there, and 
   await signIn(context, person('octo', [{ name: 'studio', address: studio.address }, { name: 'lab', address: lab.address }]));
   await page.goto('/');
   await page.getByRole('button', { name: /studio/ }).click();
+  await expect(page.getByRole('treeitem', { name: 'weft', exact: true })).toBeVisible();
   const at = page.getByRole('combobox', { name: 'Machines' });
   const name = page.getByRole('textbox', { name: /^Name/ });
   await settings(page, info, /^General/);

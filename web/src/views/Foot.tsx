@@ -272,10 +272,16 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
     e.preventDefault();
     e.stopPropagation();
   };
+  // Escape takes the step off, and the words stay.
   // Enter sends where a keyboard is attached and adds a line on a touch
   // screen; Shift+Enter adds a line everywhere. Composing, Enter is the input
   // method's.
   const enter = (e: KeyboardEvent) => {
+    if (step && !menu && !e.isComposing && e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      return setDraft(agent, draft, null);
+    }
     if (e.isComposing || own(e) !== 'send' || matchMedia('(pointer: coarse)').matches) return;
     send(e);
   };
@@ -336,13 +342,13 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
   return (
     <div class={wide ? 'message-foot message-foot--wide' : 'message-foot'}>
       <form class={`composer${step ? ` composer--step ${stepClass(step)}` : ''}${spoken ? ' composer--spoken' : ''}`} ref={form} onSubmit={send}>
-        {menu === 'steps' && <Ring picked={step} pick={(to) => setDraft(agent, draft, to)} shut={() => (open.value = null)} />}
+        {menu === 'steps' && <Ring pick={(to) => setDraft(agent, draft, to)} shut={() => (open.value = null)} />}
         {s && menu === 'model' && <ModelPanel agent={agent} s={s} />}
         {unheard.value?.agent === agent && !asks && <NoMic why={unheard.value.no} />}
         {files && !asks && <Files found={files.found} chosen={chosen} pick={choose} />}
         {added.length > 0 && <AddedFiles agent={agent} files={added} />}
         <span class="msg-left">
-          <RingKey picked={step} open={menu === 'steps'} off={asks} press={() => toggle(agent, 'steps')} />
+          <RingKey picked={step} open={menu === 'steps'} off={asks} press={() => toggle(agent, 'steps')} drop={() => setDraft(agent, draft, null)} />
           <Sign icon="add" label={w('composer.add')} class="msg-add" disabled={!connected || asks || !m.takes.value.includes('files')} onMouseDown={(e) => e.preventDefault()} onClick={() => picker.current?.click()} />
           <input ref={picker} type="file" multiple hidden onChange={(e) => (add(agent, [...(e.currentTarget.files ?? [])]), (e.currentTarget.value = ''))} />
         </span>

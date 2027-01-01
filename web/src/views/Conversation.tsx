@@ -403,7 +403,9 @@ export function Conversation({ agent, wide, past, name, child }: { agent: string
   ];
   const drawn = rows(items);
   const of: FileOf = past ? { project: past, session: agent } : { agent };
-  const lastAgent = drawn.filter((r) => r.kind === 'agent').at(-1)?.id;
+  // What the person said since is not answered yet.
+  const spoken = drawn.filter((r) => r.kind === 'agent' || r.kind === 'person').at(-1);
+  const lastAgent = spoken?.kind === 'agent' ? spoken.id : undefined;
   return (
     <div class={wide ? 'convo convo--wide' : 'convo'}>
       <div class="convo-scroll" ref={box} onScroll={scrolled}>

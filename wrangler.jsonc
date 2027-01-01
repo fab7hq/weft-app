@@ -29,5 +29,24 @@
       "database_id": "11b1e16b-dab0-4c58-a3a4-30dca34a7e09",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  // The branch `dev`, tried before it goes to main: a Worker of its own on
+  // workers.dev, with a database, secrets and a GitHub App of its own. Weft Dev
+  // (weft's `bin/reinstall-local --dev`) connects to it, and no other Weft.
+  "env": {
+    "dev": {
+      "workers_dev": true,
+      "routes": [],
+      "triggers": { "crons": [] },
+      "vars": { "GITHUB_CLIENT_ID": "not-made-yet" },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "weft-dev",
+          "database_id": "not-made-yet",
+          "migrations_dir": "migrations"
+        }
+      ]
+    }
+  }
 }

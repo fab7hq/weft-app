@@ -3,7 +3,7 @@ name: ci
 # Checks only. Cloudflare deploys what is pushed to main.
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
 
 permissions:

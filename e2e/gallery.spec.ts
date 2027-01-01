@@ -120,7 +120,7 @@ const SCREENS: Record<string, Screen> = {
   'steps-picked': { run: async (at) => {
     await agent(at);
     await button(at, 'Steps').click();
-    await at.page.getByRole('menuitemradio', { name: 'Plan' }).click();
+    await at.page.getByRole('menuitem', { name: 'Plan' }).click();
     await field(at).fill('Make a plan for the refresh after a wake');
   } },
   'steps-sent': { sample: base((s) => {

@@ -1,8 +1,8 @@
 // The ring over the message field: a part for each of the four steps with its
-// sign, the name of the one picked in its middle, and the button that opens it.
+// sign, and the button that opens it, whose place the step picked takes.
 import { useLayer } from '../layers';
 import { STEPS, type Step, stepClass, stepName } from '../steps';
-import { w } from '../words';
+import { fill, w } from '../words';
 import { Icon } from './Icon';
 
 const SIGNS = [
@@ -29,39 +29,45 @@ function part(i: number): string {
 const signAt = (i: number) => point(C - 9, 59, 90 * i - 90);
 const arc = (i: number) => `M${point(11, 7.6, 90 * i - 122)}A7.6 7.6 0 0 1 ${point(11, 7.6, 90 * i - 58)}`;
 
-/** The ring, small: the step picked is in its colour. Open, it is ✕. */
-export function RingKey({ picked, open, off, press }: { picked: Step | null; open: boolean; off: boolean; press: () => void }) {
+/** Before the words: the ring, small, or the step picked in its place. A press on the step takes it off. Open, the ring is ✕. */
+export function RingKey({ picked, open, off, press, drop }: { picked: Step | null; open: boolean; off: boolean; press: () => void; drop: () => void }) {
+  const keep = (e: Event) => e.preventDefault();
+  if (picked) {
+    const label = fill('steps.off', { step: stepName(picked) });
+    return (
+      <button class={`step-on ${stepClass(picked)}`} type="button" aria-label={label} title={label} disabled={off} onMouseDown={keep} onClick={drop}>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">{SIGNS[STEPS.indexOf(picked)]}</svg>
+        <Icon name="close" />
+        {stepName(picked)}
+      </button>
+    );
+  }
   const label = w(open ? 'steps.close' : 'steps.title');
   return (
-    <>
-      <button class={picked && !open ? 'msg-add ring-key ring-key--on' : 'msg-add ring-key'} type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} disabled={off}
-        onMouseDown={(e) => e.preventDefault()} onClick={press}>
-        {open ? <Icon name="close" /> : (
-          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true">
-            {STEPS.map((s, i) => <path key={s} class={s === picked ? `on ${stepClass(s)}` : undefined} d={arc(i)} />)}
-          </svg>
-        )}
-      </button>
-      {picked && <span class="ring-said">{stepName(picked)}</span>}
-    </>
+    <button class="msg-add ring-key" type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} disabled={off} onMouseDown={keep} onClick={press}>
+      {open ? <Icon name="close" /> : (
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true">
+          {STEPS.map((s, i) => <path key={s} d={arc(i)} />)}
+        </svg>
+      )}
+    </button>
   );
 }
 
-/** A press picks a step, or takes it off again; the ring stays. Escape leaves with none. */
-export function Ring({ picked, pick, shut }: { picked: Step | null; pick: (to: Step | null) => void; shut: () => void }) {
-  useLayer(true, 'menu', (by) => (by === 'escape' && pick(null), shut()), '.ring, .ring-key');
-  const press = (s: Step) => pick(s === picked ? null : s);
+/** A press picks a step and closes the ring. */
+export function Ring({ pick, shut }: { pick: (to: Step) => void; shut: () => void }) {
+  useLayer(true, 'menu', shut, '.ring, .ring-key');
   return (
     <div class="ring" role="menu" aria-label={w('steps.title')} onMouseDown={(e) => e.preventDefault()}>
       <svg viewBox="0 0 164 164">
         <circle class="ring-disc" cx={C} cy={C} r="81" />
         {STEPS.map((s, i) => (
-          <g key={s} class={`ring-step ${stepClass(s)}`} role="menuitemradio" tabIndex={0} aria-label={stepName(s)} aria-checked={s === picked} onClick={() => press(s)}>
+          <g key={s} class={`ring-step ${stepClass(s)}`} role="menuitem" tabindex={0} aria-label={stepName(s)} onClick={() => (pick(s), shut())}>
+            <title>{stepName(s)}</title>
             <path class="ring-part" d={part(i)} />
             <g class="ring-sign" transform={`translate(${signAt(i)}) scale(1.125)`}>{SIGNS[i]}</g>
           </g>
         ))}
-        {picked && <text class="ring-name" x={C} y="86.5" text-anchor="middle">{stepName(picked)}</text>}
       </svg>
     </div>
   );

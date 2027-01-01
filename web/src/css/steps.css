@@ -7,9 +7,17 @@
 .msg-left { display: inline-flex; align-items: center; flex: none; }
 .composer.composer--step, .composer.composer--step:focus-within { border-color: var(--step); }
 .ring-key { color: var(--fab7-muted); }
-.ring-key--on path { opacity: .4; }
-.ring-key--on path.on { stroke: var(--step); opacity: 1; }
-.ring-said { padding: 0 6px 0 2px; font: 500 13px/18px var(--font-sans); color: var(--step); white-space: nowrap; }
+.step-on { display: inline-flex; align-items: center; gap: 7px; height: 36px; margin: 0 2px; padding: 0 13px 0 10px; border: 0; border-radius: var(--weft-radius-control); background: color-mix(in srgb, var(--step) 18%, var(--fab7-surface)); color: var(--step); font: 500 13px var(--font-sans); white-space: nowrap; cursor: pointer; }
+.step-on > svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.step-on > svg:first-child { display: none; }
+.step-on:disabled { opacity: .45; cursor: default; }
+/* A pointer shows the step's sign, and what a press does once it is there. */
+@media (hover: hover) {
+  .step-on { height: 30px; padding: 0 12px 0 9px; }
+  .step-on:not(:hover, :focus-visible) > svg:first-child { display: block; }
+  .step-on:not(:hover, :focus-visible) > svg:nth-child(2) { display: none; }
+  .step-on:hover { background: color-mix(in srgb, var(--step) 34%, var(--fab7-surface)); }
+}
 .ring { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 20; width: 164px; height: 164px; }
 .ring > svg { display: block; width: 100%; height: 100%; }
 .ring-disc { fill: var(--fab7-surface); stroke: var(--fab7-line-hover); }
@@ -18,9 +26,6 @@
 .ring-step:hover .ring-part { fill: color-mix(in srgb, var(--step) 34%, var(--fab7-surface)); }
 .ring-step:focus-visible .ring-part { stroke: var(--fab7-accent); stroke-width: 2; }
 .ring-sign { fill: none; stroke: var(--step); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-.ring-step[aria-checked="true"] .ring-part { fill: var(--step); }
-.ring-step[aria-checked="true"] .ring-sign { stroke: var(--fab7-void); }
-.ring-name { font: 500 12.5px var(--font-sans); fill: var(--fab7-text); }
 
 .convo-you.convo-you--step { box-shadow: inset 3px 0 0 var(--step); }
 .convo-you--step .convo-who { justify-content: flex-start; }

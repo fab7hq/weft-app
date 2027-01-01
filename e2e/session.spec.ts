@@ -412,6 +412,17 @@ test('its conversation follows what its app adds, while the agent’s own steps 
   await expect(a.page.locator('.convo-step')).toHaveAttribute('data-state', 'failed');
 });
 
+test('only what an agent at work said since it was asked is marked as being said', async ({ begin }) => {
+  const a = await begin(claudeIs(works, { stands: { mark: 'works', said: 'works' } }));
+  await agent(a);
+  const marked = a.page.locator('.convo-name', { hasText: '●' });
+  a.machine.grow(CLAUDE, [{ id: '90.0', kind: 'agent', at: at(11, 30), text: 'Done.' }]);
+  await expect(marked).toHaveCount(1);
+  a.machine.grow(CLAUDE, [{ id: '91.0', kind: 'person', at: at(11, 31), text: 'Now the docs' }]);
+  await expect(a.page.getByText('Now the docs')).toBeVisible();
+  await expect(marked).toHaveCount(0);
+});
+
 test('one line under its messages says what its turn does, and a request names what it would run', async ({ begin }) => {
   const a = await begin(claudeIs({ ...works, doing: { kind: 'tool', tool: 'Bash', arg: 'cargo test -p login', since: at(11, 24) } }, { stands: { mark: 'works', said: 'running Bash' } }));
   await agent(a);

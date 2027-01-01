@@ -4,22 +4,20 @@ import { agent, base, button, expect, field, inbox, claudeIs, open, row, test, t
 import { CLAUDE, at } from './sample';
 
 const key = (a: At) => a.page.locator('.ring-key');
-const part = (a: At, name: string) => a.page.getByRole('menuitemradio', { name });
-const said = (a: At) => a.page.locator('.ring-said');
+const part = (a: At, name: string) => a.page.getByRole('menuitem', { name });
+const said = (a: At) => a.page.locator('.step-on');
 const ring = (a: At) => a.page.locator('.ring');
 
 test('a step goes with one message, and the field is as it was', async ({ begin }) => {
   const a = await begin();
   await agent(a);
   await key(a).click();
-  await part(a, 'Review').click();
   await part(a, 'Plan').click();
-  // The ring stays for another look, with the name of the one picked in it.
-  await expect(ring(a).locator('text')).toHaveText('Plan');
-  await expect(part(a, 'Plan')).toHaveAttribute('aria-checked', 'true');
-  await field(a).fill('Move the parser');
+  // One press picks: the step has the ring's place.
   await expect(ring(a)).toHaveCount(0);
+  await expect(key(a)).toHaveCount(0);
   await expect(said(a)).toHaveText('Plan');
+  await field(a).fill('Move the parser');
   await button(a, 'Send').click();
   await expect.poll(() => a.machine.of('text').at(-1)).toMatchObject({ agent: CLAUDE, text: 'Move the parser', step: 'plan' });
   await expect(said(a)).toHaveCount(0);
@@ -29,21 +27,53 @@ test('a step goes with one message, and the field is as it was', async ({ begin 
   expect(a.machine.of('text').at(-1)).not.toHaveProperty('step');
 });
 
-test('a second press takes the step off, a press elsewhere keeps it, and Escape leaves with none', async ({ begin }) => {
+test('the keyboard picks a step: into the ring, along it, and Enter', async ({ begin, isMobile }) => {
+  test.skip(isMobile, 'a phone has no such keys');
   const a = await begin();
   await agent(a);
-  await key(a).click();
-  await part(a, 'Plan').click();
-  await part(a, 'Plan').click();
-  await expect(said(a)).toHaveCount(0);
-  await part(a, 'Implement').click();
-  await a.page.locator('.convo').click({ position: { x: 300, y: 5 } });
-  await expect(ring(a)).toHaveCount(0);
-  await expect(said(a)).toHaveText('Implement');
-  await key(a).click();
-  await a.page.keyboard.press('Escape');
-  await expect(ring(a)).toHaveCount(0);
-  await expect(said(a)).toHaveCount(0);
+  await key(a).focus();
+  await a.page.keyboard.press('Enter');
+  await a.page.keyboard.press('ArrowDown');
+  await a.page.keyboard.press('ArrowDown');
+  await expect(part(a, 'Plan')).toBeFocused();
+  await a.page.keyboard.press('Enter');
+  await expect(said(a)).toHaveText('Plan');
+});
+
+test('a press on the step, or Escape in the field, takes it off and keeps the words', async ({ begin }) => {
+  const a = await begin();
+  await agent(a);
+  await field(a).fill('Move the parser');
+  const off = [() => button(a, 'Plan: take it off').click(), () => field(a).press('Escape')];
+  for (const leave of off) {
+    await key(a).click();
+    await part(a, 'Plan').click();
+    await expect(said(a)).toHaveText('Plan');
+    await leave();
+    await expect(said(a)).toHaveCount(0);
+    await expect(key(a)).toBeVisible();
+    await expect(field(a)).toHaveValue('Move the parser');
+  }
+  await button(a, 'Send').click();
+  await expect.poll(() => a.machine.of('text').at(-1)?.text).toBe('Move the parser');
+  expect(a.machine.of('text').at(-1)).not.toHaveProperty('step');
+});
+
+test('the ring closes with none by a press elsewhere, by Escape and by typing', async ({ begin }) => {
+  const a = await begin();
+  await agent(a);
+  const away = [
+    () => a.page.locator('.convo').click({ position: { x: 300, y: 5 } }),
+    () => a.page.keyboard.press('Escape'),
+    () => field(a).fill('Move'),
+  ];
+  for (const leave of away) {
+    await key(a).click();
+    await expect(ring(a)).toBeVisible();
+    await leave();
+    await expect(ring(a)).toHaveCount(0);
+    await expect(said(a)).toHaveCount(0);
+  }
 });
 
 test('a message that did not go comes back with its step, and the step stays when the page is opened again', async ({ begin }) => {

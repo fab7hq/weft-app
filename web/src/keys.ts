@@ -1,6 +1,6 @@
 // The keyboard does what a pointer does: Enter and Space press a row, the
 // arrows go through a list, and Tab stays in a dialog that covers the page.
-const PRESSED = '[role="treeitem"], [role="option"], [role="button"], [role="menuitemradio"]';
+const PRESSED = '[role="treeitem"], [role="option"], [role="button"], [role="menuitem"]';
 const LIST = '[role="tree"], [role="menu"], [role="listbox"]';
 const ITEM = '[role="treeitem"], [role="option"], [role^="menuitem"]';
 const STOP = 'button, a[href], input, select, textarea, [tabindex="0"]';
@@ -33,7 +33,7 @@ function pressed(e: KeyboardEvent): void {
   if (on.matches('input, textarea, select')) return;
   // From the button that opened a menu, down goes into it.
   const opened = e.key === 'ArrowDown' && on.matches('[aria-expanded="true"]:not([role="treeitem"])');
-  const list = opened ? on.parentElement?.querySelector(LIST) : on.closest(LIST);
+  const list = opened ? (on.parentElement?.querySelector(LIST) ?? on.closest('form')?.querySelector(LIST)) : on.closest(LIST);
   if (!list) return;
   const items = all(list, ITEM);
   const to = goes(e.key, items.indexOf(on.closest<HTMLElement>(ITEM)!), items.length);

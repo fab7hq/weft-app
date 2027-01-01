@@ -7,6 +7,7 @@
 .tab { flex: none; display: flex; border-right: 1px solid var(--fab7-line); color: var(--fab7-muted); font: 400 13px var(--font-sans); white-space: nowrap; }
 .tab button { margin: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .tab-name { display: flex; align-items: center; gap: 6px; padding: 0 0 0 16px; }
+.tab-said { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .tab:has(> [data-shown="true"]) { color: var(--fab7-text); background: var(--fab7-surface); }
 .tab:has(> [aria-current="page"]) { color: var(--fab7-accent); font-weight: 500; background: var(--fab7-selected); box-shadow: inset 0 2px 0 var(--fab7-accent); }
 .tab[data-held="true"] { opacity: 0.4; }
@@ -102,6 +103,7 @@
 /* A desktop has no home bar to leave room for. */
 .message-foot.message-foot--wide { padding: 8px 12px; }
 .message-input { flex: 1; min-width: 0; box-sizing: border-box; margin: 0; padding: 10px 14px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-text); font: 400 13px/18px var(--font-sans); outline: none; resize: none; overflow-y: auto; max-height: calc(5lh + 22px); border-radius: var(--weft-radius-control); }
+.message-input:placeholder-shown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .message-input::placeholder { color: var(--fab7-faint); opacity: 1; }
 .message-input:focus { border-color: var(--fab7-accent); }
 /* A phone zooms into a box under 16 px when it takes the focus. */

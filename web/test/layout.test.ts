@@ -89,6 +89,15 @@ describe('panes', () => {
     expect(L.order(L.sync(later, ['a'], ['a']))).toEqual(['a']);
   });
 
+  it('one found ended gets a tab once it is picked, keeps it, and splits as any other', () => {
+    const l = L.show(L.sync(L.fresh(), ['a'], ['a', 'c']), 'c', true);
+    expect(tabs(l)).toEqual([['a', 'c']]);
+    expect(tabs(right(l))).toEqual([['a'], ['c']]);
+    expect(L.order(L.sync(L.show(l, 'a'), ['a'], ['a', 'c']))).toEqual(['a', 'c']);
+    // One the machine does not have gets none.
+    expect(L.show(l, 'x')).toBe(l);
+  });
+
   it('a dragged tab reorders, moves, splits or joins; a lone tab onto its own edge is refused', () => {
     let l = five();
     const first = L.active(l).id;

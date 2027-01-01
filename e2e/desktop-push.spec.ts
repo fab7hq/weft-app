@@ -67,6 +67,6 @@ test('notifications on: the subscription goes to the machine; its push shows and
     self.dispatchEvent(new NotificationEvent('notificationclick', { notification: n }));
   });
   await expect.poll(() => machine.of('follow').at(-1)?.agent).toBe(CODEX);
-  await expect(page.locator('.tab-name').filter({ hasText: 'weft · codex' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.tab-name').filter({ hasText: 'health endpoint' })).toHaveAttribute('aria-current', 'page');
   await machine.close();
 });

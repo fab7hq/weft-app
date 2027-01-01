@@ -1,5 +1,5 @@
 // A pane's tabs: its agents, in the person's order, each led by how it
-// stands and named `project · harness`, a team's agent `team · agent`. A
+// stands and named as the list names it, a team's agent `team · agent`. A
 // click shows it; a drag moves it; its ✕ hides it, the agent running on. The
 // tabs scroll sideways, and the bar ends in the layout button. The tab in
 // front is always the agent the pane shows: one opened that has no tab of its
@@ -12,24 +12,19 @@ import { useLayer } from '../layers';
 import * as m from '../said';
 import { dropTab, held, hideTab, hideTabs, joinAll, most, nextPane, over, show, splitPane } from '../panes';
 import { SHAPE, TONE, standsOf } from '../stands';
-import { teamOfAgent, teamPaneName } from '../teampanes';
-import { calledOf, w } from '../words';
+import { w } from '../words';
 import { AgentItems, Item, keepFocus } from './AgentMenu';
+import { paneName } from './Agents';
 import { SideKey } from './Side';
 
-/** A pane's title: a team agent's is `<team> · <agent>`, any other's `<project> · <harness>`. */
-export function tabTitle(a: m.Agent): string {
-  const t = teamOfAgent(m.weaves.value, a.project, a.agent);
-  return t ? teamPaneName(t) : `${a.project} · ${calledOf(a)}`;
-}
-
-/** A tab's shape and name. */
+/** A tab's shape and name: a long one is cut, and whole under the pointer. */
 export function TabName({ a }: { a: m.Agent }) {
   const { mark, said } = standsOf(a.agent);
+  const name = paneName(a);
   return (
     <>
       <span class={`tab-shape${TONE[mark]}`} role="img" aria-label={said}>{SHAPE[mark]}</span>
-      {tabTitle(a)}
+      <span class="tab-said" title={name}>{name}</span>
       {m.tree.value.some((p) => p.project === a.project && p.turbo) && <span class="tab-turbo"> ⚡</span>}
     </>
   );

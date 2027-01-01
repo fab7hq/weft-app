@@ -205,7 +205,7 @@ const called = (all: Named[], id: string) => all.find((x) => x.id === id)?.name 
  * The message field: the words, the model with its effort, and one button:
  * Send, or the running sign while a turn runs and nothing is written. An
  * agent with no session of its own has the words and Send. `to` names who it
- * goes to when that is not its project and its app.
+ * goes to when that is not its own name.
  */
 export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to?: string }) {
   const a = m.agents.value.find((x) => x.agent === agent);
@@ -325,7 +325,7 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
     names.shut();
     speak(agent, el.selectionStart, el.selectionEnd);
   };
-  const name = to ?? (wide ? `${a?.project.split('/').pop() ?? ''} · ${app}` : app);
+  const name = to ?? (wide && a ? paneName(a) : app);
   const placeholder = fill('composer.placeholder', { to: name });
   const first = fill('composer.answer_first', { harness });
   const full = s && filled(s);

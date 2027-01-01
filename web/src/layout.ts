@@ -111,10 +111,10 @@ export function sync(layout: Layout, running: string[], held: string[] = running
   return l;
 }
 
-/** Show an agent in the pane that holds it, and give that pane the keys; a hidden one comes back as the last tab of the pane with the keys. */
-export function show(layout: Layout, agent: string): Layout {
+/** Show an agent in the pane that holds it, and give that pane the keys; a hidden one, or one the machine has (`held`) that is in no pane, such as one that ended before, gets the last tab of the pane with the keys. */
+export function show(layout: Layout, agent: string, held = false): Layout {
   const l = copy(layout);
-  if (l.hidden.includes(agent)) {
+  if (l.hidden.includes(agent) || (held && paneOf(l, agent) === undefined)) {
     l.hidden = l.hidden.filter((a) => a !== agent);
     active(l).tabs.push(agent);
   }

@@ -11,13 +11,14 @@ import * as L from '../layout';
 import { focusPane, held, keptBefore, layout, most, over, room, show } from '../panes';
 import { fill, w } from '../words';
 import { AgentPane } from './Agent';
+import { paneName } from './Agents';
 import { Foot } from './Foot';
 import { HistoryList } from './History';
 import { MenuButton } from './Settings';
 import { pageOf } from './pages';
 import { SideKey, reading } from './Side';
 import { HeaderPills, Strips } from './Status';
-import { LayoutMenu, TabName, Tabs, dropped, tabTitle } from './Tabs';
+import { LayoutMenu, TabName, Tabs, dropped } from './Tabs';
 import { Mark, TreeList, Woven } from './Tree';
 import { NotKnown } from './Note';
 
@@ -56,7 +57,7 @@ function ListToggle() {
 /** One pane: its tab bar, its agent, and where a held tab would land in it. */
 function PaneBox({ machine, pane, many, open }: { machine: Machine; pane: L.Pane; many: boolean; open: string }) {
   const current = pane.id === L.active(layout.value).id;
-  // The open agent in no pane (an Eval's reader, or one found ended) shows in
+  // The open agent in no pane (an Eval's reader) shows in
   // the pane you are in, which gives it the tab in front.
   const loose = current && L.paneOf(layout.value, open) === undefined ? open : null;
   const agent = loose ?? L.showing(pane);
@@ -75,7 +76,7 @@ function PaneBox({ machine, pane, many, open }: { machine: Machine; pane: L.Pane
   return (
     <section
       class={current && many ? 'pane-box pane-box--current' : 'pane-box'}
-      aria-label={a ? tabTitle(a) : undefined}
+      aria-label={a ? paneName(a) : undefined}
       onDragOver={onDragOver}
       onDrop={(e) => dropped(machine.id, e)}
     >
@@ -127,7 +128,7 @@ function Agents({ machine, open }: { machine: Machine; open: string }) {
         <div class="split-bar">
           <span class="split-said">
             {fill('panes.n', { n: String(L.count(l)) })}
-            {focused && <> {w('panes.active')} <span class="split-focused">{`${tabTitle(focused)}${turbo ? ' ⚡' : ''}`}</span></>}
+            {focused && <> {w('panes.active')} <span class="split-focused">{`${paneName(focused)}${turbo ? ' ⚡' : ''}`}</span></>}
           </span>
           <LayoutMenu machine={machine.id} pane={active.id} />
           <SideKey agent={front(open)} pane={active.id} />

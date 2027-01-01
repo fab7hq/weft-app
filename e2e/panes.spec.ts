@@ -12,7 +12,7 @@ const pane = (a: At, name: string) => a.page.getByRole('region', { name, exact: 
 const tabs = (where: Page | Locator) => where.getByRole('navigation', { name: 'Tabs' });
 const names = (where: Page | Locator) => tabs(where).locator('.tab-name');
 const tab = (where: Page | Locator, name: string) => names(where).filter({ hasText: name });
-const ALL = ['○weft · claude', '●weft · codex', '○weft · antigravity', '○docs · claude'];
+const ALL = ['○fix login', '●health endpoint', '○readme fix', '○docs links'];
 
 async function opened(a: At): Promise<At> {
   await open(a);
@@ -33,8 +33,8 @@ const followed = (a: At) => {
 
 test('every open project’s agents are tabs; ✕ hides one and leaves its agent running', async ({ begin }) => {
   const a = await opened(await begin());
-  await expect(tab(a.page, 'weft · codex')).toHaveAttribute('aria-current', 'page');
-  await tabs(a.page).locator('.tab', { hasText: 'docs · claude' }).getByRole('button', { name: 'Close' }).click();
+  await expect(tab(a.page, 'health endpoint')).toHaveAttribute('aria-current', 'page');
+  await tabs(a.page).locator('.tab', { hasText: 'docs links' }).getByRole('button', { name: 'Close' }).click();
   await expect(names(a.page)).toHaveText(ALL.slice(0, 3));
   expect(a.machine.of('session')).toHaveLength(0);
 });
@@ -55,9 +55,9 @@ test('a tab’s right click closes it, the others, or those to its right', async
 
 test('Split right moves the tab shown to a new pane; one message field, for the agent in front', async ({ begin }) => {
   const a = await opened(await begin());
-  await tab(a.page, 'docs · claude').click();
+  await tab(a.page, 'docs links').click();
   await layout(a, 'Split right');
-  const [left, right] = [boxes(a).first(), pane(a, 'docs · claude')];
+  const [left, right] = [boxes(a).first(), pane(a, 'docs links')];
   await expect(boxes(a)).toHaveCount(2);
   await expect(right).toHaveClass(/pane-box--current/);
   await expect(names(left)).toHaveText(ALL.slice(0, 3));
@@ -67,7 +67,7 @@ test('Split right moves the tab shown to a new pane; one message field, for the 
   await a.page.getByRole('button', { name: 'Send' }).click();
   await expect.poll(() => a.machine.of('text').at(-1)).toMatchObject({ agent: DOCS, text: 'to docs' });
   // Both are followed, and each shows its own.
-  const other = (await left.locator('.tab-name[data-shown="true"]').textContent())!.includes('antigravity') ? AGY : CODEX;
+  const other = (await left.locator('.tab-name[data-shown="true"]').textContent())!.includes('readme fix') ? AGY : CODEX;
   await expect.poll(() => followed(a)).toEqual([DOCS, other].sort());
   a.machine.grow(DOCS, [{ id: '9.0', kind: 'agent', at: 0, text: 'right grew' }]);
   a.machine.grow(other, [{ id: '9.0', kind: 'agent', at: 0, text: 'left grew' }]);
@@ -77,11 +77,56 @@ test('Split right moves the tab shown to a new pane; one message field, for the 
   // A row shows its agent in the pane that holds it.
   await row(a, 'fix login · claude').click();
   await expect(left).toHaveClass(/pane-box--current/);
-  await expect(field(a)).toHaveAttribute('placeholder', 'Message weft · claude…');
+  await expect(field(a)).toHaveAttribute('placeholder', 'Message fix login…');
   await expect(row(a, 'fix login · claude')).toHaveAttribute('aria-selected', 'true');
   await layout(a, 'Join all panes');
   await expect(boxes(a)).toHaveCount(1);
   await expect(names(a.page)).toHaveText(ALL);
+});
+
+test('an ended agent splits as any other; what sits at the bottom follows the pane in front', async ({ begin }) => {
+  const a = await begin(base((s) => {
+    Object.assign(s.agents.find((x) => x.agent === AGY)!, { running: false });
+    s.sessions[AGY] = told(AGY, 'antigravity', { runs: 'ended', eval: null }, { stands: { mark: 'ended', said: 'ended' } });
+  }));
+  await open(a);
+  await row(a, 'health endpoint · codex').click();
+  // Found ended, it has a tab once it is picked, and keeps it.
+  await expect(names(a.page)).toHaveText([ALL[0], ALL[1], ALL[3]]);
+  await row(a, 'readme fix · antigravity').click();
+  await expect(names(a.page)).toHaveText([ALL[0], ALL[1], ALL[3], '□readme fix']);
+  await layout(a, 'Split right');
+  const [left, right] = [boxes(a).first(), pane(a, 'readme fix')];
+  await expect(boxes(a)).toHaveCount(2);
+  const resume = a.page.getByRole('button', { name: 'Resume', exact: true });
+  await expect(resume).toBeVisible();
+  await expect(a.page.locator('.message-input')).toHaveCount(0);
+  await left.locator('.convo-scroll').click({ position: { x: 5, y: 5 } });
+  await expect(left).toHaveClass(/pane-box--current/);
+  await expect(boxes(a)).toHaveCount(2);
+  await expect(field(a)).toBeVisible();
+  await expect(resume).toHaveCount(0);
+  await right.locator('.convo-scroll').click({ position: { x: 5, y: 5 } });
+  await resume.click();
+  await expect.poll(() => a.machine.of('session').at(-1)).toMatchObject({ agent: AGY });
+});
+
+test('a long name is cut in its tab and whole under the pointer; an agent with none has its app’s', async ({ begin }) => {
+  const long = 'Bring the readme up to date with every change since May';
+  const a = await begin(base((s) => {
+    const rows = s.tree[0].agents.rows;
+    rows.find((r) => r.agent === AGY)!.title = long;
+    rows.find((r) => r.agent === CODEX)!.title = null;
+  }));
+  await open(a);
+  await row(a, `${long} · antigravity`).click();
+  await expect(names(a.page)).toHaveText(['○fix login', '●codex', `○${long}`, '○docs links']);
+  const said = a.page.locator('.tab-said').nth(2);
+  await expect(said).toHaveAttribute('title', long);
+  expect((await said.boundingBox())!.width).toBeLessThanOrEqual(180);
+  await expect(field(a)).toHaveAttribute('placeholder', `Message ${long}…`);
+  // The field stays one line tall.
+  expect((await field(a).boundingBox())!.height).toBeLessThan(30);
 });
 
 test('four panes at most; three side by side have no room; a pane of one agent does not split', async ({ begin }) => {
@@ -116,32 +161,32 @@ test('four panes at most; three side by side have no room; a pane of one agent d
 
 test('a window too small shows the pane the person is in, alone; the layout comes back, and after a reload too', async ({ begin }) => {
   const a = await opened(await begin());
-  await tab(a.page, 'docs · claude').click();
+  await tab(a.page, 'docs links').click();
   await layout(a, 'Split right');
   await expect(boxes(a)).toHaveCount(2);
   await a.page.setViewportSize({ width: 900, height: 720 });
   await expect(boxes(a)).toHaveCount(1);
-  await expect(pane(a, 'docs · claude')).toBeVisible();
+  await expect(pane(a, 'docs links')).toBeVisible();
   await a.page.setViewportSize({ width: 1280, height: 720 });
   await expect(boxes(a)).toHaveCount(2);
   await a.page.reload();
   await expect(boxes(a)).toHaveCount(2);
-  await expect(pane(a, 'docs · claude')).toBeVisible();
+  await expect(pane(a, 'docs links')).toBeVisible();
 });
 
 test('a tab dragged: along its bar, onto a pane’s edge, into its middle; the last out of a pane closes it', async ({ begin }) => {
   const a = await opened(await begin());
-  await tab(a.page, 'docs · claude').dragTo(tab(a.page, 'weft · claude'), { targetPosition: { x: 4, y: 10 } });
+  await tab(a.page, 'docs links').dragTo(tab(a.page, 'fix login'), { targetPosition: { x: 4, y: 10 } });
   await expect(names(a.page)).toHaveText([ALL[3], ...ALL.slice(0, 3)]);
   const box = (await boxes(a).first().boundingBox())!;
-  await tab(a.page, 'docs · claude').dragTo(boxes(a).first(), { targetPosition: { x: box.width - 20, y: box.height / 2 } });
+  await tab(a.page, 'docs links').dragTo(boxes(a).first(), { targetPosition: { x: box.width - 20, y: box.height / 2 } });
   await expect(boxes(a)).toHaveCount(2);
-  const right = pane(a, 'docs · claude');
+  const right = pane(a, 'docs links');
   await expect(right).toHaveClass(/pane-box--current/);
   const r = (await right.boundingBox())!;
-  await tab(a.page, 'weft · claude').dragTo(right, { targetPosition: { x: r.width / 2, y: r.height / 2 } });
+  await tab(a.page, 'fix login').dragTo(right, { targetPosition: { x: r.width / 2, y: r.height / 2 } });
   await expect(names(boxes(a).nth(1))).toHaveText([ALL[3], ALL[0]]);
-  for (const name of ['docs · claude', 'weft · claude']) {
+  for (const name of ['docs links', 'fix login']) {
     const l = (await boxes(a).first().boundingBox())!;
     await tab(a.page, name).dragTo(boxes(a).first(), { targetPosition: { x: l.width / 2, y: l.height / 2 } });
   }

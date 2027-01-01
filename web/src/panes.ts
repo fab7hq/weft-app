@@ -78,12 +78,12 @@ effect(() => {
 });
 
 // The open agent, shown in the pane that holds it, which gets the keys; one
-// whose tab was hidden, picked in the tree, shows again.
+// whose tab was hidden, or that ended before, gets a tab as it is picked.
 effect(() => {
   const v = here();
   const l = layout.value;
   if (v?.name !== 'agent' || L.showing(L.active(l)) === v.agent) return;
-  const next = L.show(l, v.agent);
+  const next = L.show(l, v.agent, inTree.value.some((a) => a.agent === v.agent));
   if (next !== l) layout.value = next;
 });
 

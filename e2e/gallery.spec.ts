@@ -163,11 +163,6 @@ const SCREENS: Record<string, Screen> = {
     await button(at, '+ Add').click();
     await at.page.getByRole('textbox', { name: 'Find a language' }).fill('vi');
   } },
-  'settings-voice-service': { run: async (at) => {
-    at.machine.voice = voice();
-    at.machine.speaks({ by: 'service', service: { ...at.machine.voice.service, key: true, test: 'works' } });
-    await settings(at, /^Voice/);
-  } },
   working: { sample: claudeIs(works, {}, (s) => {
     s.conversations[CLAUDE] = [ASK, FIRST, MORE, { id: '3.0', kind: 'agent', at: at(11, 22), text: 'Adding the second try now.' }, ...step('4.0', 'Read', 'src/login.rs', at(11, 22), false), ...step('5.0', 'Update', 'src/login.rs', at(11, 22), null)];
   }), run: agent },

@@ -420,7 +420,7 @@ function Shown({ section, login, machine }: { section: Section; login: string; m
       {section === 'general' && <AppearanceRow />}
       {off && <p class="set-save set-save--no set-offline" role="alert"><span aria-hidden="true">■</span><span>{fill('settings.offline', { machine: machineName(s, machine.name) })}</span></p>}
       <fieldset class="set-fields" disabled={off}>
-        {section === 'apps' ? <AppsSection /> : !s ? !off && <Coming /> : section === 'general' ? <General machine={machine} /> : section === 'steps' ? <StepsSection /> : section === 'voice' ? <VoiceSection machine={machineName(s, machine.name)} /> : <EvalSection />}
+        {section === 'apps' ? <AppsSection /> : !s ? !off && <Coming /> : section === 'general' ? <General machine={machine} /> : section === 'steps' ? <StepsSection /> : section === 'voice' ? <VoiceSection /> : <EvalSection />}
       </fieldset>
     </>
   );

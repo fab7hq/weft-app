@@ -197,16 +197,15 @@ export function steps(): StepSet[] {
   return all;
 }
 
-/** Voice as it is before anything is set up, with some of its languages. */
+/** Voice with these languages here, among some of them. */
 export function voice(...here: string[]): Voice {
   const pack = (id: string, name: string, size: number): Pack => ({ id, name, size, state: here.includes(id) ? 'here' : 'none', got: 0 });
   return {
-    by: 'computer', ready: here.length > 0,
+    ready: here.length > 0,
     packs: [
       pack('en-ru-uk', 'English, Russian, Ukrainian', 33_400_935), pack('fr-de', 'French, German', 32_274_593), pack('ja', 'Japanese', 38_764_152),
       pack('lt-lv', 'Lithuanian, Latvian', 36_807_639), pack('vi', 'Vietnamese', 36_794_068),
     ],
-    service: { address: 'https://api.openai.com/v1', host: 'api.openai.com', model: 'gpt-transcribe', key: false, test: null },
   };
 }
 
@@ -429,13 +428,6 @@ export class FakeMachine {
     if (m.what === 'harnesses') {
       return ok(this.apps);
     }
-    if (m.type === 'set' && (m.key as string[])[0] === 'voice') {
-      const [, of] = m.key as string[];
-      const value = m.value as string | null;
-      if (of === 'address' && value && !value.startsWith('https://')) return { type: 'error', req: m.req, code: 'config', message: 'voice.address' };
-      if (of === 'by') this.speaks({ by: value as Voice['by'] });
-      else this.speaks({ service: { ...this.voice.service, [of]: value ?? voice().service[of as 'model'], ...(of === 'address' && { host: new URL(value ?? voice().service.address).host, key: false }), test: null } });
-    }
     if (m.type === 'set') this.setStep(m.key as string[], m.value);
     if (m.type === 'retire') this.settings = { ...this.settings, retired: [], what_stops: [] };
     return ok(this.settings);
@@ -444,7 +436,7 @@ export class FakeMachine {
   /** Voice as it now is, told to every device. */
   speaks(to: Partial<Voice>): void {
     const v = { ...this.voice, ...to };
-    v.ready = v.by === 'computer' ? v.packs.some((p) => p.state === 'here') : v.service.key || v.service.address !== voice().service.address;
+    v.ready = v.packs.some((p) => p.state === 'here');
     this.voice = v;
     this.send({ type: 'voice', voice: v });
   }
@@ -457,8 +449,6 @@ export class FakeMachine {
     if (m.act === 'listen') return this.voice.ready ? { type: 'ok', answer: { listening: ++this.recordings } } : { type: 'error', code: 'not_ready', message: 'nothing is set up' };
     if (m.act === 'add') this.pack(String(m.pack), { state: 'here' });
     if (m.act === 'remove') this.pack(String(m.pack), { state: 'none', got: 0 });
-    if (m.act === 'key') this.speaks({ service: { ...this.voice.service, key: m.key !== null, test: null } });
-    if (m.act === 'test') this.speaks({ service: { ...this.voice.service, test: 'testing' } });
     return { type: 'ok', answer: this.voice };
   }
 

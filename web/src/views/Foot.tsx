@@ -19,6 +19,7 @@ import { setDraft, talkOf } from '../talks';
 import { own } from '../textkeys';
 import { filled, usesOf } from '../uses';
 import { caret, speak, speaking, stop, unheard } from '../speech';
+import { hasMic, waits } from '../voice';
 import { titleOf } from '../teamread';
 import { paneName } from './Agents';
 import { calledOf, fill, w } from '../words';
@@ -330,7 +331,8 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
       {full !== null && <i>{fill('uses.percent', { n: String(full) })}</i>}
     </button>
   );
-  const mic = (spoken || (connected && m.voice.value?.ready)) && <Microphone spoken={spoken} off={spoken ? spoken.ending : asks || speaking.value !== null} press={press} />;
+  const v = m.voice.value;
+  const mic = (spoken || (connected && v && hasMic(v))) && <Microphone spoken={spoken} off={spoken ? spoken.ending : asks || speaking.value !== null || waits(v!)} press={press} />;
   return (
     <div class={wide ? 'message-foot message-foot--wide' : 'message-foot'}>
       <form class={`composer${step ? ` composer--step ${stepClass(step)}` : ''}${spoken ? ' composer--spoken' : ''}`} ref={form} onSubmit={send}>

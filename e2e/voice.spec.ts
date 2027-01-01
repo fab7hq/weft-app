@@ -1,5 +1,5 @@
-// A message spoken into this phone or browser, and Settings' Voice: what
-// reads it, its languages and its service.
+// A message spoken into this phone or browser, and Settings' Voice: its
+// languages.
 import { agent, button, expect, field, hears, open, row, test, type At } from './app';
 import { voice } from './fake-machine';
 import { CLAUDE } from './sample';
@@ -12,7 +12,7 @@ async function speaks(a: At, allowed = true): Promise<void> {
 const wave = (a: At) => button(a, 'Stop listening');
 const spoken = (a: At) => a.page.locator('.message-input--spoken');
 const acts = (a: At, act: string) => a.machine.of('voice').filter((m) => m.act === act);
-const heard = (a: At, listening: number, text: string, more: Record<string, unknown> = {}) => a.machine.send({ type: 'heard', listening, text, open: '', done: false, fault: null, ...more });
+const heard = (a: At, listening: number, text: string, more: Record<string, unknown> = {}) => a.machine.send({ type: 'heard', listening, text, open: '', closed: more.done === true, done: false, fault: null, ...more });
 
 async function settings(a: At): Promise<void> {
   await open(a);
@@ -46,6 +46,22 @@ test('what is said stands in the field as it is read, is sent as sound, and goes
   await expect(button(a, 'Speak')).toBeVisible();
   await button(a, 'Send').click();
   await expect.poll(() => a.machine.of('text').at(-1)?.text).toBe('First look, then now show it on the account page');
+});
+
+test('it ends by itself once nothing is said, and another press goes on after its words', async ({ begin }) => {
+  const a = await begin();
+  await speaks(a);
+  await button(a, 'Speak').click();
+  await expect.poll(() => acts(a, 'sound').length).toBeGreaterThan(0);
+  heard(a, 1, 'Show it', { closed: true });
+  await expect(wave(a)).toBeDisabled();
+  await expect.poll(() => a.page.evaluate(() => (window as unknown as { heard: MediaStream }).heard.getTracks()[0].readyState)).toBe('ended');
+  heard(a, 1, 'Show it', { done: true });
+  await button(a, 'Speak').click();
+  await expect.poll(() => acts(a, 'listen').length).toBe(2);
+  await expect(wave(a)).toBeEnabled();
+  heard(a, 2, 'on the page', { done: true });
+  await expect(field(a)).toHaveValue('Show it on the page');
 });
 
 test('a question ends it, and its words wait in the draft', async ({ begin }) => {
@@ -103,11 +119,10 @@ test('the connection lost keeps the words read, and nothing is heard any more', 
   await expect.poll(() => a.page.evaluate(() => (window as unknown as { heard: MediaStream }).heard.getTracks()[0].readyState)).toBe('ended');
 });
 
-test('there is no microphone until a language is added, which Settings does', async ({ begin }) => {
+test('the microphone waits for its language, and is not there once every one is removed', async ({ begin }) => {
   const a = await begin();
   a.machine.onVoice = (m) => (m.act === 'add' ? (a.machine.pack(String(m.pack), { state: 'coming', got: 13 << 20 }), { type: 'ok', answer: a.machine.voice }) : null);
   await settings(a);
-  await expect(a.page.getByText('Your voice stays on your devices.')).toBeVisible();
   await button(a, '+ Add').click();
   await a.page.getByRole('textbox', { name: 'Find a language' }).fill('vi');
   await expect(a.page.locator('.voice-found .start-name')).toHaveText(['Vietnamese', 'Lithuanian, Latvian']);
@@ -124,32 +139,8 @@ test('there is no microphone until a language is added, which Settings does', as
   await row(a, 'fix login · claude').click();
   await expect(field(a)).toBeVisible();
   await expect(button(a, 'Speak')).toHaveCount(0);
+  a.machine.pack('ja', { state: 'coming' });
+  await expect(button(a, 'Speak')).toBeDisabled();
   a.machine.pack('ja', { state: 'here' });
-  await expect(button(a, 'Speak')).toBeVisible();
-});
-
-test('a service takes an address and a key, which is typed unseen and never shown again', async ({ begin }) => {
-  const a = await begin();
-  await settings(a);
-  await a.page.getByRole('radio', { name: 'A service' }).click();
-  await expect(a.page.getByText('Your voice is sent to api.openai.com.')).toBeVisible();
-  const address = a.page.getByRole('textbox', { name: 'Address' });
-  await address.fill('http://example.com/v1');
-  await address.press('Enter');
-  await expect(a.page.getByText('No such address or model')).toBeVisible();
-  await expect(address).toHaveValue('https://api.openai.com/v1');
-  await button(a, 'Add').click();
-  const key = a.page.getByLabel('Key', { exact: true });
-  await expect(key).toHaveAttribute('type', 'password');
-  await key.fill('sk-secret');
-  await key.press('Enter');
-  await expect(a.page.getByText('Saved on studio')).toBeVisible();
-  expect(acts(a, 'key')).toMatchObject([{ key: 'sk-secret' }]);
-  await button(a, 'Test').click();
-  await expect(a.page.getByText('Testing…')).toBeVisible();
-  a.machine.speaks({ service: { ...a.machine.voice.service, test: 'key' } });
-  await expect(a.page.getByText('The service did not accept the key')).toBeVisible();
-  await button(a, 'Remove the key').click();
-  await expect(button(a, 'Add')).toBeVisible();
-  expect(acts(a, 'key').at(-1)).toMatchObject({ key: null });
+  await expect(button(a, 'Speak')).toBeEnabled();
 });

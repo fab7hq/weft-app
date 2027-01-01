@@ -138,9 +138,10 @@ m.hear((msg) => {
   s.wrote = at.text;
   setDraft(s.agent, at.text);
   speaking.value = { agent: s.agent, ending: speaking.value?.ending ?? true, end: at.end, open: msg.done ? 0 : open.length };
+  // Nothing was said for a while, or it is as long as one gets: it stopped by itself.
+  if (msg.closed) stop();
   if (!msg.done) return;
   if (msg.fault) failed.value = faultWord(String(msg.fault));
-  // It stopped by itself, once a recording is as long as they get.
   s.mic.close();
   done();
 });

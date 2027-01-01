@@ -38,12 +38,12 @@
       "workers_dev": true,
       "routes": [],
       "triggers": { "crons": [] },
-      "vars": { "GITHUB_CLIENT_ID": "not-made-yet" },
+      "vars": { "GITHUB_CLIENT_ID": "Iv23lijXEY3Hi146ROni" },
       "d1_databases": [
         {
           "binding": "DB",
           "database_name": "weft-dev",
-          "database_id": "not-made-yet",
+          "database_id": "a19f3cbb-7b1c-40b5-a596-695adb2e662b",
           "migrations_dir": "migrations"
         }
       ]

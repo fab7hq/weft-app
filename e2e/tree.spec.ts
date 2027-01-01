@@ -108,7 +108,8 @@ test('an agent is called by its account when its app has several', async ({ begi
   for (const p of a.machine.tree) for (const s of p.agents.rows) if (s.agent === id) s.called = 'claude Work';
   await open(a);
   await a.page.getByRole('treeitem', { name: 'fix login · claude Work' }).click();
-  await expect(a.page.locator('.message-input')).toHaveAttribute('placeholder', /claude Work/);
+  // A phone's field names the app; beside the list it names the agent, as its tab does.
+  await expect(a.page.locator('.message-input')).toHaveAttribute('placeholder', a.wide ? 'Message fix login…' : /claude Work/);
 });
 
 test('beside an open agent, starting another keeps it marked in the list', async ({ begin }) => {

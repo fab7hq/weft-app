@@ -103,7 +103,8 @@
 /* A desktop has no home bar to leave room for. */
 .message-foot.message-foot--wide { padding: 8px 12px; }
 .message-input { flex: 1; min-width: 0; box-sizing: border-box; margin: 0; padding: 10px 14px; border: 1px solid var(--fab7-line); background: var(--fab7-surface); color: var(--fab7-text); font: 400 13px/18px var(--font-sans); outline: none; resize: none; overflow-y: auto; max-height: calc(5lh + 22px); border-radius: var(--weft-radius-control); }
-.message-input:placeholder-shown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* One line while it is empty. `pre`, not `nowrap`: Safari would type its spaces as no-break ones. */
+.message-input:placeholder-shown { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 .message-input::placeholder { color: var(--fab7-faint); opacity: 1; }
 .message-input:focus { border-color: var(--fab7-accent); }
 /* A phone zooms into a box under 16 px when it takes the focus. */

@@ -24,6 +24,14 @@ test('the steps between two messages fold into one line and open in place, each 
   await expect(steps).toHaveCount(0);
 });
 
+test('the numbers of a long list have room before its words', async ({ begin }) => {
+  const list = (n: number) => Array.from({ length: n }, (_, i) => `${i + 1}. line`).join('\n');
+  const a = await begin(base((s) => void (s.conversations[CLAUDE] = [{ id: '0.0', kind: 'agent', at: at(9, 0), text: list(9) }, { id: '1.0', kind: 'agent', at: at(9, 1), text: list(300) }])));
+  await agent(a);
+  const room = await a.page.locator('ol.md-list').evaluateAll((all) => all.map((x) => parseFloat(getComputedStyle(x).paddingLeft)));
+  expect(room[1]).toBeGreaterThan(room[0] + 12);
+});
+
 test('what its app adds comes while it is shown, a long message whole, and a replaced conversation is read again', async ({ begin }) => {
   const a = await begin();
   await agent(a);

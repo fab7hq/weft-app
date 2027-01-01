@@ -39,7 +39,10 @@ function Blocks({ blocks, rich }: { blocks: Block[]; rich?: Rich }) {
             return <p key={n} class="md-p"><Line rich={rich} spans={b.spans} /></p>;
           case 'list': {
             const items = b.items.map((item, i) => <li key={i}><Blocks blocks={item} rich={rich} /></li>);
-            return b.start === null ? <ul key={n} class="md-list">{items}</ul> : <ol key={n} class="md-list" start={b.start}>{items}</ol>;
+            if (b.start === null) return <ul key={n} class="md-list">{items}</ul>;
+            // Its longest number has room before the words.
+            const digits = String(b.start + items.length - 1).length;
+            return <ol key={n} class="md-list" start={b.start} style={digits > 1 ? { paddingLeft: `calc(${digits}ch + 12px)` } : undefined}>{items}</ol>;
           }
           case 'code':
           {

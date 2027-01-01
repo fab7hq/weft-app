@@ -81,6 +81,11 @@ export const team = async (at: At, name = 'game research') => {
 
 
 export const permission = { id: 1, child: null, tool: 'Bash', input: {}, command: 'cargo publish --dry-run', for_session: true };
+/** A plan, for the person's yes. */
+export const plan = {
+  id: 1, child: null,
+  plan: '### Refresh the token after a wake\n\nThe timer stops while the laptop sleeps, so the token can be too old when it wakes.\n\n1. `src/clock.rs`: say when more time passed than the timer counted.\n2. `src/login.rs`: on that, refresh before the next request.\n3. A test that moves the clock two hours and sends one request.\n\n**Done means** the new test passes, and fails without step 2.',
+};
 /** What an agent does not have: one it may have, a team's and the person's not sent, and one that waits. */
 export const inbox = [
   { id: 'm2', text: 'Now show it on the account page', at: at(11, 26), state: 'unconfirmed' as const, team: false },

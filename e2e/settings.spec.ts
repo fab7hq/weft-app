@@ -392,7 +392,7 @@ test('Eval is who reads it, how carefully and what it never does; a line is remo
   await expect.poll(() => machine.of('set').filter((m) => JSON.stringify(m.key).includes('effort')).map((m) => m.value)).toEqual(['high', 'high']);
   await expect(page.getByText('Read by', { exact: true })).toBeVisible();
   const never = page.locator('.rf-deny');
-  await expect(never).toContainText(['Push to any remote.built in']);
+  await expect(never).toContainText(['Change a repository with git.built in']);
   await expect(page.getByRole('button', { name: '+ Add' })).toBeVisible();
   await never.getByRole('button', { name: 'Remove' }).click();
   await expect.poll(() => machine.of('set').at(-1)).toEqual(expect.objectContaining({ scope: 'machine', key: ['ringframe', 'eval', 'deny'], value: [] }));

@@ -4,6 +4,7 @@ import { readSettings, setSetting } from '../saved';
 import * as m from '../said';
 import { withDeny } from '../settings';
 import { fill, w } from '../words';
+import { Inline } from './Markdown';
 import { Unsaved } from './Unsaved';
 import { Asking } from './Wait';
 
@@ -64,7 +65,7 @@ export function EvalNever() {
       {!listed && <p class="settings-sub">{rules?.refused ? <span class="ask-hint">{fill('desktop.settings.refused', { why: rules.refused })}</span> : <Asking words={w('desktop.settings.asking')} />}</p>}
       {listed?.map((line, i) => (
         <div key={i} class="set-row rf-deny">
-          <span class="set-label"><span>{line}</span>{deny === undefined && <span class="set-tag set-tag--under">{w('settings.eval.built_in')}</span>}</span>
+          <span class="set-label"><span><Inline text={line} /></span>{deny === undefined && <span class="set-tag set-tag--under">{w('settings.eval.built_in')}</span>}</span>
           {deny === undefined && <span class="set-tag set-tag--beside">{w('settings.eval.built_in')}</span>}
           <button class="rf-link" type="button" onClick={() => setDeny(withDeny(listed, i, null))}>{w('desktop.settings.remove')}</button>
         </div>

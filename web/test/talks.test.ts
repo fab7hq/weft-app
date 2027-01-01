@@ -54,6 +54,15 @@ describe('a message on its way', () => {
     expect(remaining(landed, [said(0), said(5000)])).toEqual([]);
   });
 
+  it('is not taken for the message sent a moment before it', () => {
+    const landed = [message('and the tests', 1900)];
+    const said = (text: string, at: number) => ({ kind: 'person', text, at });
+    const left = (...items: ReturnType<typeof said>[]) => remaining(landed, items).map((x) => x.id);
+    expect(left(said('fix it', 1000))).toEqual(['and the tests']);
+    // The app's clock is a little behind.
+    expect(left(said('fix it', 1000), said('and the tests', 1600))).toEqual([]);
+  });
+
   it('stays until a conversation without times has its words', () => {
     const landed = [message('/plan fix it'), message('go on', 5000)];
     const said = (...texts: string[]) => texts.map((text) => ({ kind: 'person', at: null, text }));

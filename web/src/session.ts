@@ -24,6 +24,8 @@ export interface Ask {
   folder?: string;
   /** What else a yes to the command allows. */
   also?: Record<string, unknown>;
+  /** The plan it asks a yes to, in Markdown, when it asks that. */
+  plan?: string;
   for_session?: boolean;
 }
 export interface Message { id: string; text: string; at: number; state: 'waiting' | 'handed' | 'not_sent' | 'unconfirmed'; team: boolean; sent?: Stepped; files?: string[]; /** The file that was gone as it was to go. */ gone?: string }
@@ -154,6 +156,7 @@ export function asksFor(s: AgentSession): string | null {
   const ask = s.asks[0];
   if (!ask) return w(reviews(s) ?? 'session.asks_question');
   if (ask.questions) return ask.questions[0] ? fill('session.asks_this', { question: ask.questions[0].text }) : w('session.asks_question');
+  if (ask.plan) return w('session.has_plan');
   return ask.command ? fill('session.asks_run', { command: firstLine(ask.command) }) : fill('session.asks_use', { tool: ask.tool ?? '' });
 }
 
@@ -183,6 +186,8 @@ export function nowOf(s: AgentSession, name: string): Now | null {
     return line('needs', fill('session.now_asks_run', { tool }), { tool, code: firstLine(ask.command) });
   }
   if (needsYou(s)) {
+    // A plan stands right under it, and its title says the same.
+    if (ask?.plan && !s.signed_out) return null;
     const said = asksFor(s);
     return said === null ? null : line('needs', said.charAt(0).toUpperCase() + said.slice(1));
   }
@@ -305,6 +310,10 @@ export function chooses(ask: Ask, harness: string): Choose[] {
     const several = ask.questions.length > 1;
     return ask.questions.map((q) => ({ text: several ? q.text : null, options: q.options, many: q.many, own: w('request.own') }));
   }
+  if (ask.plan) {
+    const options = ['request.plan_yes', 'request.plan_no'].map((o) => ({ label: w(o), about: '' }));
+    return [{ text: null, options, many: false, own: fill('request.plan_change', { harness }) }];
+  }
   const more = !!ask.folder || Object.keys(ask.also ?? {}).length > 0;
   const say = (key: string) => (!ask.command ? w('request.once_tool') : more ? w(`${key}_all`) : fill(key, { command: ask.command }));
   const labels = [say('request.once'), ...(ask.command && ask.for_session ? [say('request.session')] : []), w('request.deny')];
@@ -371,6 +380,7 @@ export function answerOf(a: Answering, s: AgentSession): { verb: AnswerVerb; wor
 export function keptOf(s: AgentSession, verb: AnswerVerb, at: string): string | null {
   const ask = s.asks.find((a) => a.id === verb.ask);
   if (!ask || ask.questions) return null;
+  if (ask.plan) return fill(verb.allow ? 'request.plan_approved' : 'request.plan_not_yet', { at });
   const key = !verb.allow ? 'request.denied' : verb.for_session ? 'request.allowed_session' : 'request.allowed_once';
   return fill(key, { command: ask.command ?? ask.tool ?? '', at });
 }

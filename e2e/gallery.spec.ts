@@ -1,7 +1,7 @@
 // `npm run gallery`: every screen at its card's frame, named as its card is,
 // to be looked at beside it; `SHEET=light npm run gallery` on the light sheet. Not a check: nothing here says how one looks.
 import { mkdirSync } from 'node:fs';
-import { agent, base, busy, button, claudeIs, codex, codexIs, evalPage, expect, field, filesSent, hears, inbox, item, needs, open, permission, refreshed, row, team, test, woken, works, type At, waits } from './app';
+import { agent, base, busy, button, claudeIs, codex, codexIs, evalPage, expect, field, filesSent, hears, inbox, item, needs, open, permission, plan, refreshed, row, team, test, woken, works, type At, waits } from './app';
 import { project, sessionOf, step, steps, voice } from './fake-machine';
 import { FAILED_VIEW, FOUND, REMOVED_VIEW, headOf } from './evals';
 import { person, signIn } from './seed';
@@ -191,6 +191,7 @@ const SCREENS: Record<string, Screen> = {
     await expect(at.page.locator('.req')).toBeVisible();
   } },
   permission: { sample: claudeIs({ asks: [permission], eval: { is: 'works' } }, { ...needs('asks permission'), asks_for: 'asks to run cargo publish --dry-run' }, (s) => (s.conversations[CLAUDE] = after)), run: agent },
+  'plan-ready': { sample: claudeIs({ asks: [plan], eval: { is: 'works' } }, { ...needs('has a plan'), asks_for: 'has a plan' }, (s) => (s.conversations[CLAUDE] = [ASK, ...TOOLS.slice(0, 2)])), run: agent },
   question: { sample: claudeIs({ eval: { is: 'works' }, asks: [{ id: 2, child: null, questions: [{ text: 'what should a failed refresh do?', many: false, options: [{ label: 'Try once more, then sign out', about: 'A short drop in the network goes unnoticed' }, { label: 'Sign out at once', about: 'Simplest, and nobody stays signed in by mistake' }] }] }] }, needs('asks a question'), (s) => (s.conversations[CLAUDE] = [ASK, ...TOOLS.slice(0, 2)])), run: async (at) => {
     await agent(at);
     await at.page.locator('.pending-how-opt').first().click();

@@ -416,7 +416,7 @@ export class FakeMachine {
   ];
 
   /** RingFrame's own list of what an Eval's readers never do; null when it cannot be read. */
-  never: string[] | null = ['Push to any remote.'];
+  never: string[] | null = ['Change a repository with `git`.'];
 
   /** What `settings` reads, `set` changes and `retire` takes out: the settings, RingFrame's rules, the agent apps. */
   setting(m: Record<string, unknown>): Record<string, unknown> {

@@ -97,15 +97,22 @@ export function setDraft(agent: string, draft: string, step: Step | null = talkO
 /**
  * What its agent took that its conversation does not show yet. What the
  * conversation has from the person since then is these, in their order: an app
- * may keep a command in other words, and its clock may be a little behind.
+ * may keep a command in other words, and its clock may be a little behind:
+ * what it has from just before is the first of these only in the same words, or
+ * it is the message before it.
  * One without times has those that its last ones are, by their words.
  */
 export function remaining(landed: Message[], items: Shown[]): Message[] {
   if (landed.length === 0) return landed;
   const persons = items.filter((i) => i.kind === 'person');
-  if (persons.every((i) => i.at !== null)) return landed.slice(persons.filter((i) => i.at! >= landed[0].at - 2000).length);
   // `/plan` and the like may be kept without the command.
-  const last = (n: number) => persons.slice(-n).every((i, at) => landed[at].text.trim().endsWith((i.text ?? '').trim()));
+  const is = (i: Shown, m: Message) => m.text.trim().endsWith((i.text ?? '').trim());
+  if (persons.every((i) => i.at !== null)) {
+    const near = persons.filter((i) => i.at! >= landed[0].at - 2000);
+    const first = near.findIndex((i) => i.at! >= landed[0].at || is(i, landed[0]));
+    return first < 0 ? landed : landed.slice(near.length - first);
+  }
+  const last = (n: number) => persons.slice(-n).every((i, at) => is(i, landed[at]));
   let shown = Math.min(persons.length, landed.length);
   while (shown > 0 && !last(shown)) shown--;
   return landed.slice(shown);

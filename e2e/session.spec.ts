@@ -1,6 +1,6 @@
 // A session from this device: what is sent, what its agent asks, what could
 // not be sent, and what stays when the machine or the session goes.
-import { agent, base, button, claudeIs, codexIs, expect, field, inbox, needs, open, permission, row, test, works, type At, waits, codex } from './app';
+import { agent, base, button, claudeIs, codexIs, expect, field, inbox, needs, open, permission, plan, row, test, works, type At, waits, codex } from './app';
 import { step } from './fake-machine';
 import { CLAUDE, CODEX, at, USED } from './sample';
 
@@ -203,6 +203,28 @@ test('a permission: choosing sends nothing, Proceed answers it once, as it was c
   await proceed.click();
   await expect.poll(() => verbs(a)).toEqual([{ verb: 'answer', ask: 1, allow: true, for_session: true, picked: [] }]);
   await expect(request(a)).toHaveCount(0);
+});
+
+test('a plan is read as it was written, and approved, or told what to change', async ({ begin }) => {
+  const a = await begin(claudeIs({ asks: [plan] }, needs('has a plan')));
+  a.machine.onSession = (m) => ok(m);
+  await agent(a);
+  await expect(request(a)).toHaveAccessibleName('claude has a plan for weft');
+  await expect(request(a).getByText('Refresh the token after a wake', { exact: true })).toBeVisible();
+  await expect(request(a).getByRole('listitem')).toHaveCount(3);
+  await expect(a.page.getByText('Has a plan', { exact: true })).toHaveCount(0);
+  await expect(request(a).getByRole('radio')).toHaveCount(2);
+  await request(a).getByRole('radio', { name: 'Go ahead with it' }).click();
+  await request(a).getByRole('button', { name: 'Proceed' }).click();
+  await expect.poll(() => verbs(a)).toEqual([{ verb: 'answer', ask: 1, allow: true, for_session: false, picked: [] }]);
+  await expect(a.page.locator('.convo-note').filter({ hasText: 'You approved the plan' })).toBeVisible();
+
+  a.machine.told(CLAUDE, { asks: [{ ...plan, id: 2 }] }, needs('has a plan'));
+  await request(a).getByPlaceholder('Or tell claude what to change').fill('Keep the old timer');
+  await request(a).getByRole('button', { name: 'Proceed' }).click();
+  await expect.poll(() => verbs(a)).toHaveLength(2);
+  expect(verbs(a)[1]).toEqual({ verb: 'answer', ask: 2, allow: false, for_session: false, picked: [] });
+  await expect.poll(() => a.machine.of('text').map((x) => x.text)).toEqual(['Keep the old timer']);
 });
 
 test('a question cannot be put away nor written past: its field is off and keeps the draft, and its turn can be stopped', async ({ begin }) => {

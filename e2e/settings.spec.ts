@@ -573,6 +573,7 @@ test('a sign-out that did not happen says so, and leaves the person signed in', 
   await signIn(context, person('octo', [{ name: 'studio', address: machine.address }]));
   await context.route('**/api/signout', (r) => r.fulfill({ status: 500, body: '' }));
   await page.goto('/');
+  await expect(page.getByText('Open a project in Weft on your machine. It then shows here.')).toBeVisible();
   await settings(page, info, /^Account/);
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Proceed' }).click();

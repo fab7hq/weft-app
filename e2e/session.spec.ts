@@ -370,7 +370,7 @@ test('a turn is stopped by the running sign, and a message can be written while 
 test('the model and its effort are the app’s own; a pick goes to its session', async ({ begin }) => {
   const a = await begin(claudeIs(USED));
   await agent(a);
-  const model = button(a, 'Model, effort and context');
+  const model = button(a, 'Model, effort, context and limits');
   await expect(model).toHaveText('Opus 5.5high62%');
   await model.click();
   const list = a.page.locator('.composer').getByRole('listbox');
@@ -381,12 +381,24 @@ test('the model and its effort are the app’s own; a pick goes to its session',
   await list.getByRole('option', { name: 'Haiku 5.5' }).click();
   await expect(list).toHaveCount(0);
   await model.click();
-  await expect(a.page.locator('.use')).toHaveText(['This conversation62% full', '5-hour limit41% · resets 16:00', 'Week20% · resets Friday']);
+  await expect(a.page.locator('.use')).toHaveText(['This conversation62% full', '5-hour limit59% left · resets 16:00', 'Week80% left · resets Friday', 'Week · Fable100% left · resets Friday']);
   const effort = a.page.getByRole('slider', { name: 'Effort' });
   await expect(effort).toHaveAttribute('aria-valuetext', 'high');
   await effort.focus();
   await a.page.keyboard.press('End');
-  await expect.poll(() => verbs(a)).toEqual([{ verb: 'pick', model: 'haiku-5.5', effort: null }, { verb: 'pick', model: null, effort: 'max' }]);
+  const picks = () => verbs(a).filter((v) => v.verb !== 'limits');
+  await expect.poll(picks).toEqual([{ verb: 'pick', model: 'haiku-5.5', effort: null }, { verb: 'pick', model: null, effort: 'max' }]);
+});
+
+test('limits stand under the models that share them, and a machine that cannot ask again says what it knows', async ({ begin }) => {
+  const group = (name: string, more: object) => ({ group: name, minutes: 300, ...more });
+  const a = await begin(claudeIs({ limits: [group('Gemini models', { percent: 2 }), group('Claude and GPT models', {})] }));
+  a.machine.onSession = (m) => ((m.verb as { verb: string }).verb === 'limits' ? [{ type: 'error', req: m.req, code: 'bad_request', message: 'no such verb' }] : ok(m));
+  await agent(a);
+  await button(a, 'Model, effort, context and limits').click();
+  await expect(a.page.locator('.limits > :not(h4)')).toHaveText(['Gemini models', '5-hour limit98% left', 'Claude and GPT models', '5-hour limitnot known']);
+  await expect.poll(() => verbs(a)).toEqual([{ verb: 'limits' }]);
+  await expect(a.page.getByText('no such verb')).toHaveCount(0);
 });
 
 test('an ended session is read, and Resume brings back its draft, its messages and its conversation', async ({ begin }) => {

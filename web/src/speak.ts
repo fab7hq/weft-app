@@ -26,6 +26,9 @@ export async function does(agent: string, verb: Record<string, unknown>): Promis
   return null;
 }
 
+/** What is left of its plan is looked at: the machine asks the app again, and says what moved. One that cannot has said what it knows. */
+export const lookAtLimits = (agent: string): void => void request({ type: 'session', agent, verb: { verb: 'limits' } });
+
 /** A message: the field is free at once, and has the words and the files back if they could not be taken. */
 export async function say(agent: string, text: string, step: Step | null = null, added: Added[] = []): Promise<void> {
   failed.value = null;

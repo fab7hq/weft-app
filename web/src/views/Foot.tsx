@@ -2,6 +2,7 @@
 // Eval's line, then the message field; or, when the
 // session does not run, Resume and nothing else.
 import { signal } from '@preact/signals';
+import { Fragment } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { type Added, add, addedTo, filesOf, remove, took } from '../added';
 import { clockHere } from '../bar';
@@ -13,11 +14,11 @@ import { mentionAt, put } from '../mention';
 import { mentioning } from '../mentioning';
 import { go } from '../nav';
 import { type AgentSession, type Named, asks as isAsking, takes } from '../session';
-import { does, say } from '../speak';
+import { does, lookAtLimits, say } from '../speak';
 import { stepClass } from '../steps';
 import { setDraft, talkOf } from '../talks';
 import { own } from '../textkeys';
-import { filled, usesOf } from '../uses';
+import { conversation, filled, limitsOf, offsetAt } from '../uses';
 import { caret, speak, speaking, stop, unheard } from '../speech';
 import { hasMic, waits } from '../voice';
 import { titleOf } from '../teamread';
@@ -28,6 +29,7 @@ import { askEval, evalOpens } from '../evalasking';
 import { Icon, Running, Sign } from './Icon';
 import { makingOfAgent } from '../teams';
 import { Ring, RingKey } from './Ring';
+import { Used } from './Used';
 import { FailedLine, useNow } from './Wait';
 
 /** What is open over a session's foot. */
@@ -104,7 +106,9 @@ function ModelPanel({ agent, s }: { agent: string; s: AgentSession }) {
     open.value = null;
     void does(agent, { verb: 'pick', model: id, effort: null });
   };
-  const uses = usesOf(s, now, -new Date(now).getTimezoneOffset() * 60_000);
+  useEffect(() => lookAtLimits(agent), [agent]);
+  const full = conversation(s);
+  const groups = limitsOf(s.limits, now, offsetAt(now));
   return (
     <div class="ask-to ask-to--open msg-menu model-panel" role="dialog" aria-label={w('composer.panel')}>
       {s.models.length > 0 && (
@@ -121,10 +125,21 @@ function ModelPanel({ agent, s }: { agent: string; s: AgentSession }) {
         </section>
       )}
       {slides(s) && <Efforts agent={agent} s={s} />}
-      {uses.length > 0 && (
+      {full && (
         <section>
           <h4 class="ask-to-heading">{w('composer.context').toUpperCase()}</h4>
-          {uses.map((u) => <div class="use" key={u.name}><span>{u.name}</span><span>{u.said}</span><i style={{ '--w': `${u.percent}%` }} aria-hidden="true" /></div>)}
+          <Used {...full} />
+        </section>
+      )}
+      {groups.length > 0 && (
+        <section class="limits">
+          <h4 class="ask-to-heading">{w('composer.limits').toUpperCase()}</h4>
+          {groups.map((g) => (
+            <Fragment key={g.name}>
+              {g.name && <h5 class="use-of">{g.name}</h5>}
+              {g.limits.map((u) => <Used key={u.name} {...u} />)}
+            </Fragment>
+          ))}
         </section>
       )}
     </div>
@@ -330,7 +345,7 @@ export function Composer({ agent, wide, to }: { agent: string; wide: boolean; to
   const placeholder = fill('composer.placeholder', { to: name.replace(/…$/, '') });
   const first = fill('composer.answer_first', { harness });
   const full = s && filled(s);
-  const opens = s && (s.models.length > 0 || slides(s) || usesOf(s, Date.now(), 0).length > 0);
+  const opens = s && (s.models.length > 0 || slides(s) || limitsOf(s.limits, Date.now(), 0).length > 0);
   const picks = s && (s.model || full !== null) && (
     <button class="msg-pick msg-pick--model" type="button" aria-label={w('composer.panel')} aria-haspopup="dialog" aria-expanded={menu === 'model'} disabled={!connected || !opens || asks} onClick={() => toggle(agent, 'model')}>
       <span>{called(s.models, s.model)}</span>

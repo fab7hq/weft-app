@@ -153,9 +153,11 @@ button.evline-said { cursor: pointer; }
 .composer--tall:has(.msg-files) > .message-input { grid-area: 2 / 1 / auto / -1; }
 .composer--tall:has(.msg-files) > :is(.msg-left, .msg-set, .send-key) { grid-row: 3; }
 /* What opens over the field: the app's models, its efforts, the project's files. */
-.composer > .model-panel { left: auto; right: 52px; bottom: calc(100% + 8px); width: 300px; padding-bottom: 12px; }
+.composer > .model-panel { left: auto; right: 52px; bottom: calc(100% + 8px); width: 300px; max-height: calc(100dvh - 220px); padding-bottom: 12px; overflow-y: auto; }
 .model-panel > section:first-child > .ask-to-heading { border-top: 0; }
+.model-panel > section { flex: none; }
 .model-panel .ask-to-heading { margin: 0; }
+.model-panel > section + .limits { margin-top: 7px; }
 .model-panel ul { max-height: 240px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .effort-line { padding: 6px 12px 10px; font: 400 12px/18px var(--font-sans); color: var(--fab7-muted); }
 .effort-line > input { display: block; width: 100%; margin: 0 0 6px; accent-color: var(--fab7-accent); }
@@ -163,6 +165,8 @@ button.evline-said { cursor: pointer; }
 .effort-line > div { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
 .effort-line b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--fab7-accent); }
 .use { display: grid; grid-template-columns: 1fr auto; gap: 5px 10px; padding: 5px 12px; font: 400 13px/17px var(--font-sans); }
+/* The models that share the limits under it. */
+.use-of { margin: 0; padding: 5px 12px 1px; font: 400 12px/17px var(--font-sans); color: var(--fab7-muted); }
 .use > span + span { color: var(--fab7-muted); }
 .use > i { grid-column: 1 / -1; height: 4px; border-radius: var(--weft-radius-control); background: linear-gradient(var(--fab7-accent) 0 0) 0 / var(--w) 100% no-repeat var(--fab7-line); }
 .composer > .file-menu { left: 0; right: 0; bottom: calc(100% + 8px); }

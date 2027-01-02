@@ -7,7 +7,7 @@ import { FAILED_VIEW, FOUND, REMOVED_VIEW, headOf } from './evals';
 import { person, signIn } from './seed';
 import { swipeLeft } from './touch';
 import * as files from './viewer-files';
-import { AGY, ASK, CLAUDE, CLAUDE_UNIT, CODEX, CHECKS, FIRST, MORE, NOW, TOOLS, USED, WEFT, at, sample, tab, told, type Sample } from './sample';
+import { AGY, ASK, CLAUDE, CLAUDE_UNIT, CODEX, CHECKS, FIRST, MORE, NOW, TOOLS, USED, WEFT, at, at as clockAt, sample, tab, told, type Sample } from './sample';
 import { coaching, readyView, resting, smallGame, stoppedView, waitingView, withTeams } from './teams';
 
 const OUT = process.env.SHEET === 'light' ? 'gallery-light' : 'gallery';
@@ -219,7 +219,7 @@ const SCREENS: Record<string, Screen> = {
   } },
   model: { sample: claudeIs(USED), run: async (at) => {
     await agent(at);
-    await button(at, 'Model, effort and context').click();
+    await button(at, 'Model, effort, context and limits').click();
   } },
   'agent-menu': { run: async (at) => {
     await agent(at);
@@ -411,7 +411,16 @@ const SCREENS: Record<string, Screen> = {
     await row(at, 'health endpoint · codex').click();
     await expect(at.page.locator('.workflow')).toBeVisible();
   } },
-  'settings-agent-apps': { run: (at) => settings(at, /^Agent apps/) },
+  'settings-agent-apps': { run: async (at) => {
+    const [claude, codex, grok, antigravity] = at.machine.apps;
+    const group = (name: string, five: object, week: object) => [{ group: name, minutes: 300, ...five }, { group: name, minutes: 10_080, ...week }];
+    const own = (limits: object[]) => ({ state: 'ready', not_ready: null, accounts: [{ id: 'own', name: 'Personal', state: 'ready', not_ready: null, limits }] });
+    Object.assign(antigravity, { limits: [...group('Gemini models', { percent: 2, resets: clockAt(17) }, { percent: 1, resets: clockAt(9, 0, -4) }), ...group('Claude and GPT models', { percent: 0 }, { percent: 0 })] });
+    Object.assign(claude, own(USED.limits as object[]));
+    Object.assign(codex, own([{ minutes: 10_080, percent: 3, resets: clockAt(9, 0, -4) }]));
+    Object.assign(grok, own([{ plan: 'Free', percent: 0, resets: clockAt(9, 0, -30) }]));
+    await settings(at, /^Agent apps/);
+  } },
   'settings-unsaved': { run: async (at) => {
     at.machine.settings = { machine: {}, effective: { name: 'studio', keep_days: 7 } };
     const setting = at.machine.setting.bind(at.machine);

@@ -2,6 +2,7 @@
 // its teams, its settings, and what reads speech on it. The app holds no
 // workflow rule: states, counts and pendings are the machine's words.
 import { signal } from '@preact/signals';
+import type { Supported } from './apps';
 import { apart } from './judges';
 import type { Told } from './session';
 import type { Settings } from './settings';
@@ -146,6 +147,8 @@ export const voice = signal<Voice | null>(null);
 /** Pendings answered elsewhere, for a sheet that was showing one. */
 export const resolved = signal<{ id: string; yes: boolean } | null>(null);
 /** This machine's settings, as it last said; null until it does. */
+/** The agent apps, once they moved since they were read. */
+export const apps = signal<Supported[] | null>(null);
 export const settings = signal<Settings | null>(null);
 /** A change the connection dropped under: whether the machine took it is not
  * known until its settings are read again. It is never sent again. */
@@ -163,6 +166,7 @@ export function welcome(msg: Record<string, unknown>): void {
   away.value = (msg.notices as Away | null) ?? null;
   harnesses.value = (msg.harnesses as Start[]) ?? [];
   pendings.value = (msg.pendings as Pending[]) ?? [];
+  apps.value = null;
   // Each open project's are said again after it.
   weaves.value = {};
   vapid.value = (msg.vapid as string | null) ?? null;
@@ -192,6 +196,9 @@ export function heard(msg: Record<string, unknown>): void {
       break;
     case 'harnesses':
       harnesses.value = msg.harnesses as Start[];
+      break;
+    case 'apps':
+      apps.value = msg.apps as Supported[];
       break;
     case 'settings':
       heardSettings(msg.settings as Settings);

@@ -1,5 +1,6 @@
 // How each agent app stands on a machine, by the code the machine says.
 import type { JudgeEval } from './settings';
+import type { Limit } from './uses';
 import { fill, w } from './words';
 
 /** An agent app its Weft supports, as `settings` `harnesses` says it. */
@@ -13,6 +14,8 @@ export interface Supported {
   /** Why it cannot start an agent: a word's key. */
   not_ready: string | null;
   eval?: JudgeEval | null;
+  /** What is left of its plan, for an app with one account. */
+  limits?: Limit[] | null;
   /** The person's accounts of it, for an app that can have several; none when all were removed. */
   accounts?: Account[] | null;
   /** The account a new agent takes in each project, by its name. */
@@ -25,6 +28,8 @@ export interface Account {
   name: string;
   state: string;
   not_ready: string | null;
+  /** What is left of its plan. */
+  limits?: Limit[];
 }
 
 export interface Standing {

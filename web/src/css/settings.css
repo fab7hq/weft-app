@@ -189,6 +189,14 @@ label.set-row { cursor: pointer; }
 .set-app { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; border-bottom: 1px solid var(--fab7-line); background: none; color: var(--fab7-text); font: 16px var(--font-sans); text-align: left; }
 button.set-app { cursor: pointer; }
 .set-app.set-account { min-height: 44px; box-sizing: border-box; padding-top: 6px; padding-bottom: 6px; padding-left: 44px; font-size: 15px; }
+/* What is left of its plan, under it. */
+.set-app:has(.set-limits) { flex-wrap: wrap; }
+.set-account:has(.set-limits) { gap: 0 12px; }
+.set-app:has(.set-limits) > .set-label { flex: 1 1 0; }
+.set-limits { flex: 0 0 100%; box-sizing: border-box; padding: 0 0 0 28px; }
+.set-account > .set-limits { padding: 4px 0 6px; }
+.set-limits .use { padding: 5px 0; }
+.set-limits .use-of { padding: 6px 0 3px; }
 .set-mark { flex: none; width: 16px; text-align: center; font-size: 13px; }
 .set-mark--ok { color: var(--fab7-teal); }
 .set-mark--warn { color: var(--fab7-amber-text); }
@@ -222,6 +230,8 @@ button.set-app { cursor: pointer; }
   .set-col .fab7-group.settings-group, .set-col .rf-head { padding: 20px 0 6px; }
   .set-col .settings-row, .set-col .set-row, .set-col .set-app, .set-col .set-add { padding-left: 0; padding-right: 0; }
   .set-col .set-app.set-account { padding-left: 28px; }
+  .set-limits { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+  .set-limits .use-of { min-height: 17px; padding-top: 2px; }
   .set-col .set-care { flex-direction: row; gap: 10px; padding: 0; }
   .set-care-opt { flex: 1; flex-direction: column; align-items: flex-start; gap: 4px; }
   .set-care-name { width: auto; font-size: 15px; }

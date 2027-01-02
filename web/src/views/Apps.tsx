@@ -4,9 +4,12 @@ import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { needs, type Supported, standing, versionOf } from '../apps';
 import { current, link } from '../machine';
+import { apps } from '../said';
 import { readSettings } from '../saved';
+import { type Limit, limitsOf, offsetAt } from '../uses';
 import { w } from '../words';
-import { Asking } from './Wait';
+import { Used } from './Used';
+import { Asking, useNow } from './Wait';
 
 /** Every app this Weft supports and how each stands, as the machine says. */
 export function useSupported(): Supported[] | null {
@@ -15,7 +18,26 @@ export function useSupported(): Supported[] | null {
   useEffect(() => {
     if (reached) void readSettings('harnesses').then((r) => setSupported(Array.isArray(r) ? (r as Supported[]) : null));
   }, [reached]);
+  // What an app says of itself can come long after the list was read.
+  const told = apps.value;
+  useEffect(() => void (told && setSupported(told)), [told]);
   return supported;
+}
+
+/** What is left of a plan: each limit, or the limits of each group of models under its name. */
+function Left({ limits }: { limits?: Limit[] | null }) {
+  const now = useNow(true);
+  const groups = limitsOf(limits, now, offsetAt(now));
+  if (groups.length === 0) return null;
+  const named = groups.some((g) => g.name);
+  return (
+    <div class="set-limits">
+      {groups.map((g) => {
+        const uses = g.limits.map((u) => <Used key={u.name} {...u} />);
+        return named ? <div key={g.name}><h5 class="use-of">{g.name}</h5>{uses}</div> : uses;
+      })}
+    </div>
+  );
 }
 
 export function AppsSection() {
@@ -37,6 +59,7 @@ export function AppsSection() {
                 {all.length === 0 && st.what && <span class="set-what">{st.what}</span>}
               </span>
               {all.length === 0 && <span class={`set-chip set-chip--${st.tone}`}>{st.word}</span>}
+              {all.length === 0 && <Left limits={h.limits} />}
             </div>
             {all.map((a) => {
               const at = standing(a);
@@ -47,6 +70,7 @@ export function AppsSection() {
                     {at.what && <span class="set-what">{at.what}</span>}
                   </span>
                   <span class={`set-chip set-chip--${at.tone}`}>{at.word}</span>
+                  <Left limits={a.limits} />
                 </div>
               );
             })}

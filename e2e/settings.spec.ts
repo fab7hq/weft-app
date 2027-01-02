@@ -425,6 +425,24 @@ test('Agent apps says how each stands and what to do; never who sends', async ({
   await machine.close();
 });
 
+test('what is left of each plan stands under its app or account, and moves while it is looked at', async ({ page, context }, info) => {
+  const machine = await opened(page, context);
+  const limit = (percent: number, more: object = {}) => ({ minutes: 10_080, percent, ...more });
+  Object.assign(machine.apps[3], { limits: [limit(1, { group: 'Gemini models' }), limit(0, { group: 'Claude and GPT models' })] });
+  Object.assign((machine.apps[0].accounts as object[])[0], { limits: [limit(20), limit(0, { model: 'Fable' })] });
+  await settings(page, info, /^Agent apps/);
+  const uses = (row: string) => page.locator('.set-app').filter({ hasText: row }).first().locator('.use, .use-of');
+  await expect(uses('Antigravity')).toHaveText(['Gemini models', 'Week99% left', 'Claude and GPT models', 'Week100% left']);
+  await expect(page.locator('.set-account').nth(0).locator('.use')).toHaveText(['Week80% left', 'Week · Fable100% left']);
+  // Grok Build takes its time: its answer comes after the list was read.
+  const grok = page.locator('.set-account').nth(2);
+  await expect(grok.locator('.use')).toHaveCount(0);
+  const accounts = [{ ...(machine.apps[2].accounts as object[])[0], limits: [{ plan: 'Free', percent: 3 }] }];
+  machine.send({ type: 'apps', apps: machine.apps.map((x, i) => (i === 2 ? { ...x, accounts } : x)) });
+  await expect(grok.locator('.use')).toHaveText(['Free plan97% left']);
+  await machine.close();
+});
+
 test('an app with no account left says so', async ({ page, context }, info) => {
   const machine = await opened(page, context);
   Object.assign(machine.apps[1], { state: 'no_account', not_ready: 'settings.apps.no_account', accounts: [] });

@@ -29,7 +29,7 @@ const MODELS: Record<string, { models: { id: string; name: string }[]; model: st
 /** How full claude's conversation is, and its plan's limits. */
 export const USED: Partial<Told['session']> = {
   context: { used: 124_000, size: 200_000 },
-  limits: [{ minutes: 300, percent: 41, resets: at(16) }, { minutes: 10_080, percent: 20, resets: at(9, 0, -4) }],
+  limits: [{ minutes: 300, percent: 41, resets: at(16) }, { minutes: 10_080, percent: 20, resets: at(9, 0, -4) }, { minutes: 10_080, model: 'Fable', percent: 0, resets: at(9, 0, -4) }],
 };
 
 const MARKS = { works: 'working', needs: 'asks permission', idle: 'ready', ended: 'ended', unknown: 'unknown' } as const;

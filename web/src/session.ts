@@ -4,6 +4,7 @@
 import { aheadHere, clockHere } from './bar';
 import type { Stepped } from './steps';
 import type { EvalLine } from './evalline';
+import type { Limit } from './uses';
 import { fill, w } from './words';
 
 /** A name the agent's app gives, and what it calls it by. */
@@ -80,8 +81,8 @@ export interface AgentSession {
   efforts: Named[];
   /** How much of the model's context its conversation takes, in tokens. */
   context?: { used: number; size: number } | null;
-  /** How much of the plan's limits is used, of 100, and when each starts again. */
-  limits?: { minutes: number; percent: number; resets: number | null }[];
+  /** The limits of the plan it runs on. */
+  limits?: Limit[];
   signed_out: boolean;
   hooks_to_review: number;
   /** The project's MCP servers with no answer yet: it runs without them. */
